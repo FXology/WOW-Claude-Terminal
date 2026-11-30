@@ -9,16 +9,30 @@ import { readMenu } from './menu.js';
 
 const { invoke, Channel } = window.__TAURI__.core;
 
-// Windows Terminal's default scheme (Campbell), so Claude looks as it does in PowerShell.
-const TERMINAL_THEME = {
-  background: '#0c0c0c', foreground: '#cccccc', cursor: '#ffffff', selectionBackground: '#3a5a8c',
-  black: '#0c0c0c', red: '#c50f1f', green: '#13a10e', yellow: '#c19c00', blue: '#0037da', magenta: '#881798', cyan: '#3a96dd', white: '#cccccc',
-  brightBlack: '#767676', brightRed: '#e74856', brightGreen: '#16c60c', brightYellow: '#f9f1a5', brightBlue: '#3b78ff',
-  brightMagenta: '#b4009e', brightCyan: '#61d6d6', brightWhite: '#f2f2f2',
+// Per skin: the terminal's colors and the project colors.
+const TERMINAL_THEMES = {
+  // Windows Terminal's default scheme (Campbell), so Claude looks as it does in PowerShell.
+  default: {
+    background: '#0c0c0c', foreground: '#cccccc', cursor: '#ffffff', selectionBackground: '#3a5a8c',
+    black: '#0c0c0c', red: '#c50f1f', green: '#13a10e', yellow: '#c19c00', blue: '#0037da', magenta: '#881798', cyan: '#3a96dd', white: '#cccccc',
+    brightBlack: '#767676', brightRed: '#e74856', brightGreen: '#16c60c', brightYellow: '#f9f1a5', brightBlue: '#3b78ff',
+    brightMagenta: '#b4009e', brightCyan: '#61d6d6', brightWhite: '#f2f2f2',
+  },
+  // Dark wood, parchment text, WoW's gold and item-quality colors.
+  wow: {
+    background: '#110c08', foreground: '#f2e6c8', cursor: '#ffd100', selectionBackground: '#5a4426',
+    black: '#110c08', red: '#e8412f', green: '#3fc43f', yellow: '#ffd100', blue: '#3d9bff', magenta: '#a335ee', cyan: '#3fc7eb', white: '#dcc89e',
+    brightBlack: '#7a6a52', brightRed: '#ff6a52', brightGreen: '#7cff6a', brightYellow: '#ffe066', brightBlue: '#6cb8ff',
+    brightMagenta: '#c77dff', brightCyan: '#7ee8ff', brightWhite: '#ffffff',
+  },
+};
+const PALETTES = {
+  default: ['#e0a458', '#7fb5e8', '#8fd18f', '#d98fd9', '#e88383', '#7fd6cf', '#c9c97a', '#a59af0'],
+  // WoW class colors, the dark ones lightened to read on wood.
+  wow: ['#c69b6d', '#f48cba', '#aad372', '#fff468', '#3fc7eb', '#8788ee', '#00ff98', '#ff7c0a', '#c77dff', '#e0434f'],
 };
 const ORDER = { blocked: 0, failed: 1, working: 2, running: 2, done: 3, stopped: 4 };
 const LABEL = { blocked: 'needs input', failed: 'failed', working: 'working', running: 'working', done: 'done', stopped: 'stopped' };
-const PALETTE = ['#e0a458', '#7fb5e8', '#8fd18f', '#d98fd9', '#e88383', '#7fd6cf', '#c9c97a', '#a59af0'];
 const POLL_MS = 4000;
 
 const $ = (id) => document.getElementById(id);
@@ -39,17 +53,29 @@ function store(name, value) {
 }
 const colors = stored('projectColors', {});
 const collapsed = new Set(stored('collapsed', []));
+let skin = document.documentElement.dataset.skin === 'wow' ? 'wow' : 'default'; // set by skin.js before the first paint
 
 const folderKey = (cwd) => cwd.toLowerCase();
 const folderName = (cwd) => cwd.split(/[\\/]/).filter(Boolean).pop() || cwd || '(no folder)';
 const chatName = (c) => c.name || c.id;
+// A project's chosen color belongs to the skin it was chosen in (the default skin's keys predate skins).
+const colorKey = (cwd) => (skin === 'default' ? '' : `${skin}|`) + folderKey(cwd);
+const palette = () => PALETTES[skin];
 
 function projectColor(cwd) {
-  const key = folderKey(cwd);
-  if (colors[key]) return colors[key];
+  if (colors[colorKey(cwd)]) return colors[colorKey(cwd)];
   let h = 0;
-  for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return PALETTE[h % PALETTE.length];
+  for (const ch of folderKey(cwd)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return palette()[h % palette().length];
+}
+
+function applySkin(next) {
+  skin = next;
+  store('skin', skin);
+  document.documentElement.dataset.skin = skin;
+  $('skin').setAttribute('aria-pressed', String(skin === 'wow'));
+  for (const v of views.values()) if (v.term) v.term.term.options.theme = TERMINAL_THEMES[skin];
+  render(true);
 }
 
 function el(tag, className, text) {
@@ -114,7 +140,7 @@ function project(key, group) {
   swatch.title = 'Change color';
   swatch.setAttribute('aria-label', `Change the color of ${folderName(group.cwd)}`);
   swatch.onclick = () => {
-    colors[key] = PALETTE[(PALETTE.indexOf(projectColor(group.cwd)) + 1) % PALETTE.length];
+    colors[colorKey(group.cwd)] = palette()[(palette().indexOf(projectColor(group.cwd)) + 1) % palette().length];
     store('projectColors', colors);
     render(true);
   };
@@ -364,7 +390,7 @@ function attach(c, v) {
     cursorBlink: true,
     scrollback: 10000,
     allowProposedApi: true, // the unicode11 widths
-    theme: TERMINAL_THEME,
+    theme: TERMINAL_THEMES[skin],
   });
   const fit = new FitAddon();
   term.loadAddon(fit);
@@ -444,6 +470,8 @@ document.addEventListener('contextmenu', (e) => e.preventDefault());
 // The hidden terminal keeps the window's size too: Claude draws its menus for the size it's told.
 new ResizeObserver(() => views.get(current)?.term?.fit.fit()).observe($('terms'));
 $('refresh').onclick = () => refresh();
+$('skin').setAttribute('aria-pressed', String(skin === 'wow'));
+$('skin').onclick = () => applySkin(skin === 'wow' ? 'default' : 'wow');
 $('new-chat').onclick = () => newChatAnywhere().catch((e) => say(String(e), true));
 $('close-view').onclick = () => closeView();
 $('mode-chat').onclick = () => setMode('chat');

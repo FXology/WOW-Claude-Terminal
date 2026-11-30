@@ -5,6 +5,8 @@
 <title>WOW Claude Terminal</title>
 <link rel="stylesheet" href="vendor/xterm.css">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="skin-wow.css">
+<script src="skin.js"></script>
 <script type="module" src="app.js"></script>
 </head>
 <body>
@@ -15,7 +17,10 @@
     <button id="refresh" title="Refresh (F5)" aria-label="Refresh">⟳</button>
   </header>
   <nav id="projects" aria-label="Chats by project"></nav>
-  <footer id="status" role="status">Loading chats…</footer>
+  <footer class="sidebar-foot">
+    <span id="status" role="status">Loading chats…</span>
+    <button id="skin" aria-pressed="false" title="WoW look: on or off">⚔ WoW</button>
+  </footer>
 </aside>
 <main>
   <div id="chat-bar" hidden>

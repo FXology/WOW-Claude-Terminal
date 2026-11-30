@@ -1,0 +1,105 @@
+/* The WoW skin: dark wood and iron frames (warcraftcn/ui, MIT), Cinzel titles (OFL), WoW's gold and item-quality
+   colors. All of it applies under [data-skin=wow] only; the default skin is style.css alone. */
+@font-face { font-family: Cinzel; src: url(wow/Cinzel-Regular.ttf) format("truetype"); font-weight: 400; }
+@font-face { font-family: Cinzel; src: url(wow/Cinzel-Bold.ttf) format("truetype"); font-weight: 700; }
+
+:root[data-skin=wow] {
+  --bg: #110c08;
+  --panel: #1c140e;
+  --panel-hover: #2b1f14;
+  --line: #4a3822;
+  --text: #f2e6c8;
+  --text-2: #dcc89e;
+  --muted: #a68d64;
+  --link: #6cb8ff;
+  --user-bg: #19223a;
+  --code-bg: #0c0806;
+  --add-bg: #15301a;
+  --del-bg: #3d1712;
+  --needs: #ff8000;   /* legendary */
+  --working: #3d9bff; /* rare */
+  --done: #3fc43f;    /* uncommon */
+  --failed: #e8412f;
+  --stopped: #9d9d9d; /* poor */
+  --gold: #ffd100;
+  --bronze: #8a6a3a;
+  --font-title: Cinzel, Georgia, serif;
+}
+
+/* An iron-framed wood panel, and the Warcraft III button */
+[data-skin=wow] :is(#sidebar, .ask) {
+  border: 22px solid transparent; border-image: url(wow/panel.png) 76 fill / 22px stretch; background: none; border-radius: 0;
+}
+[data-skin=wow] .composer {
+  border: 14px solid transparent; border-image: url(wow/panel.png) 76 fill / 14px stretch; background: none; border-radius: 0;
+  padding: 0 0 0 4px;
+}
+/* A plain selector list, not :is(): each keeps its own specificity, so the rules below can adjust one button. */
+[data-skin=wow] .send, [data-skin=wow] .stop, [data-skin=wow] .older, [data-skin=wow] #new-chat,
+[data-skin=wow] .modes button[aria-pressed=true] {
+  border: 7px solid transparent; border-image: url(wow/button.png) 40 52 fill / 7px 10px stretch; background: none;
+  border-radius: 0; color: var(--gold); font-family: var(--font-title); font-weight: 700; letter-spacing: .03em;
+  text-shadow: 0 1px 2px #000;
+}
+[data-skin=wow] .send:hover, [data-skin=wow] .older:hover, [data-skin=wow] #new-chat:hover { filter: brightness(1.25); }
+[data-skin=wow] .send { height: 36px; padding: 0 12px; }
+[data-skin=wow] .send:disabled { filter: grayscale(1) brightness(.7); opacity: 1; }
+[data-skin=wow] .stop { height: 36px; padding: 0 12px; color: #fff; filter: hue-rotate(150deg) saturate(1.3); }
+[data-skin=wow] .stop:hover { filter: hue-rotate(150deg) saturate(1.3) brightness(1.25); }
+[data-skin=wow] #new-chat { height: 30px; padding: 0 8px; font-size: 12px; }
+[data-skin=wow] .older { padding: 0 14px; height: 30px; font-size: 12px; }
+
+/* Window */
+[data-skin=wow] body { grid-template-columns: 300px 1fr; }
+[data-skin=wow] #terms { background: radial-gradient(ellipse at 50% 30%, #1f160f 0%, #110c08 70%); }
+[data-skin=wow] ::-webkit-scrollbar-thumb { background-color: #4f3b22; }
+[data-skin=wow] ::-webkit-scrollbar-thumb:hover { background-color: #6b5130; }
+
+/* Sidebar */
+[data-skin=wow] #sidebar > header { height: 40px; padding: 0 2px 0 6px; border-bottom-color: var(--bronze); }
+[data-skin=wow] .title { font: 700 15px var(--font-title); letter-spacing: .04em; text-transform: none; color: var(--gold); text-shadow: 0 1px 2px #000; }
+[data-skin=wow] .project-head { padding: 0 2px 0 6px; }
+[data-skin=wow] .project-name { font: 700 13px var(--font-title); letter-spacing: .02em; text-shadow: 0 1px 1px #000; }
+/* A gem, not a checkbox */
+[data-skin=wow] .swatch { width: 8px; height: 8px; margin: 0 1px; border-radius: 1px; transform: rotate(45deg); box-shadow: 0 0 0 1px #000, 0 0 6px color-mix(in srgb, var(--project) 50%, transparent); }
+[data-skin=wow] .chat { width: 100%; margin: 0; padding-left: 16px; border-radius: 3px; }
+[data-skin=wow] .chat:hover { background: rgb(255 209 0 / .06); }
+[data-skin=wow] .chat.active { background: linear-gradient(90deg, rgb(255 209 0 / .16), rgb(255 209 0 / .02)); color: #fff; }
+[data-skin=wow] .chat.active::before { background: var(--gold); }
+[data-skin=wow] .sidebar-foot { padding: 8px 2px 0 6px; border-top-color: var(--bronze); }
+[data-skin=wow] .new-chat { margin-left: 6px; width: calc(100% - 12px); background: #0e0a07; }
+
+/* Chat bar */
+[data-skin=wow] #chat-bar { background: linear-gradient(#2a1d12, #18110b); border-bottom: 2px solid var(--bronze); height: 48px; }
+[data-skin=wow] #chat-bar .name { font: 700 16px var(--font-title); color: var(--gold); letter-spacing: .02em; text-shadow: 0 1px 2px #000; }
+[data-skin=wow] .pill { border: 1px solid color-mix(in srgb, var(--state) 60%, transparent); font-family: var(--font-title); }
+[data-skin=wow] .modes { background: #0e0a07; border-color: var(--bronze); border-radius: 3px; }
+[data-skin=wow] .modes button { border-radius: 0; font-family: var(--font-title); }
+[data-skin=wow] #close-view { font-family: var(--font-title); border-radius: 3px; }
+[data-skin=wow] #skin { font-family: var(--font-title); font-weight: 700; }
+
+/* Chat */
+[data-skin=wow] .md h1, [data-skin=wow] .md h2, [data-skin=wow] .md h3, [data-skin=wow] .md h4 {
+  font-family: var(--font-title); color: var(--gold); letter-spacing: .02em;
+}
+[data-skin=wow] .md strong { color: #ffe39a; }
+[data-skin=wow] .md code { border-color: #3a2c1a; }
+[data-skin=wow] :is(.md pre, .code, .diff) { border-color: #3a2c1a; }
+[data-skin=wow] .msg.user { border: 1px solid #34436e; box-shadow: 0 2px 8px rgb(0 0 0 / .4); }
+[data-skin=wow] .tool-name { color: #e9c46a; }
+[data-skin=wow] .tool > summary:hover, [data-skin=wow] .thinking > summary:hover { background: rgb(255 209 0 / .05); }
+[data-skin=wow] .tool-body, [data-skin=wow] .thinking-text { border-left-color: var(--bronze); }
+[data-skin=wow] .notice { border-color: var(--bronze); font-family: var(--font-title); }
+[data-skin=wow] :is(.inline-image, .previews img) { border: 2px solid var(--bronze); border-radius: 2px; }
+
+/* Claude's question: a quest-dialog look */
+[data-skin=wow] .ask { padding: 2px 8px 4px; }
+[data-skin=wow] .ask-label { font: 700 13px var(--font-title); letter-spacing: .06em; color: var(--gold); text-shadow: 0 1px 2px #000; }
+[data-skin=wow] .ask-question { font-size: 15px; }
+[data-skin=wow] .ask-option { background: rgb(0 0 0 / .35); border: 1px solid #4f3b22; border-radius: 3px; }
+[data-skin=wow] .ask-option:hover:not(:disabled) { border-color: var(--gold); box-shadow: 0 0 10px rgb(255 209 0 / .22); }
+[data-skin=wow] .ask-option.selected { border-color: color-mix(in srgb, var(--gold) 70%, transparent); }
+
+/* Right-click menu */
+[data-skin=wow] .menu { background: #1c140e; border: 1px solid var(--bronze); border-radius: 3px; }
+[data-skin=wow] .menu-item { border-radius: 2px; }
