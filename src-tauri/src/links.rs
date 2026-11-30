@@ -1,4 +1,5 @@
-// Links and paths clicked in a chat, and local images shown in it.
+// Links and paths clicked in a chat, and images pasted into the message box. (Local media is shown through the
+// asset protocol: see tauri.conf.json.)
 use std::path::{Path, PathBuf};
 
 use base64::Engine;
@@ -50,34 +51,6 @@ pub fn open_link(target: String, cwd: String, reveal: bool) -> Result<(), String
     } else {
         tauri_plugin_opener::open_path(&path, None::<&str>).map_err(|e| e.to_string())
     }
-}
-
-fn image_type(path: &Path) -> Option<&'static str> {
-    match path.extension()?.to_str()?.to_ascii_lowercase().as_str() {
-        "png" => Some("image/png"),
-        "jpg" | "jpeg" => Some("image/jpeg"),
-        "gif" => Some("image/gif"),
-        "webp" => Some("image/webp"),
-        "bmp" => Some("image/bmp"),
-        _ => None,
-    }
-}
-
-/// A local image as a data URL, so the page can show it (animated GIFs included). Images only, 25 MB at most.
-#[tauri::command]
-pub async fn read_image(path: String, cwd: String) -> Result<String, String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        let path = resolve(&path, &cwd);
-        let mime = image_type(&path).ok_or("not an image")?;
-        let size = std::fs::metadata(&path).map_err(|e| e.to_string())?.len();
-        if size > IMAGE_MAX_BYTES {
-            return Err(format!("too big to preview ({} MB)", size / 1024 / 1024));
-        }
-        let bytes = std::fs::read(&path).map_err(|e| e.to_string())?;
-        Ok(format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes)))
-    })
-    .await
-    .map_err(|e| e.to_string())?
 }
 
 /// A pasted image saved as a file, so its path can go to Claude (which reads it as an image). Returns the path.
@@ -132,8 +105,6 @@ mod tests {
     fn never_runs_a_program_on_click() {
         assert!(runnable(Path::new("C:\\x\\setup.EXE")) && runnable(Path::new("a.ps1")));
         assert!(!runnable(Path::new("notes.md")) && !runnable(Path::new("folder")));
-        assert_eq!(image_type(Path::new("a.GIF")), Some("image/gif"));
-        assert_eq!(image_type(Path::new("a.svg")), None);
     }
 
     #[test]

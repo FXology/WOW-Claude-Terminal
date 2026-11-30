@@ -1,15 +1,34 @@
 // A chat drawn from its transcript: messages, tool calls with their results, images. Links open in the browser,
-// paths open on click (folders in Explorer) and show in their folder on right-click.
+// paths open on click (folders in Explorer) and show in their folder on right-click. Local images, videos and audio
+// that the text mentions get a preview that plays.
 import { marked } from './vendor/marked.esm.js';
 import DOMPurify from './vendor/purify.es.mjs';
+import { WIN_PATH, protectPaths } from './paths.js';
 
-const { invoke } = window.__TAURI__.core;
+const { invoke, convertFileSrc } = window.__TAURI__.core;
 
 const TAIL_MS = 1500;
-const MAX_PREVIEWS = 4;
+const MAX_PREVIEWS = 8;
 const IMAGE_PATH = /\.(png|jpe?g|gif|webp|bmp)$/i;
-// C:\folder\file.txt or C:/folder/file (a path with spaces is caught only inside `code`)
-const WIN_PATH = /\b[A-Za-z]:[\\/][^\s"'<>|*?`]*/g;
+const VIDEO_PATH = /\.(mp4|webm|mov|m4v)$/i;
+const AUDIO_PATH = /\.(mp3|wav|ogg|m4a|flac)$/i;
+const LINE_SUFFIX = /(:\d+)+$/; // src/main.rs:120:4
+const isMedia = (path) => [IMAGE_PATH, VIDEO_PATH, AUDIO_PATH].some((re) => re.test(path.replace(LINE_SUFFIX, '')));
+
+// A path as Claude writes it, made absolute against the chat's folder (the same rule as open_link in Rust).
+function resolvePath(path, cwd) {
+  const clean = path.trim().replace(LINE_SUFFIX, '');
+  if (/^[A-Za-z]:[\\/]/.test(clean) || clean.startsWith('\\\\') || !cwd) return clean;
+  return `${cwd.replace(/[\\/]+$/, '')}\\${clean.replace(/^\.[\\/]/, '')}`;
+}
+
+// Videos play (muted, looping, like a GIF) only while they're on screen.
+const onScreen = new IntersectionObserver((entries) => {
+  for (const e of entries) {
+    if (e.isIntersecting) e.target.play?.().catch(() => {});
+    else e.target.pause?.();
+  }
+}, { threshold: 0.4 });
 // Inline code that is a whole relative path: src/main.rs, ./art/frame.png, docs\a.md:12
 const REL_PATH = /^(?:\.{1,2}[\\/])?(?:[\w.@-]+[\\/])+[\w.@-]+\.[A-Za-z0-9]{1,8}(?::\d+){0,2}$/;
 const WIN_PATH_WHOLE = /^[A-Za-z]:[\\/][^"<>|*?`]*$/;
@@ -119,24 +138,45 @@ export function chatView(chat, hooks) {
   const open = (target, reveal) =>
     invoke('open_link', { target, cwd: chat.cwd, reveal }).catch((e) => hooks.notify(String(e), true));
 
+  // A local image (zooms on click), video (plays muted and loops while on screen, with controls) or audio player.
   function preview(path) {
-    const img = el('img', 'preview');
-    img.alt = path;
-    img.title = `${path}\nClick: zoom · Right-click: show in folder`;
-    img.onclick = () => zoom(img.src);
-    img.oncontextmenu = (e) => { e.preventDefault(); open(path, true); };
-    invoke('read_image', { path, cwd: chat.cwd }).then((src) => { img.src = src; }).catch(() => img.remove());
-    return img;
+    const clean = path.replace(LINE_SUFFIX, '');
+    let media;
+    let node;
+    if (VIDEO_PATH.test(clean)) {
+      node = media = el('video', 'preview-video');
+      media.muted = true; // muted, so it may play by itself
+      Object.assign(media, { loop: true, controls: true, playsInline: true, preload: 'metadata' });
+      onScreen.observe(media);
+    } else if (AUDIO_PATH.test(clean)) {
+      node = el('div', 'preview-audio');
+      media = el('audio');
+      Object.assign(media, { controls: true, preload: 'metadata' });
+      node.append(el('span', 'preview-name', fileName(clean)), media);
+    } else {
+      node = media = el('img', 'preview-image');
+      media.alt = fileName(clean);
+      media.onclick = () => zoom(media.src);
+    }
+    media.src = convertFileSrc(resolvePath(path, chat.cwd));
+    node.title = `${path}\nRight-click: show in folder`;
+    media.onerror = () => node.remove(); // missing, or not a type this app may show
+    node.oncontextmenu = (e) => { e.preventDefault(); open(path, true); };
+    return node;
   }
 
-  // Paths in plain text and in inline code become links; local images in the text get a preview below it.
+  // Paths in plain text, inline code and links become clickable; local media they name get a preview below.
   function enrich(box) {
-    const images = [];
+    const media = [];
     for (const img of [...box.querySelectorAll('img')]) {
       const src = img.getAttribute('src') ?? '';
       if (src.startsWith('data:image/')) continue;
       if (/^https?:/i.test(src)) img.replaceWith(Object.assign(el('a', '', img.alt || src), { href: src }));
-      else { images.push(src); img.remove(); }
+      else { media.push(src); img.remove(); }
+    }
+    for (const a of box.querySelectorAll('a[href]')) {
+      const href = a.getAttribute('href');
+      if (!/^(https?:|#)/i.test(href) && isMedia(href)) media.push(href);
     }
     for (const c of box.querySelectorAll('code')) {
       if (c.closest('pre')) continue;
@@ -145,7 +185,7 @@ export function chatView(chat, hooks) {
         c.classList.add('path');
         c.dataset.path = text;
         c.title = `${text}\nClick: open · Right-click: show in folder`;
-        if (IMAGE_PATH.test(text.replace(/(:\d+)+$/, ''))) images.push(text);
+        if (isMedia(text)) media.push(text);
       }
     }
     const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT, {
@@ -162,23 +202,25 @@ export function chatView(chat, hooks) {
         if (path.length < 4 || m.index < last) continue;
         frag.append(s.slice(last, m.index), pathLink(path));
         last = m.index + path.length;
-        if (IMAGE_PATH.test(path)) images.push(path);
+        if (isMedia(path)) media.push(path);
       }
       if (last === 0) continue;
       frag.append(s.slice(last));
       node.replaceWith(frag);
     }
-    if (!images.length) return box;
+    if (!media.length) return box;
     const wrap = el('div');
     const strip = el('div', 'previews');
-    strip.append(...[...new Set(images)].slice(0, MAX_PREVIEWS).map(preview));
+    // Images first, then videos, then audio players: a tidy grid whatever order the text named them in.
+    const rank = (p) => [IMAGE_PATH, VIDEO_PATH, AUDIO_PATH].findIndex((re) => re.test(p.replace(LINE_SUFFIX, '')));
+    strip.append(...[...new Set(media)].sort((a, b) => rank(a) - rank(b)).slice(0, MAX_PREVIEWS).map(preview));
     wrap.append(box, strip);
     return wrap;
   }
 
   function markdown(text, breaks) {
     const box = el('div', 'md');
-    box.innerHTML = DOMPurify.sanitize(marked.parse(text, { gfm: true, breaks }), {
+    box.innerHTML = DOMPurify.sanitize(marked.parse(protectPaths(text), { gfm: true, breaks }), {
       FORBID_TAGS: ['style', 'form', 'input', 'button', 'textarea', 'select'],
       FORBID_ATTR: ['style'],
     });
@@ -221,7 +263,9 @@ export function chatView(chat, hooks) {
     const i = b.input ?? {};
     const path = i.file_path ?? i.notebook_path;
     if (path) return fileLink(path);
-    const text = i.description ?? i.command ?? i.pattern ?? i.url ?? i.query ?? i.skill ?? i.prompt ?? i.questions?.[0]?.question ?? '';
+    if (b.name === 'TaskUpdate') return el('span', 'tool-sub', `task ${i.taskId}: ${String(i.status ?? 'updated').replace('_', ' ')}`);
+    const text = i.subject ?? i.description ?? i.command ?? i.pattern ?? i.url ?? i.query ?? i.skill ?? i.prompt
+      ?? i.questions?.[0]?.question ?? i.name ?? '';
     return text ? el('span', 'tool-sub', String(text).split('\n')[0].slice(0, 240)) : null;
   }
 
@@ -397,7 +441,8 @@ export function chatView(chat, hooks) {
       if (IMAGE_PATH.test(path)) {
         const img = el('img');
         img.alt = '';
-        invoke('read_image', { path, cwd: chat.cwd }).then((src) => { img.src = src; }).catch(() => img.remove());
+        img.src = convertFileSrc(path);
+        img.onerror = () => img.remove();
         chip.append(img);
       }
       const remove = el('button', 'chip-remove', '×');

@@ -61,10 +61,10 @@ button:focus-visible, input:focus-visible, a:focus-visible, summary:focus-visibl
 }
 .project.collapsed .project-name::after { content: "  ▸"; color: var(--muted); }
 .count { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
-.add, #refresh { flex: none; width: 24px; height: 24px; border-radius: 6px; color: var(--muted); font-size: 16px; line-height: 24px; text-align: center; }
-.add:hover, #refresh:hover { background: var(--panel-hover); color: var(--text); }
-.add { opacity: 0; }
-.project-head:hover .add, .add:focus-visible { opacity: 1; }
+.project-add, #refresh { flex: none; width: 24px; height: 24px; border-radius: 6px; color: var(--muted); font-size: 16px; line-height: 24px; text-align: center; }
+.project-add:hover, #refresh:hover { background: var(--panel-hover); color: var(--text); }
+.project-add { opacity: 0; }
+.project-head:hover .project-add, .project-add:focus-visible { opacity: 1; }
 
 .chat {
   position: relative; display: flex; align-items: center; gap: 10px;
@@ -173,8 +173,15 @@ main { display: flex; flex-direction: column; min-width: 0; }
   display: block; max-width: min(100%, 520px); max-height: 300px; margin: 6px 0;
   border: 1px solid var(--line); border-radius: 8px; cursor: zoom-in; background: var(--panel);
 }
-.previews { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.previews { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; margin-top: 8px; }
 .previews img { max-height: 200px; max-width: 300px; margin: 0; }
+.preview-video { display: block; max-width: min(100%, 480px); max-height: 300px; border: 1px solid var(--line); border-radius: 8px; background: #000; }
+.preview-audio {
+  display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; width: 320px; box-sizing: border-box;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+}
+.preview-audio audio { width: 100%; height: 36px; }
+.preview-name { font-size: 12px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lightbox { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; background: rgb(0 0 0 / .88); cursor: zoom-out; }
 .lightbox img { max-width: 95vw; max-height: 95vh; border-radius: 6px; }
 

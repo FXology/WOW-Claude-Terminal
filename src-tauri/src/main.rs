@@ -50,7 +50,6 @@ fn main() {
             transcript::chat_history,
             transcript::chat_tail,
             links::open_link,
-            links::read_image,
             links::save_image,
             links::pick_folder,
         ])

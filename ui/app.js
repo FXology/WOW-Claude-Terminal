@@ -151,7 +151,7 @@ function project(key, group) {
     store('collapsed', [...collapsed]);
     render(true);
   };
-  const add = el('button', 'add', '+');
+  const add = el('button', 'project-add', '+');
   add.title = `New chat in ${group.cwd}`;
   add.setAttribute('aria-label', add.title);
   add.onclick = () => {

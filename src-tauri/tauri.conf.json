@@ -19,7 +19,21 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:"
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: asset: http://asset.localhost; media-src 'self' asset: http://asset.localhost; font-src 'self' data:",
+      "assetProtocol": {
+        "enable": true,
+        "scope": {
+          "requireLiteralLeadingDot": false,
+          "allow": [
+            "**/*.png", "**/*.jpg", "**/*.jpeg", "**/*.gif", "**/*.webp", "**/*.bmp",
+            "**/*.mp4", "**/*.webm", "**/*.mov", "**/*.m4v",
+            "**/*.mp3", "**/*.wav", "**/*.ogg", "**/*.m4a", "**/*.flac",
+            "**/*.PNG", "**/*.JPG", "**/*.JPEG", "**/*.GIF", "**/*.WEBP", "**/*.BMP",
+            "**/*.MP4", "**/*.WEBM", "**/*.MOV", "**/*.M4V",
+            "**/*.MP3", "**/*.WAV", "**/*.OGG", "**/*.M4A", "**/*.FLAC"
+          ]
+        }
+      }
     }
   },
   "bundle": {

@@ -90,7 +90,8 @@
 [data-skin=wow] .tool > summary:hover, [data-skin=wow] .thinking > summary:hover { background: rgb(255 209 0 / .05); }
 [data-skin=wow] .tool-body, [data-skin=wow] .thinking-text { border-left-color: var(--bronze); }
 [data-skin=wow] .notice { border-color: var(--bronze); font-family: var(--font-title); }
-[data-skin=wow] :is(.inline-image, .previews img) { border: 2px solid var(--bronze); border-radius: 2px; }
+[data-skin=wow] :is(.inline-image, .previews img, .preview-video, .preview-audio) { border: 2px solid var(--bronze); border-radius: 2px; }
+[data-skin=wow] .preview-name { font-family: var(--font-title); color: var(--gold); }
 
 /* Claude's question: a quest-dialog look */
 [data-skin=wow] .ask { padding: 2px 8px 4px; }

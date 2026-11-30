@@ -10,9 +10,11 @@ the WoW look.
   folder. Each project has its own color: click its square to change it, click its name to fold it.
 - **Status at a glance.** Orange: needs you. Spinner: working. A faint ring: finished.
 - **A real chat view.** Click a chat: its conversation, read from Claude Code's transcript and updated live. Formatted
-  text, one quiet line per tool call (open it for the command, diff or result), images and screenshots, and previews of
-  local images Claude mentions (GIFs play). Links open in the browser; paths open on click (folders in Explorer) and
-  show in their folder on right-click. A program is never run from a click: it's shown in Explorer instead.
+  text (headings, lists, tables, code, quotes), one quiet line per tool call (open it for the command, diff or result),
+  images and screenshots. Local media Claude names get a preview that plays: images (PNG, JPG, GIF, WebP, BMP; GIFs
+  animate), videos (MP4, WebM, MOV: muted and looping while on screen, with controls) and audio (MP3, WAV, OGG, M4A,
+  FLAC). Links open in the browser; paths open on click (folders in Explorer) and show in their folder on right-click.
+  A program is never run from a click: it's shown in Explorer instead.
 - **Talk to it.** The message box sends to the chat: Enter sends, Shift+Enter makes a new line. Paste an image or drop
   files on the window and they go with the message. **Stop** interrupts Claude while it works.
 - **Questions and permissions as buttons.** When Claude asks something (a question, "Do you want to proceed?"), the
@@ -52,6 +54,7 @@ cargo build --release
 cargo test
 cd ..
 node tests/menu.test.mjs
+node tests/paths.test.mjs
 powershell -ExecutionPolicy Bypass -File scripts\install.ps1
 ```
 
