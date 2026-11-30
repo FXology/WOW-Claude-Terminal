@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en" data-skin="default">
+<head>
+<meta charset="utf-8">
+<title>WOW Claude Terminal</title>
+<link rel="stylesheet" href="vendor/xterm.css">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<aside id="sidebar">
+  <header><span class="title">Chats</span><button id="refresh" title="Refresh (F5)" aria-label="Refresh">⟳</button></header>
+  <nav id="projects" aria-label="Chats by project"></nav>
+  <footer id="status" role="status">Loading chats…</footer>
+</aside>
+<main>
+  <div id="chat-bar" hidden>
+    <span class="dot" aria-hidden="true"></span>
+    <span class="name"></span>
+    <span class="folder"></span>
+    <button id="close-view" title="Close this view. The chat keeps running.">Close view</button>
+  </div>
+  <div id="terms">
+    <div id="empty">Pick a chat on the left.</div>
+  </div>
+</main>
+</body>
+</html>

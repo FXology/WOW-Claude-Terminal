@@ -1,0 +1,94 @@
+/* The default skin. Every color is a token here, so a skin (the WoW one next) only redefines these. */
+:root {
+  --bg: #0c0c0c;
+  --panel: #151515;
+  --panel-hover: #202020;
+  --line: #2a2a2a;
+  --text: #d6d6d6;
+  --muted: #8a8a8a;
+  --needs: #f0883e;
+  --working: #6aa9e9;
+  --done: #6cc070;
+  --failed: #e5534b;
+  --stopped: #5c5c5c;
+  --font-ui: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  color-scheme: dark;
+}
+
+[hidden] { display: none !important; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font: 13px/1.35 var(--font-ui);
+}
+
+body { display: grid; grid-template-columns: 270px 1fr; }
+
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+button:focus-visible, input:focus-visible { outline: 1px solid var(--working); outline-offset: -1px; }
+
+/* Sidebar: chats under their project */
+#sidebar { display: flex; flex-direction: column; min-width: 0; background: var(--panel); border-right: 1px solid var(--line); }
+#sidebar > header { display: flex; align-items: center; gap: 8px; padding: 10px 10px 10px 14px; border-bottom: 1px solid var(--line); }
+.title { flex: 1; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; font-size: 11px; color: var(--muted); }
+#projects { flex: 1; overflow-y: auto; padding: 6px 0 12px; }
+
+.project { margin: 6px 0 10px; }
+.project-head { display: flex; align-items: center; gap: 8px; padding: 3px 8px 3px 14px; }
+.swatch { flex: none; width: 10px; height: 10px; border-radius: 3px; background: var(--project); }
+.project-name {
+  flex: 1; min-width: 0; font-weight: 600; color: var(--project);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left;
+}
+.project.collapsed .project-name::after { content: " ▸"; color: var(--muted); }
+.count { color: var(--muted); font-size: 11px; }
+.add, #refresh { flex: none; width: 24px; height: 24px; border-radius: 5px; color: var(--muted); font-size: 15px; line-height: 24px; text-align: center; }
+.add:hover, #refresh:hover { background: var(--panel-hover); color: var(--text); }
+
+.chat {
+  display: flex; align-items: center; gap: 9px; width: 100%; text-align: left;
+  padding: 5px 12px 5px 29px; border-left: 3px solid transparent;
+}
+.chat:hover { background: var(--panel-hover); }
+.chat.active { background: var(--panel-hover); border-left-color: var(--project); }
+.chat-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chat.open .chat-name { font-weight: 600; }
+.chat[data-state=done] .chat-name, .chat[data-state=stopped] .chat-name { color: var(--muted); }
+
+/* Status dot: needs input glows, working spins, done is green */
+.dot { flex: none; width: 8px; height: 8px; border-radius: 50%; box-sizing: border-box; background: var(--stopped); }
+[data-state=blocked] > .dot { background: var(--needs); box-shadow: 0 0 6px var(--needs); }
+[data-state=failed] > .dot { background: var(--failed); }
+[data-state=done] > .dot { background: var(--done); }
+[data-state=working] > .dot, [data-state=running] > .dot {
+  background: none; border: 2px solid var(--working); border-right-color: transparent; animation: spin 1s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .dot { animation: none !important; } }
+
+.new-chat {
+  box-sizing: border-box; display: block; width: calc(100% - 41px); margin: 4px 12px 6px 29px; padding: 6px 8px;
+  background: var(--bg); color: var(--text); border: 1px solid var(--project); border-radius: 5px; font: inherit;
+}
+
+#status { padding: 8px 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; min-height: 16px; }
+#status.error { color: var(--failed); }
+
+/* The open chat */
+main { display: flex; flex-direction: column; min-width: 0; }
+#chat-bar {
+  display: flex; align-items: center; gap: 10px; padding: 7px 12px; min-height: 22px;
+  background: var(--panel); border-bottom: 1px solid var(--line);
+}
+#chat-bar .name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 50%; }
+#chat-bar .folder { flex: 1; min-width: 0; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#close-view { padding: 3px 10px; border-radius: 5px; color: var(--muted); border: 1px solid var(--line); }
+#close-view:hover { color: var(--text); background: var(--panel-hover); }
+
+#terms { position: relative; flex: 1; min-height: 0; background: var(--bg); }
+.term { position: absolute; inset: 6px 4px 4px 10px; }
+#empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); }

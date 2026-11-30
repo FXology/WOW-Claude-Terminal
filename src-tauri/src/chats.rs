@@ -1,0 +1,128 @@
+// Background Claude Code chats, through the CLI's scripting output (`claude agents --json --all`).
+use std::os::windows::process::CommandExt;
+use std::process::Command;
+
+use serde::{Deserialize, Serialize};
+
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+#[derive(Serialize, Debug, PartialEq)]
+pub struct Chat {
+    pub id: String,
+    pub name: String,
+    pub state: String,
+    pub cwd: String,
+}
+
+#[derive(Deserialize)]
+struct Raw {
+    id: Option<String>,
+    kind: Option<String>,
+    name: Option<String>,
+    state: Option<String>,
+    cwd: Option<String>,
+}
+
+/// The id goes on a command line (`claude attach <id>`), so only plain ones pass.
+pub fn plain(id: &str) -> bool {
+    !id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric())
+}
+
+/// Runs the CLI hidden. Its error is its last line (a sign-in warning can come first).
+fn claude(cwd: Option<&str>, args: &[&str]) -> Result<String, String> {
+    let mut c = Command::new("claude");
+    c.args(args).creation_flags(CREATE_NO_WINDOW);
+    if let Some(dir) = cwd {
+        c.current_dir(dir);
+    }
+    let out = c.output().map_err(|e| format!("claude didn't run: {e}"))?;
+    if out.status.success() {
+        return Ok(String::from_utf8_lossy(&out.stdout).into_owned());
+    }
+    let err = String::from_utf8_lossy(&out.stderr);
+    Err(err.lines().map(str::trim).filter(|l| !l.is_empty()).last().unwrap_or("claude failed").to_string())
+}
+
+/// An unnamed chat is named after its first prompt, which can be a whole pasted log.
+fn short_name(name: &str) -> String {
+    let line = name.lines().next().unwrap_or("").trim();
+    match line.char_indices().nth(120) {
+        Some((i, _)) => format!("{}…", &line[..i]),
+        None => line.to_string(),
+    }
+}
+
+fn parse(json: &str) -> Result<Vec<Chat>, String> {
+    let raw: Vec<Raw> = serde_json::from_str(json).map_err(|e| format!("unexpected `claude agents` output: {e}"))?;
+    Ok(raw
+        .into_iter()
+        .filter(|r| r.kind.as_deref() == Some("background"))
+        .filter_map(|r| {
+            let id = r.id.filter(|id| plain(id))?;
+            Some(Chat {
+                name: short_name(r.name.as_deref().unwrap_or("")),
+                state: r.state.unwrap_or_default(),
+                cwd: r.cwd.unwrap_or_default(),
+                id,
+            })
+        })
+        .collect())
+}
+
+#[tauri::command]
+pub async fn list_chats() -> Result<Vec<Chat>, String> {
+    let json = tauri::async_runtime::spawn_blocking(|| claude(None, &["agents", "--json", "--all"]))
+        .await
+        .map_err(|e| e.to_string())??;
+    parse(&json)
+}
+
+/// Starts a background chat in `cwd` with its first prompt.
+#[tauri::command]
+pub async fn new_chat(cwd: String, prompt: String) -> Result<(), String> {
+    if !std::path::Path::new(&cwd).is_dir() {
+        return Err(format!("no such folder: {cwd}"));
+    }
+    if prompt.trim().is_empty() {
+        return Err("type what the chat should do".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || claude(Some(&cwd), &["--bg", &prompt]))
+        .await
+        .map_err(|e| e.to_string())?
+        .map(|_| ())
+}
+
+/// `wow-claude-terminal --chat <id>` opens that chat on start.
+#[tauri::command]
+pub fn startup_chat() -> Option<String> {
+    let args: Vec<String> = std::env::args().collect();
+    let i = args.iter().position(|a| a == "--chat")?;
+    args.get(i + 1).filter(|id| plain(id)).cloned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn keeps_plain_background_chats() {
+        let json = r#"[
+            {"id":"98326817","cwd":"D:\\FAB","kind":"background","name":"Niagara\nmore","state":"done"},
+            {"id":"bad id","kind":"background"},
+            {"id":"abc","kind":"interactive"},
+            {"id":"c9e7f539","kind":"background","extra":1}
+        ]"#;
+        let chats = parse(json).unwrap();
+        assert_eq!(chats.len(), 2);
+        assert_eq!(chats[0], Chat { id: "98326817".into(), name: "Niagara".into(), state: "done".into(), cwd: "D:\\FAB".into() });
+        assert_eq!(chats[1].name, "");
+        assert!(parse("not json").is_err());
+    }
+
+    #[test]
+    fn shortens_long_names_on_a_char_boundary() {
+        let long = "é".repeat(200);
+        assert_eq!(short_name(&long).chars().count(), 121);
+        assert_eq!(short_name("short"), "short");
+    }
+}
