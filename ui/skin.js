@@ -1,4 +1,7 @@
-// The chosen look, set before the first paint so the window never flashes the other one. app.js switches it.
+// The chosen look and the chats panel's width, set before the first paint so the window never flashes another one.
+// app.js changes them.
 try {
   document.documentElement.dataset.skin = JSON.parse(localStorage.getItem('skin')) === 'wow' ? 'wow' : 'default';
-} catch { /* no storage: the default look */ }
+  const width = JSON.parse(localStorage.getItem('sidebarWidth'));
+  if (Number.isFinite(width)) document.documentElement.style.setProperty('--sidebar-w', `${width}px`);
+} catch { /* no storage: the defaults */ }

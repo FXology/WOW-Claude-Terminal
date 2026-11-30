@@ -85,21 +85,24 @@ function el(tag, className, text) {
   return node;
 }
 
-function say(text, error = false) {
+function say(text, error = false, full = text) {
   $('status').textContent = text;
+  $('status').title = full;
   $('status').classList.toggle('error', error);
 }
 
+// One short line for the footer (what needs you, what works); the total is in its tooltip.
 function summary() {
   const need = chats.filter((c) => c.state === 'blocked').length;
   const working = chats.filter((c) => c.state === 'working' || c.state === 'running').length;
-  return [need && `${need} need${need === 1 ? 's' : ''} input`, working && `${working} working`, `${chats.length} chats`].filter(Boolean).join(' · ');
+  const short = [need && `${need} need you`, working && `${working} working`].filter(Boolean).join(' · ');
+  return short ? [short, `${short} · ${chats.length} chats`] : [`${chats.length} chats`, `${chats.length} chats`];
 }
 
 async function load() {
   try {
     chats = await invoke('list_chats');
-    say(summary());
+    say(summary()[0], false, summary()[1]);
     render();
   } catch (e) {
     say(String(e), true);
@@ -476,6 +479,46 @@ $('new-chat').onclick = () => newChatAnywhere().catch((e) => say(String(e), true
 $('close-view').onclick = () => closeView();
 $('mode-chat').onclick = () => setMode('chat');
 $('mode-terminal').onclick = () => setMode('terminal');
+
+// The chats panel's edge: drag to resize (kept between 200 px and 60% of the window), double-click for the skin's
+// default width, or arrow keys when it has focus. The width is remembered; skin.js applies it before the first paint.
+{
+  const handle = $('sidebar-resize');
+  const root = document.documentElement;
+  const setWidth = (px) => {
+    const width = Math.round(Math.min(Math.max(px, 200), innerWidth * 0.6));
+    root.style.setProperty('--sidebar-w', `${width}px`);
+    return width;
+  };
+  const width = () => $('sidebar').getBoundingClientRect().width;
+  handle.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    handle.setPointerCapture(e.pointerId);
+    root.classList.add('resizing');
+    const offset = e.clientX - width();
+    const move = (ev) => setWidth(ev.clientX - offset);
+    const up = () => {
+      root.classList.remove('resizing');
+      handle.removeEventListener('pointermove', move);
+      store('sidebarWidth', Math.round(width()));
+    };
+    handle.addEventListener('pointermove', move);
+    handle.addEventListener('pointerup', up, { once: true });
+    handle.addEventListener('pointercancel', up, { once: true });
+  });
+  handle.addEventListener('dblclick', () => {
+    root.style.removeProperty('--sidebar-w');
+    store('sidebarWidth', null);
+  });
+  handle.addEventListener('keydown', (e) => {
+    const step = { ArrowLeft: -16, ArrowRight: 16 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    store('sidebarWidth', setWidth(width() + step));
+  });
+}
+
 // Files dropped on the window go with the next message of the open chat.
 window.__TAURI__.event.listen('tauri://drag-drop', (e) => {
   const v = views.get(current);

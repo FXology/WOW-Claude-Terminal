@@ -13,7 +13,7 @@
 <aside id="sidebar">
   <header>
     <span class="title">Chats</span>
-    <button id="new-chat" title="Start a chat in any folder">+ New chat</button>
+    <button id="new-chat" title="Start a chat in any folder" aria-label="New chat">+<span class="label"> New chat</span></button>
     <button id="refresh" title="Refresh (F5)" aria-label="Refresh">⟳</button>
   </header>
   <nav id="projects" aria-label="Chats by project"></nav>
@@ -22,6 +22,8 @@
     <button id="skin" aria-pressed="false" title="WoW look: on or off">⚔ WoW</button>
   </footer>
 </aside>
+<div id="sidebar-resize" role="separator" aria-orientation="vertical" aria-label="Resize the chats panel" tabindex="0"
+  title="Drag to resize · double-click to reset"></div>
 <main>
   <div id="chat-bar" hidden>
     <span class="dot" aria-hidden="true"></span>
@@ -32,7 +34,7 @@
       <button id="mode-chat" aria-pressed="true" title="The chat, drawn from its transcript">Chat</button>
       <button id="mode-terminal" aria-pressed="false" title="Claude's own view: type, answer questions and permissions">Terminal</button>
     </div>
-    <button id="close-view" title="Close this view. The chat keeps running.">Close view</button>
+    <button id="close-view" title="Close this view. The chat keeps running." aria-label="Close view"><span class="label">Close view</span></button>
   </div>
   <div id="terms">
     <div id="empty"><span class="scroll">Pick a chat on the left.</span></div>

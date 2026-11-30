@@ -19,6 +19,10 @@
   --stopped: #5c5e64;
   --font-ui: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --font-code: "Cascadia Mono", Consolas, monospace;
+  /* The chats panel's width: a skin's default, or the width dragged (set inline on <html>, so it wins), kept between
+     200 px and 60% of the window. */
+  --sidebar-w: 280px;
+  --sidebar-col: clamp(200px, var(--sidebar-w), 60vw);
   color-scheme: dark;
 }
 
@@ -34,7 +38,19 @@ html, body {
 }
 
 /* One row the window's height: a long chat list scrolls instead of making the page (and the terminal) taller. */
-body { display: grid; grid-template-columns: 280px 1fr; grid-template-rows: minmax(0, 1fr); }
+body { display: grid; grid-template-columns: var(--sidebar-col) 1fr; grid-template-rows: minmax(0, 1fr); }
+
+/* The chats panel's right edge: drag to resize, double-click to reset, arrow keys when focused. */
+#sidebar-resize {
+  position: fixed; z-index: 5; top: 0; bottom: 0; left: calc(var(--sidebar-col) - 4px); width: 8px;
+  cursor: col-resize; touch-action: none;
+}
+#sidebar-resize::after {
+  content: ""; position: absolute; top: 0; bottom: 0; left: 3px; width: 2px; background: transparent; transition: background .15s;
+}
+#sidebar-resize:hover::after, #sidebar-resize:focus-visible::after, .resizing #sidebar-resize::after { background: var(--working); }
+#sidebar-resize:focus-visible { outline: 0; }
+.resizing, .resizing * { cursor: col-resize !important; user-select: none !important; }
 
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 button:focus-visible, input:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px solid var(--working); outline-offset: 1px; border-radius: 4px; }
@@ -47,9 +63,14 @@ button:focus-visible, input:focus-visible, a:focus-visible, summary:focus-visibl
 @keyframes spin { to { transform: rotate(360deg); } }
 
 /* ---- Sidebar: chats under their project ---- */
-#sidebar { display: flex; flex-direction: column; min-width: 0; background: var(--panel); border-right: 1px solid var(--line); }
+#sidebar {
+  display: flex; flex-direction: column; min-width: 0; background: var(--panel); border-right: 1px solid var(--line);
+  container: sidebar / inline-size;
+}
 #sidebar > header { display: flex; align-items: center; gap: 8px; height: 44px; box-sizing: border-box; padding: 0 10px 0 16px; border-bottom: 1px solid var(--line); }
-.title { flex: 1; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+/* A narrow panel: "+ New chat" becomes "+" */
+@container sidebar (max-width: 235px) { #new-chat .label { display: none; } }
 #projects { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 0 16px; }
 
 .project { margin-bottom: 12px; }
@@ -93,14 +114,15 @@ button:focus-visible, input:focus-visible, a:focus-visible, summary:focus-visibl
 }
 
 .sidebar-foot { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 8px 0 16px; border-top: 1px solid var(--line); }
-#status { flex: 1; min-width: 0; padding: 6px 0; color: var(--muted); font-size: 12px; line-height: 1.35; }
+#status { flex: 1; min-width: 0; padding: 6px 0; color: var(--muted); font-size: 12px; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#status.error { white-space: normal; }
 #status.error { color: var(--failed); }
 #skin { flex: none; padding: 3px 8px; border-radius: 6px; font-size: 12px; color: var(--muted); }
 #skin:hover { color: var(--text); background: var(--panel-hover); }
 #skin[aria-pressed=true] { color: var(--gold, var(--text)); }
 
 /* ---- The open chat ---- */
-main { display: flex; flex-direction: column; min-width: 0; }
+main { display: flex; flex-direction: column; min-width: 0; container: main / inline-size; }
 #chat-bar {
   --state: var(--stopped);
   display: flex; align-items: center; gap: 10px; height: 44px; box-sizing: border-box; padding: 0 12px 0 18px;
@@ -111,18 +133,25 @@ main { display: flex; flex-direction: column; min-width: 0; }
 #chat-bar[data-state=done] { --state: var(--done); }
 #chat-bar[data-state=failed] { --state: var(--failed); }
 #chat-bar > .dot { display: none; }
-#chat-bar .name { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
+#chat-bar .name { flex: 0 1 auto; min-width: 0; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
 .pill {
   flex: none; padding: 1px 8px; border-radius: 10px; font-size: 11px; font-weight: 600;
   color: var(--state); background: color-mix(in srgb, var(--state) 16%, transparent);
 }
 #chat-bar .folder { flex: 1; min-width: 0; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.modes { display: flex; gap: 2px; padding: 2px; background: var(--bg); border: 1px solid var(--line); border-radius: 7px; }
-.modes button { padding: 3px 12px; border-radius: 5px; color: var(--muted); }
+.modes { flex: none; display: flex; gap: 2px; padding: 2px; background: var(--bg); border: 1px solid var(--line); border-radius: 7px; }
+.modes button { padding: 3px 12px; border-radius: 5px; color: var(--muted); white-space: nowrap; }
 .modes button:hover { color: var(--text); }
 .modes button[aria-pressed=true] { color: var(--text); background: var(--panel-hover); }
-#close-view { padding: 4px 10px; border-radius: 6px; color: var(--muted); }
+#close-view { flex: none; padding: 4px 10px; border-radius: 6px; color: var(--muted); white-space: nowrap; }
 #close-view:hover { color: var(--text); background: var(--panel-hover); }
+/* A narrow chat area: the folder goes, "Close view" becomes ✕ */
+@container main (max-width: 720px) {
+  #chat-bar .folder { display: none; }
+  #chat-bar .name { max-width: none; }
+  #close-view .label { display: none; }
+  #close-view::before { content: "✕"; }
+}
 
 #terms { position: relative; flex: 1; min-height: 0; background: var(--bg); }
 .view { position: absolute; inset: 0; }

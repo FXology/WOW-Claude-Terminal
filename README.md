@@ -7,7 +7,8 @@ the WoW look.
 ## What it does
 
 - **Chats by project.** The sidebar lists your background chats (`claude --bg`, the agent view) under their project
-  folder. Each project has its own color: click its square to change it, click its name to fold it.
+  folder. Each project has its own color: click its square to change it, click its name to fold it. Drag the panel's
+  edge to make it wider or narrower (double-click the edge to reset; it's remembered).
 - **Status at a glance.** Orange: needs you. Spinner: working. A faint ring: finished.
 - **A real chat view.** Click a chat: its conversation, read from Claude Code's transcript and updated live. Formatted
   text (headings, lists, tables, code, quotes), one quiet line per tool call (open it for the command, diff or result),
