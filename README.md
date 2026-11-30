@@ -18,18 +18,23 @@ the WoW look.
   A program is never run from a click: it's shown in Explorer instead.
 - **Talk to it.** The message box sends to the chat: Enter sends, Shift+Enter makes a new line. Paste an image or drop
   files on the window and they go with the message. **Stop** interrupts Claude while it works.
+- **Claude's shortcuts work in the message box:** Ctrl+X Ctrl+S or Ctrl+Enter sends now (steers the running turn),
+  Ctrl+X Enter queues, Ctrl+C (while Claude works) and Esc stop, Shift+Tab cycles the permission mode (shown under
+  the box); other Ctrl+X chords go to Claude.
+- **Chat colors.** Each chat's `/color` shows on its name, its title and its message box; set it from the right-click
+  menu (the app types `/color` into the chat, so Claude's terminal agrees).
 - **Questions and permissions as buttons.** When Claude asks something (a question, "Do you want to proceed?"), the
   options show above the message box with their descriptions; click one. Anything else: **Answer in the terminal**.
 - **Terminal, when you want it.** The Terminal tab is `claude attach` in true color, as in Windows Terminal.
 - **New chats.** **+ New chat** picks any folder; `+` on a project starts one there. Type what the chat should do,
   Enter: it starts and opens. (Claude only starts chats in folders you've trusted once in Claude Code.)
-- **Right-click a chat** to open its folder, stop it, or remove it from the list (two clicks; the conversation is kept).
+- **Right-click a chat** to open its folder, set its color, stop it, or remove it from the list (two clicks; the conversation is kept).
 - **One window.** `wow-claude-terminal.exe --chat <id>` shows that chat in the window already open, so the Claude
   usage widget opens its chats here.
 - **Clipboard like PowerShell** in the Terminal tab: Ctrl+C copies a selection (without one it goes to Claude),
   Ctrl+V pastes, right-click copies the selection or pastes.
 - **⚔ WoW look.** The switch at the bottom of the sidebar, styled after the [warcraftcn/ui](https://warcraftcn.com)
-  kit: the sidebar on a hinged wooden board, the chat bar with gold filigree, gilded tabs for Chat/Terminal, Claude's
+  kit: the chats panel and the chat area on hinged iron-framed boards, each chat on its own plank, gilded tabs for Chat/Terminal, Claude's
   questions in a gilded quest panel, iron-framed message box and menus, Warcraft III buttons, portraits (Claude's orc,
   your human) beside the messages, and parchment scrolls for notices. Gold Cinzel titles, WoW's item-quality colors
   for status (legendary orange: needs you, rare blue: working, uncommon green: done), class colors for projects, and a
