@@ -17,7 +17,12 @@
   <div id="chat-bar" hidden>
     <span class="dot" aria-hidden="true"></span>
     <span class="name"></span>
+    <span class="pill"></span>
     <span class="folder"></span>
+    <div class="modes" role="group" aria-label="View">
+      <button id="mode-chat" aria-pressed="true" title="The chat, drawn from its transcript">Chat</button>
+      <button id="mode-terminal" aria-pressed="false" title="Claude's own view: type, answer questions and permissions">Terminal</button>
+    </div>
     <button id="close-view" title="Close this view. The chat keeps running.">Close view</button>
   </div>
   <div id="terms">

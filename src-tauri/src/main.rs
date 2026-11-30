@@ -1,7 +1,9 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod chats;
+mod links;
 mod pty;
+mod transcript;
 
 /// Set in a process started from inside a Claude chat; a chat opened from here must not think it is nested in that one.
 const PARENT_SESSION_VARS: [&str; 11] = [
@@ -32,6 +34,10 @@ fn main() {
             pty::pty_write,
             pty::pty_resize,
             pty::pty_close,
+            transcript::chat_history,
+            transcript::chat_tail,
+            links::open_link,
+            links::read_image,
         ])
         .run(tauri::generate_context!())
         .expect("couldn't start the window");

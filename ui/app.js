@@ -1,8 +1,10 @@
-// The chat list, grouped by project, and one terminal per opened chat running `claude attach <id>`.
+// The chat list, grouped by project, and the opened chats: each drawn as a chat from its transcript, with Claude's
+// own terminal view (`claude attach <id>`) one click away for typing and answering questions.
 import { Terminal } from './vendor/xterm.mjs';
 import { FitAddon } from './vendor/addon-fit.mjs';
 import { Unicode11Addon } from './vendor/addon-unicode11.mjs';
 import { WebglAddon } from './vendor/addon-webgl.mjs';
+import { chatView } from './chatview.js';
 
 const { invoke, Channel } = window.__TAURI__.core;
 
@@ -19,7 +21,7 @@ const PALETTE = ['#e0a458', '#7fb5e8', '#8fd18f', '#d98fd9', '#e88383', '#7fd6cf
 const POLL_MS = 4000;
 
 const $ = (id) => document.getElementById(id);
-const views = new Map(); // chat id -> { key, term, fit, el, open }
+const views = new Map(); // chat id -> { box, chat, term: { key, term, fit, el, open } | null, mode: 'chat' | 'terminal' }
 let chats = [];
 let shownSig = '';
 let current = null;
@@ -84,9 +86,10 @@ function refresh() {
 }
 
 function render(force = false) {
-  const sig = JSON.stringify([chats, current, draft?.cwd, [...views].map(([id, v]) => id + v.open)]);
+  const sig = JSON.stringify([chats, current, draft?.cwd, [...views].map(([id, v]) => id + v.mode + !!v.term?.open)]);
   if (!force && sig === shownSig) return;
   shownSig = sig;
+  for (const [id, v] of views) v.chat.setState(chats.find((c) => c.id === id)?.state);
 
   const groups = new Map();
   for (const c of chats) {
@@ -143,7 +146,7 @@ function chatRow(c) {
   const row = el('button', 'chat');
   row.dataset.state = c.state;
   row.classList.toggle('active', c.id === current);
-  row.classList.toggle('open', !!views.get(c.id)?.open);
+  row.classList.toggle('open', views.has(c.id));
   row.title = `${chatName(c)}\n${LABEL[c.state] ?? c.state}\n${c.cwd}`;
   row.append(el('span', 'dot'), el('span', 'chat-name', chatName(c)));
   row.onclick = () => show(c);
@@ -189,27 +192,52 @@ function bar(c) {
   $('chat-bar').dataset.state = c.state;
   $('chat-bar').style.setProperty('--project', projectColor(c.cwd));
   $('chat-bar').querySelector('.name').textContent = chatName(c);
-  $('chat-bar').querySelector('.folder').textContent = `${c.cwd} · ${LABEL[c.state] ?? c.state}`;
+  $('chat-bar').querySelector('.pill').textContent = LABEL[c.state] ?? c.state;
+  $('chat-bar').querySelector('.folder').textContent = c.cwd;
+  $('chat-bar').querySelector('.folder').title = c.cwd;
+  const mode = views.get(c.id)?.mode;
+  $('mode-chat').setAttribute('aria-pressed', String(mode === 'chat'));
+  $('mode-terminal').setAttribute('aria-pressed', String(mode === 'terminal'));
 }
 
-async function show(c) {
+function show(c) {
   current = c.id;
-  let view = views.get(c.id);
-  if (!view?.open) {
-    view?.el.remove();
-    view = attach(c);
+  let v = views.get(c.id);
+  if (!v) {
+    const box = el('div', 'view');
+    $('terms').append(box);
+    const chat = chatView(c, { notify: say, onTerminal: () => setMode('terminal') });
+    box.append(chat.el);
+    v = { box, chat, term: null, mode: 'chat' };
+    views.set(c.id, v);
   }
-  for (const [id, v] of views) v.el.hidden = id !== c.id;
+  for (const [id, other] of views) other.box.hidden = id !== c.id;
   $('empty').hidden = true;
+  setMode(v.mode);
+}
+
+// The chat view, or Claude's own terminal view of the same chat (attached the first time it's shown).
+function setMode(mode) {
+  const v = views.get(current);
+  const c = chats.find((x) => x.id === current);
+  if (!v) return;
+  v.mode = mode;
+  v.chat.el.hidden = mode !== 'chat';
+  if (mode === 'terminal' && !v.term?.open && c) {
+    v.term?.el.remove();
+    v.term = attach(c, v.box);
+  }
+  if (v.term) v.term.el.hidden = mode !== 'terminal';
+  if (mode === 'terminal' && v.term) requestAnimationFrame(() => { v.term.fit.fit(); v.term.term.focus(); });
   render(true);
-  requestAnimationFrame(() => { view.fit.fit(); view.term.focus(); });
 }
 
 function closeView() {
-  const view = views.get(current);
-  if (view) {
-    invoke('pty_close', { key: view.key });
-    view.el.remove();
+  const v = views.get(current);
+  if (v) {
+    v.chat.close();
+    if (v.term?.open) invoke('pty_close', { key: v.term.key });
+    v.box.remove();
     views.delete(current);
   }
   current = null;
@@ -218,9 +246,9 @@ function closeView() {
   render(true);
 }
 
-function attach(c) {
+function attach(c, parent) {
   const box = el('div', 'term');
-  $('terms').append(box);
+  parent.append(box);
   const term = new Terminal({
     fontFamily: '"Cascadia Mono", Consolas, monospace',
     fontSize: 14,
@@ -243,13 +271,12 @@ function attach(c) {
 
   const key = `${c.id}-${++seq}`;
   const view = { key, term, fit, el: box, open: true };
-  views.set(c.id, view);
 
   const out = new Channel();
   out.onmessage = (m) => {
     if (m.kind === 'data') return term.write(m.data);
     view.open = false;
-    term.write('\r\n\x1b[2m[detached — click the chat to open it again]\x1b[0m\r\n');
+    term.write('\r\n\x1b[2m[detached — click Terminal to open it again]\x1b[0m\r\n');
     render(true);
   };
   term.onData((data) => { if (view.open) invoke('pty_write', { key, data }).catch(() => {}); });
@@ -287,9 +314,14 @@ addEventListener('keydown', (e) => {
   if (e.key === 'F5' || (e.ctrlKey && e.key === 'r')) { e.preventDefault(); refresh(); }
 }, true);
 document.addEventListener('contextmenu', (e) => e.preventDefault());
-new ResizeObserver(() => { if (current) views.get(current)?.fit.fit(); }).observe($('terms'));
+new ResizeObserver(() => {
+  const v = views.get(current);
+  if (v?.mode === 'terminal') v.term?.fit.fit();
+}).observe($('terms'));
 $('refresh').onclick = () => refresh();
 $('close-view').onclick = closeView;
+$('mode-chat').onclick = () => setMode('chat');
+$('mode-terminal').onclick = () => setMode('terminal');
 
 const first = await invoke('startup_chat');
 await refresh();

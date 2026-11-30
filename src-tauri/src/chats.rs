@@ -7,20 +7,25 @@ use serde::{Deserialize, Serialize};
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 #[derive(Serialize, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
 pub struct Chat {
     pub id: String,
     pub name: String,
     pub state: String,
     pub cwd: String,
+    /// The conversation's id: its transcript file's name.
+    pub session_id: String,
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct Raw {
     id: Option<String>,
     kind: Option<String>,
     name: Option<String>,
     state: Option<String>,
     cwd: Option<String>,
+    session_id: Option<String>,
 }
 
 /// The id goes on a command line (`claude attach <id>`), so only plain ones pass.
@@ -63,6 +68,7 @@ fn parse(json: &str) -> Result<Vec<Chat>, String> {
                 name: short_name(r.name.as_deref().unwrap_or("")),
                 state: r.state.unwrap_or_default(),
                 cwd: r.cwd.unwrap_or_default(),
+                session_id: r.session_id.unwrap_or_default(),
                 id,
             })
         })
@@ -107,14 +113,17 @@ mod tests {
     #[test]
     fn keeps_plain_background_chats() {
         let json = r#"[
-            {"id":"98326817","cwd":"D:\\FAB","kind":"background","name":"Niagara\nmore","state":"done"},
+            {"id":"98326817","cwd":"D:\\FAB","kind":"background","name":"Niagara\nmore","state":"done","sessionId":"68331bae-d2f5"},
             {"id":"bad id","kind":"background"},
             {"id":"abc","kind":"interactive"},
             {"id":"c9e7f539","kind":"background","extra":1}
         ]"#;
         let chats = parse(json).unwrap();
         assert_eq!(chats.len(), 2);
-        assert_eq!(chats[0], Chat { id: "98326817".into(), name: "Niagara".into(), state: "done".into(), cwd: "D:\\FAB".into() });
+        assert_eq!(
+            chats[0],
+            Chat { id: "98326817".into(), name: "Niagara".into(), state: "done".into(), cwd: "D:\\FAB".into(), session_id: "68331bae-d2f5".into() }
+        );
         assert_eq!(chats[1].name, "");
         assert!(parse("not json").is_err());
     }
