@@ -27,9 +27,13 @@ the WoW look.
   usage widget opens its chats here.
 - **Clipboard like PowerShell** in the Terminal tab: Ctrl+C copies a selection (without one it goes to Claude),
   Ctrl+V pastes, right-click copies the selection or pastes.
-- **⚔ WoW look.** The switch at the bottom of the sidebar: dark wood and iron frames, gold Cinzel titles, Warcraft III
-  buttons, WoW's item-quality colors for status (legendary orange: needs you, rare blue: working, uncommon green: done),
-  class colors for projects, and a matching terminal. It's remembered, and each look keeps its own project colors.
+- **⚔ WoW look.** The switch at the bottom of the sidebar, styled after the [warcraftcn/ui](https://warcraftcn.com)
+  kit: the sidebar on a hinged wooden board, the chat bar with gold filigree, gilded tabs for Chat/Terminal, Claude's
+  questions in a gilded quest panel, iron-framed message box and menus, Warcraft III buttons, portraits (Claude's orc,
+  your human) beside the messages, and parchment scrolls for notices. Gold Cinzel titles, WoW's item-quality colors
+  for status (legendary orange: needs you, rare blue: working, uncommon green: done), class colors for projects, and a
+  matching terminal. Message text stays in a plain font, to read. It's remembered, and each look keeps its own project
+  colors.
 
 ## How it works
 
@@ -65,6 +69,7 @@ The page in `ui/` is built into the exe: no Node, no bundler (Node only runs the
 
 - In `ui/vendor`: [xterm.js](https://github.com/xtermjs/xterm.js) and its fit, unicode11 and webgl addons (MIT),
   [marked](https://github.com/markedjs/marked) (MIT) and [DOMPurify](https://github.com/cure53/DOMPurify) (Apache-2.0).
-- In `ui/wow`: the frame and button images from [warcraftcn/ui](https://github.com/TheOrcDev/warcraftcn-ui) (MIT) and
-  the [Cinzel](https://github.com/NDISCOVER/Cinzel) font (SIL Open Font License), each with its license file. No
-  Blizzard assets ship with the app.
+- In `ui/wow`: frames, buttons, tabs, panels, parchment, portrait frames and hero portraits from
+  [warcraftcn/ui](https://github.com/TheOrcDev/warcraftcn-ui) (MIT; the two avatars combine its hero portraits with its
+  portrait frames), and the [Cinzel](https://github.com/NDISCOVER/Cinzel) font (SIL Open Font License), each with its
+  license file. No Blizzard assets ship with the app.
