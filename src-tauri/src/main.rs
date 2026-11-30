@@ -25,11 +25,24 @@ fn main() {
         std::env::remove_var(var);
     }
     tauri::Builder::default()
+        // One window: a second launch (the widget opening a chat) shows its chat here instead.
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            use tauri::{Emitter, Manager};
+            if let Some(id) = chats::chat_arg(&args) {
+                let _ = app.emit("open-chat", id);
+            }
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.unminimize();
+                let _ = window.set_focus();
+            }
+        }))
+        .plugin(tauri_plugin_dialog::init())
         .manage(pty::Ptys::default())
         .invoke_handler(tauri::generate_handler![
             chats::list_chats,
             chats::new_chat,
             chats::startup_chat,
+            chats::chat_action,
             pty::pty_open,
             pty::pty_write,
             pty::pty_resize,
@@ -38,6 +51,8 @@ fn main() {
             transcript::chat_tail,
             links::open_link,
             links::read_image,
+            links::save_image,
+            links::pick_folder,
         ])
         .run(tauri::generate_context!())
         .expect("couldn't start the window");

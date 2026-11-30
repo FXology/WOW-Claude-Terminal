@@ -98,12 +98,33 @@ pub async fn new_chat(cwd: String, prompt: String) -> Result<(), String> {
         .map(|_| ())
 }
 
+/// Stops a background chat (its conversation is kept) or removes it from the list (`claude rm`, only if safe).
+#[tauri::command]
+pub async fn chat_action(id: String, action: String) -> Result<(), String> {
+    if !plain(&id) {
+        return Err(format!("not a chat id: {id}"));
+    }
+    let verb = match action.as_str() {
+        "stop" => "stop",
+        "remove" => "rm",
+        _ => return Err(format!("unknown action: {action}")),
+    };
+    tauri::async_runtime::spawn_blocking(move || claude(None, &[verb, &id]))
+        .await
+        .map_err(|e| e.to_string())?
+        .map(|_| ())
+}
+
+/// The chat id in `wow-claude-terminal --chat <id>`.
+pub fn chat_arg(args: &[String]) -> Option<String> {
+    let i = args.iter().position(|a| a == "--chat")?;
+    args.get(i + 1).filter(|id| plain(id)).cloned()
+}
+
 /// `wow-claude-terminal --chat <id>` opens that chat on start.
 #[tauri::command]
 pub fn startup_chat() -> Option<String> {
-    let args: Vec<String> = std::env::args().collect();
-    let i = args.iter().position(|a| a == "--chat")?;
-    args.get(i + 1).filter(|id| plain(id)).cloned()
+    chat_arg(&std::env::args().collect::<Vec<_>>())
 }
 
 #[cfg(test)]
@@ -126,6 +147,14 @@ mod tests {
         );
         assert_eq!(chats[1].name, "");
         assert!(parse("not json").is_err());
+    }
+
+    #[test]
+    fn reads_the_chat_argument() {
+        let args = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(chat_arg(&args(&["x.exe", "--chat", "98326817"])), Some("98326817".into()));
+        assert_eq!(chat_arg(&args(&["x.exe", "--chat", "a b"])), None);
+        assert_eq!(chat_arg(&args(&["x.exe", "--chat"])), None);
     }
 
     #[test]

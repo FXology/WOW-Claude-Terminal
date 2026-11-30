@@ -1,0 +1,48 @@
+// A menu on Claude's screen (a question, a permission): options numbered 1, 2, 3… with one marked ❯, and the
+// lines just above them as the question. Null when the screen shows no menu.
+// shortcut: read off the screen text, since Claude Code has no API for its dialogs; a redesign of its menus can hide
+// the buttons (the Terminal tab still works). Switch if Claude Code exposes pending questions.
+const unbox = (line) => line.replace(/[│┃╭╮╰╯]/g, ' ');
+
+export function readMenu(lines) {
+  const options = [];
+  lines.forEach((line, i) => {
+    const text = unbox(line);
+    const m = /^\s*(❯|›)?\s*(\d{1,2})\.\s+(\S.*?)\s*$/.exec(text);
+    if (m) options.push({ i, n: Number(m[2]), label: m[3], marked: !!m[1], col: text.indexOf(m[3]) });
+  });
+  // The last run numbered 1, 2, 3… (lines between options, like descriptions, are fine)
+  let run = [];
+  for (const o of options) {
+    if (o.n === 1) run = [o];
+    else if (run.length && o.n === run.at(-1).n + 1) run.push(o);
+  }
+  const marked = run.find((o) => o.marked);
+  if (run.length < 2 || !marked) return null; // a numbered list in Claude's text has no ❯
+  const question = [];
+  for (let i = run[0].i - 1; i >= 0 && question.length < 8; i--) {
+    const text = lines[i].replace(/[│┃╭╮╰╯]/g, ' ').trim();
+    if (text && /^[─━═\-\s]+$/.test(text)) break; // the dialog's top edge
+    if (!text) {
+      if (question.length) break;
+      continue;
+    }
+    question.unshift(text);
+  }
+  // An option's description: the lines right under it, indented to its text (two at most).
+  const detail = (o, k) => {
+    const out = [];
+    for (let i = o.i + 1; i < (run[k + 1]?.i ?? lines.length) && out.length < 2; i++) {
+      const text = unbox(lines[i]);
+      const indent = text.search(/\S/);
+      if (indent < 0 || indent < o.col - 1 || /^[─━═\-\s]+$/.test(text)) break;
+      out.push(text.trim());
+    }
+    return out.join(' ');
+  };
+  return {
+    question: question.join('\n'),
+    selected: marked.n,
+    options: run.map((o, k) => ({ n: o.n, label: o.label, detail: detail(o, k) })),
+  };
+}

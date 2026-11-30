@@ -1,9 +1,9 @@
 # WOW Claude Terminal
 
 A Windows app for Claude Code background chats: every chat in one window, grouped by project, each one shown as a
-readable chat, with Claude's own terminal view one click away.
+readable chat you can talk to, with Claude's own terminal view one click away.
 
-Early version: the default look. The WoW skin comes next, as a switch.
+The default look for now. The WoW skin comes next, as a switch.
 
 ## What it does
 
@@ -14,15 +14,33 @@ Early version: the default look. The WoW skin comes next, as a switch.
   text, one quiet line per tool call (open it for the command, diff or result), images and screenshots, and previews of
   local images Claude mentions (GIFs play). Links open in the browser; paths open on click (folders in Explorer) and
   show in their folder on right-click. A program is never run from a click: it's shown in Explorer instead.
-- **Terminal, when you need it.** The Terminal tab is `claude attach` in true color, as in Windows Terminal: type
-  there, and answer questions and permissions. When a chat waits for you, a bar says so and opens it.
-- **New chat.** `+` on a project, type what the chat should do, Enter: it starts in that folder and opens.
-- **Close view** ends the view only; the chat keeps running. Detaching inside Claude (Ctrl+Z) does the same.
-- **Clipboard like PowerShell.** Ctrl+C copies a selection (without one it goes to Claude), Ctrl+V pastes, right-click
-  copies the selection or pastes.
-- `wow-claude-terminal.exe --chat <id>` starts with that chat open.
+- **Talk to it.** The message box sends to the chat: Enter sends, Shift+Enter makes a new line. Paste an image or drop
+  files on the window and they go with the message. **Stop** interrupts Claude while it works.
+- **Questions and permissions as buttons.** When Claude asks something (a question, "Do you want to proceed?"), the
+  options show above the message box with their descriptions; click one. Anything else: **Answer in the terminal**.
+- **Terminal, when you want it.** The Terminal tab is `claude attach` in true color, as in Windows Terminal.
+- **New chats.** **+ New chat** picks any folder; `+` on a project starts one there. Type what the chat should do,
+  Enter: it starts and opens. (Claude only starts chats in folders you've trusted once in Claude Code.)
+- **Right-click a chat** to open its folder, stop it, or remove it from the list (two clicks; the conversation is kept).
+- **One window.** `wow-claude-terminal.exe --chat <id>` shows that chat in the window already open, so the Claude
+  usage widget opens its chats here.
+- **Clipboard like PowerShell** in the Terminal tab: Ctrl+C copies a selection (without one it goes to Claude),
+  Ctrl+V pastes, right-click copies the selection or pastes.
 
-## Build
+## How it works
+
+Claude Code has no API for background chats, so the app uses what Claude Code itself offers:
+
+- the list from `claude agents --json --all`;
+- each conversation from its transcript (`~/.claude/projects/<project>/<session>.jsonl`), read back from the end so
+  even huge chats open at once;
+- a hidden `claude attach <id>` per open chat: the message box pastes into it and presses Enter, Stop presses Esc,
+  and the question buttons read the menu off its screen and move to your choice with the arrow keys.
+
+The transcript format and Claude's menus are internal to Claude Code and can change with an update: anything
+unrecognised is skipped (the Terminal tab always works).
+
+## Install
 
 Needs [Rust](https://rustup.rs) (stable, MSVC) and WebView2 (part of Windows 11).
 
@@ -30,19 +48,17 @@ Needs [Rust](https://rustup.rs) (stable, MSVC) and WebView2 (part of Windows 11)
 cd src-tauri
 cargo build --release
 cargo test
+cd ..
+node tests/menu.test.mjs
+powershell -ExecutionPolicy Bypass -File scripts\install.ps1
 ```
 
-The app is `src-tauri/target/release/wow-claude-terminal.exe`. The page in `ui/` is built into it: no Node, no bundler.
-
-The chat view reads Claude Code's transcript files (`~/.claude/projects`), whose format is internal and can change
-with a Claude Code update: anything it doesn't recognise is skipped rather than breaking the view.
+The install puts the app in `%LOCALAPPDATA%\Programs\WOW Claude Terminal` with a Start menu and a desktop shortcut.
+The page in `ui/` is built into the exe: no Node, no bundler (Node only runs the menu test).
 
 ## Next
 
-- Typing in the chat view (a message box, pasted images), questions and permissions as buttons
 - The WoW skin, as a switch
-- A new chat in a folder that has no chat yet
-- The Claude usage widget opening its chats here
 
 ## Third-party
 

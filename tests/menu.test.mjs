@@ -1,0 +1,50 @@
+// node tests/menu.test.mjs
+import assert from 'node:assert/strict';
+import { readMenu } from '../ui/menu.js';
+
+const permission = [
+  '● Bash(rm -rf build)',
+  '',
+  '────────────────────────────────────────',
+  ' Bash command',
+  '',
+  '   rm -rf build',
+  '   Delete the build folder',
+  '',
+  ' Do you want to proceed?',
+  ' ❯ 1. Yes',
+  '   2. Yes, and don\'t ask again for rm commands in D:\\Proj',
+  '   3. No, and tell Claude what to do differently (esc)',
+  '',
+];
+const m = readMenu(permission);
+assert.equal(m.selected, 1);
+assert.deepEqual(m.options.map((o) => o.n), [1, 2, 3]);
+assert.equal(m.options[2].label, 'No, and tell Claude what to do differently (esc)');
+assert.equal(m.options[0].detail, '');
+assert.equal(m.question, 'Do you want to proceed?');
+
+// A question with descriptions under the options, the highlight on the second one, inside a box
+const question = [
+  '╭──────────────────────────────╮',
+  '│ Which color do you prefer?   │',
+  '│                              │',
+  '│   1. Red                     │',
+  '│      Warm and loud           │',
+  '│ ❯ 2. Blue                    │',
+  '│      Calm                    │',
+  '╰──────────────────────────────╯',
+];
+const q = readMenu(question);
+assert.equal(q.selected, 2);
+assert.deepEqual(q.options, [{ n: 1, label: 'Red', detail: 'Warm and loud' }, { n: 2, label: 'Blue', detail: 'Calm' }]);
+assert.equal(q.question, 'Which color do you prefer?');
+
+// A footer hint under the last option isn't its description
+const withFooter = ['Pick a target', '❯ 1. Development', '     Fast, with debug info', '  2. Shipping', '', 'Enter to select · Esc to cancel'];
+assert.deepEqual(readMenu(withFooter).options.map((o) => o.detail), ['Fast, with debug info', '']);
+
+// Claude's own numbered list and the prompt are not a menu
+assert.equal(readMenu(['1. We built it', '2. It passed', '', '❯ ', '']), null);
+assert.equal(readMenu(['❯ 1. only one option']), null);
+console.log('menu: ok');

@@ -213,15 +213,71 @@ main { display: flex; flex-direction: column; min-width: 0; }
 
 .thinking > summary { font-style: italic; }
 .thinking-text { margin: 4px 0 8px 3px; padding-left: 14px; border-left: 2px solid var(--line); color: var(--muted); white-space: pre-wrap; font-size: 13px; }
+.msg.event { display: flex; flex-direction: column; }
 .command { align-self: flex-end; margin-top: 14px; font-family: var(--font-code); font-size: 12.5px; color: var(--muted); }
+.notice { align-self: center; margin: 6px 0; padding: 1px 10px; border: 1px solid var(--line); border-radius: 10px; font-size: 12px; color: var(--muted); }
 .command-output { margin: 0; color: var(--muted); font-family: var(--font-code); font-size: 12.5px; white-space: pre-wrap; }
 
-.waiting {
-  flex: none; display: flex; align-items: center; gap: 12px; padding: 10px 20px;
-  background: color-mix(in srgb, var(--needs) 10%, var(--panel)); border-top: 1px solid color-mix(in srgb, var(--needs) 60%, transparent);
+/* ---- Bottom dock: Claude's question, then the message box ---- */
+.dock { flex: none; padding: 0 32px 16px; }
+.dock > * { max-width: 780px; margin: 0 auto; }
+
+.ask {
+  margin-bottom: 10px; padding: 12px 14px; border-radius: 10px;
+  background: color-mix(in srgb, var(--needs) 9%, var(--panel)); border: 1px solid color-mix(in srgb, var(--needs) 55%, transparent);
 }
-.waiting span { flex: 1; }
-.waiting button { padding: 5px 14px; border-radius: 6px; background: var(--needs); color: #17120d; font-weight: 600; }
-.waiting button:hover { filter: brightness(1.1); }
+.ask-label { font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--needs); }
+.ask-question { margin: 4px 0 10px; white-space: pre-wrap; font-size: 14px; line-height: 1.5; }
+.ask-options { display: flex; flex-direction: column; gap: 6px; }
+.ask-option {
+  padding: 7px 12px; border-radius: 7px; text-align: left; background: var(--panel-hover); border: 1px solid var(--line);
+}
+.ask-option:hover:not(:disabled) { border-color: var(--needs); }
+.ask-option.selected { border-color: color-mix(in srgb, var(--needs) 70%, transparent); }
+.ask-option:disabled { opacity: .55; cursor: default; }
+.ask-detail { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); }
+.ask-terminal { margin-top: 8px; font-size: 12px; color: var(--muted); }
+.ask-terminal:hover { color: var(--text); text-decoration: underline; }
+
+.composer { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 8px 8px 6px 12px; }
+.composer:focus-within { border-color: #3d4250; }
+.composer-row { display: flex; align-items: flex-end; gap: 8px; }
+.composer-input {
+  flex: 1; min-height: 22px; max-height: 220px; padding: 5px 0; resize: none; border: 0; outline: 0;
+  background: none; color: var(--text); font: 14px/1.5 var(--font-ui);
+}
+.composer-input::placeholder { color: var(--muted); }
+.composer-input:disabled { cursor: not-allowed; }
+.send, .stop { flex: none; height: 32px; padding: 0 14px; border-radius: 8px; font-weight: 600; }
+.send { background: var(--text); color: var(--bg); }
+.send:disabled { opacity: .35; cursor: default; }
+.stop { background: color-mix(in srgb, var(--failed) 20%, transparent); color: var(--failed); }
+.stop:hover { background: color-mix(in srgb, var(--failed) 32%, transparent); }
+.composer-hint { margin-top: 4px; font-size: 11px; color: var(--muted); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips:not(:empty) { margin-bottom: 6px; }
+.chip {
+  display: flex; align-items: center; gap: 6px; max-width: 260px; padding: 3px 4px 3px 4px;
+  background: var(--panel-hover); border: 1px solid var(--line); border-radius: 7px; font-size: 12px;
+}
+.chip img { width: 28px; height: 28px; object-fit: cover; border-radius: 4px; }
+.chip-name { min-width: 0; padding-left: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chip-remove { width: 20px; height: 20px; border-radius: 5px; color: var(--muted); }
+.chip-remove:hover { color: var(--text); background: var(--line); }
+
+/* The terminal of a chat shown as a chat: attached and sized, but out of sight. */
+.term.offscreen { visibility: hidden; pointer-events: none; }
+
+/* Right-click menu on a chat */
+.menu {
+  position: fixed; z-index: 20; min-width: 180px; padding: 4px; display: flex; flex-direction: column;
+  background: var(--panel-hover); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgb(0 0 0 / .45);
+}
+.menu-item { padding: 6px 10px; border-radius: 5px; text-align: left; }
+.menu-item:hover, .menu-item:focus-visible { background: var(--line); outline: 0; }
+.menu-item.danger { color: var(--failed); }
+
+#new-chat { flex: none; height: 26px; padding: 0 10px; border-radius: 6px; font-size: 12px; font-weight: 600; color: var(--text-2); border: 1px solid var(--line); }
+#new-chat:hover { color: var(--text); background: var(--panel-hover); }
 
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

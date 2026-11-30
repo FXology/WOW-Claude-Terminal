@@ -61,23 +61,52 @@ function fileLink(path) {
   return box;
 }
 
+const fileName = (path) => String(path).split(/[\\/]/).pop();
+
 /**
  * @param chat { id, sessionId, cwd, state }
- * @param hooks { notify(text, error), onTerminal() }
+ * @param hooks {
+ *   notify(text, error),
+ *   onTerminal(),                 show Claude's own terminal view
+ *   send(pastes): Promise         paste each text into Claude's prompt, then press Enter
+ *   key(seq): Promise             press a key in Claude's view (Esc to stop)
+ *   choose(menu, option): Promise pick an option of the menu on Claude's screen
+ * }
  */
 export function chatView(chat, hooks) {
   const root = el('div', 'chat-view');
   const scroller = el('div', 'chat-scroll');
   const older = el('button', 'older', 'Show earlier messages');
   const list = el('div', 'messages');
-  const waiting = el('div', 'waiting');
-  const waitingText = el('span', '', 'Claude is waiting for you: a question or a permission. Answer it in the terminal.');
-  const waitingButton = el('button', '', 'Open terminal');
-  waiting.append(waitingText, waitingButton);
-  waiting.hidden = true;
   older.hidden = true;
   scroller.append(older, list);
-  root.append(scroller, waiting);
+
+  // What Claude asks on its screen (a question, a permission): its options as buttons.
+  const ask = el('div', 'ask');
+  ask.hidden = true;
+
+  // The message box. Pasted and dropped files wait as chips and go first, each as its own paste.
+  const composer = el('form', 'composer');
+  const chips = el('div', 'chips');
+  const input = el('textarea', 'composer-input');
+  input.rows = 1;
+  input.setAttribute('aria-label', 'Message to Claude');
+  const stop = el('button', 'stop', 'Stop');
+  stop.type = 'button';
+  stop.title = 'Stop what Claude is doing (Esc in its terminal)';
+  const send = el('button', 'send', 'Send');
+  send.type = 'submit';
+  const row = el('div', 'composer-row');
+  row.append(input, stop, send);
+  const hint = el('div', 'composer-hint', 'Enter to send · Shift+Enter for a new line · paste or drop images and files');
+  composer.append(chips, row, hint);
+  const dock = el('div', 'dock');
+  dock.append(ask, composer);
+  root.append(scroller, dock);
+
+  let files = []; // paths waiting to go with the next message
+  let menu = null;
+  let state = chat.state;
 
   const cards = new Map(); // tool call id -> { card, body, media }
   const pending = new Map(); // results whose tool call isn't on screen yet (it's on an earlier page)
@@ -168,6 +197,7 @@ export function chatView(chat, hooks) {
     if (/^<(task-notification|bash-input|bash-stdout|bash-stderr|local-command)/.test(text)) {
       return el('pre', 'command-output', text.replace(/<[^>]+>/g, '').trim());
     }
+    if (/^\[Request interrupted/.test(text)) return el('div', 'notice', 'Stopped');
     return markdown(text, true);
   }
 
@@ -191,7 +221,7 @@ export function chatView(chat, hooks) {
     const i = b.input ?? {};
     const path = i.file_path ?? i.notebook_path;
     if (path) return fileLink(path);
-    const text = i.description ?? i.command ?? i.pattern ?? i.url ?? i.query ?? i.skill ?? i.prompt ?? '';
+    const text = i.description ?? i.command ?? i.pattern ?? i.url ?? i.query ?? i.skill ?? i.prompt ?? i.questions?.[0]?.question ?? '';
     return text ? el('span', 'tool-sub', String(text).split('\n')[0].slice(0, 240)) : null;
   }
 
@@ -262,6 +292,10 @@ export function chatView(chat, hooks) {
         const msg = el('div', `msg ${e.role}`);
         if (e.time) msg.title = new Date(e.time).toLocaleString();
         for (const b of shown) msg.append(blockNode(b, e.role));
+        // A slash command, its output or "Stopped" is an event in the chat, not something you said.
+        if (e.role === 'user' && [...msg.children].every((c) => c.matches('.notice, .command, .command-output, span:empty'))) {
+          msg.className = 'msg event';
+        }
         out.push(msg);
       }
       for (const b of e.blocks) if (b.type === 'tool_result') result(b);
@@ -280,7 +314,10 @@ export function chatView(chat, hooks) {
     else if (atBottom()) stick = true;
     lastTop = scroller.scrollTop;
   });
-  new ResizeObserver(() => { if (stick) toBottom(); }).observe(list);
+  // The list grows (new messages, images) and the scroller shrinks (a question card, a taller message box).
+  const keepEnd = new ResizeObserver(() => { if (stick) toBottom(); });
+  keepEnd.observe(list);
+  keepEnd.observe(scroller);
 
   async function first() {
     if (!chat.sessionId) {
@@ -339,7 +376,99 @@ export function chatView(chat, hooks) {
       older.disabled = false;
     }
   };
-  waitingButton.onclick = () => hooks.onTerminal();
+  // ---- The message box ----
+  function placeholder() {
+    input.placeholder = menu ? 'Pick an answer above first' : state === 'blocked' ? 'Claude is waiting for your reply…' : 'Message Claude…';
+    stop.hidden = !(state === 'working' || state === 'running');
+    input.disabled = send.disabled = !!menu;
+  }
+
+  function grow() {
+    input.style.height = 'auto';
+    input.style.height = `${Math.min(input.scrollHeight, 220)}px`;
+  }
+
+  function addFiles(paths) {
+    for (const path of paths) {
+      if (files.includes(path)) continue;
+      files.push(path);
+      const chip = el('span', 'chip');
+      chip.title = path;
+      if (IMAGE_PATH.test(path)) {
+        const img = el('img');
+        img.alt = '';
+        invoke('read_image', { path, cwd: chat.cwd }).then((src) => { img.src = src; }).catch(() => img.remove());
+        chip.append(img);
+      }
+      const remove = el('button', 'chip-remove', '×');
+      remove.type = 'button';
+      remove.setAttribute('aria-label', `Remove ${fileName(path)}`);
+      remove.onclick = () => { files = files.filter((f) => f !== path); chip.remove(); };
+      chip.append(el('span', 'chip-name', fileName(path)), remove);
+      chips.append(chip);
+    }
+    input.focus();
+  }
+
+  async function submit() {
+    const text = input.value.trim();
+    if ((!text && !files.length) || menu) return;
+    send.disabled = true;
+    try {
+      // Claude turns each file path into "[Image #1]"-style text: a space keeps the message apart from it.
+      await hooks.send([...files, files.length && text ? ` ${text}` : text].filter(Boolean));
+      input.value = '';
+      files = [];
+      chips.replaceChildren();
+      grow();
+      stick = true;
+    } catch (e) {
+      hooks.notify(String(e), true);
+    } finally {
+      placeholder();
+      input.focus();
+    }
+  }
+
+  composer.onsubmit = (e) => { e.preventDefault(); submit(); };
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); submit(); }
+  });
+  input.addEventListener('input', grow);
+  input.addEventListener('paste', (e) => {
+    const images = [...(e.clipboardData?.items ?? [])].filter((i) => i.type.startsWith('image/')).map((i) => i.getAsFile());
+    if (!images.length) return; // text pastes as usual
+    e.preventDefault();
+    for (const file of images) {
+      const reader = new FileReader();
+      reader.onload = () => invoke('save_image', { dataUrl: reader.result }).then((path) => addFiles([path])).catch((err) => hooks.notify(String(err), true));
+      reader.readAsDataURL(file);
+    }
+  });
+  stop.onclick = () => hooks.key('\x1b').catch((e) => hooks.notify(String(e), true));
+
+  function showMenu(next) {
+    menu = next;
+    ask.hidden = !menu;
+    placeholder();
+    if (!menu) return ask.replaceChildren();
+    const buttons = el('div', 'ask-options');
+    for (const option of menu.options) {
+      const b = el('button', option.n === menu.selected ? 'ask-option selected' : 'ask-option', `${option.n}. ${option.label}`);
+      if (option.detail) b.append(el('span', 'ask-detail', option.detail));
+      b.type = 'button';
+      b.onclick = async () => {
+        buttons.querySelectorAll('button').forEach((x) => { x.disabled = true; });
+        try { await hooks.choose(menu, option); } catch (e) { hooks.notify(String(e), true); }
+      };
+      buttons.append(b);
+    }
+    const other = el('button', 'ask-terminal', 'Answer in the terminal');
+    other.type = 'button';
+    other.onclick = () => hooks.onTerminal();
+    ask.replaceChildren(el('div', 'ask-label', 'Claude asks'), el('div', 'ask-question', menu.question || 'Pick one:'), buttons, other);
+  }
+
   root.addEventListener('click', (e) => {
     const link = e.target.closest('a, .path');
     if (!link) return;
@@ -355,12 +484,19 @@ export function chatView(chat, hooks) {
   });
 
   first();
+  placeholder();
   return {
     el: root,
-    setState(state) {
-      waiting.hidden = state !== 'blocked';
-      root.dataset.state = state ?? ''; // a tool call spins only while the chat works
+    setState(next) {
+      state = next;
+      root.dataset.state = next ?? ''; // a tool call spins only while the chat works
+      placeholder();
     },
+    setMenu(next) {
+      if (JSON.stringify(next) !== JSON.stringify(menu)) showMenu(next);
+    },
+    addFiles,
+    focus() { if (!input.disabled) input.focus(); },
     close() { closed = true; clearInterval(timer); },
   };
 }

@@ -80,6 +80,42 @@ pub async fn read_image(path: String, cwd: String) -> Result<String, String> {
     .map_err(|e| e.to_string())?
 }
 
+/// A pasted image saved as a file, so its path can go to Claude (which reads it as an image). Returns the path.
+// shortcut: pastes collect in %TEMP%\wow-claude-terminal and are never deleted; Windows' temp cleanup takes them.
+#[tauri::command]
+pub fn save_image(data_url: String) -> Result<String, String> {
+    let (head, data) = data_url.split_once(',').ok_or("not an image")?;
+    let ext = match head {
+        "data:image/png;base64" => "png",
+        "data:image/jpeg;base64" => "jpg",
+        "data:image/gif;base64" => "gif",
+        "data:image/webp;base64" => "webp",
+        _ => return Err("only PNG, JPEG, GIF or WebP images can be pasted".into()),
+    };
+    let bytes = base64::engine::general_purpose::STANDARD.decode(data).map_err(|e| e.to_string())?;
+    if bytes.len() as u64 > IMAGE_MAX_BYTES {
+        return Err("the image is bigger than 25 MB".into());
+    }
+    let dir = std::env::temp_dir().join("wow-claude-terminal");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis());
+    let path = dir.join(format!("paste-{stamp}.{ext}"));
+    std::fs::write(&path, bytes).map_err(|e| e.to_string())?;
+    Ok(path.display().to_string())
+}
+
+/// The folder for a new chat, from Windows' folder picker.
+#[tauri::command]
+pub async fn pick_folder(app: tauri::AppHandle) -> Option<String> {
+    use tauri_plugin_dialog::DialogExt;
+    tauri::async_runtime::spawn_blocking(move || app.dialog().file().set_title("Folder for the new chat").blocking_pick_folder())
+        .await
+        .ok()
+        .flatten()
+        .and_then(|p| p.into_path().ok())
+        .map(|p| p.display().to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -98,5 +134,14 @@ mod tests {
         assert!(!runnable(Path::new("notes.md")) && !runnable(Path::new("folder")));
         assert_eq!(image_type(Path::new("a.GIF")), Some("image/gif"));
         assert_eq!(image_type(Path::new("a.svg")), None);
+    }
+
+    #[test]
+    fn saves_a_pasted_image_and_refuses_the_rest() {
+        let path = save_image("data:image/png;base64,iVBORw0K".into()).unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), [0x89, b'P', b'N', b'G', 0x0D, 0x0A]);
+        std::fs::remove_file(&path).unwrap();
+        assert!(save_image("data:text/html;base64,PGI+".into()).is_err());
+        assert!(save_image("no comma".into()).is_err());
     }
 }

@@ -5,6 +5,7 @@ import { FitAddon } from './vendor/addon-fit.mjs';
 import { Unicode11Addon } from './vendor/addon-unicode11.mjs';
 import { WebglAddon } from './vendor/addon-webgl.mjs';
 import { chatView } from './chatview.js';
+import { readMenu } from './menu.js';
 
 const { invoke, Channel } = window.__TAURI__.core;
 
@@ -97,6 +98,8 @@ function render(force = false) {
     if (!groups.has(key)) groups.set(key, { cwd: c.cwd, chats: [] });
     groups.get(key).chats.push(c);
   }
+  // A new chat in a folder with no chat yet gets its project while its first prompt is typed.
+  if (draft && !groups.has(folderKey(draft.cwd))) groups.set(folderKey(draft.cwd), { cwd: draft.cwd, chats: [] });
   const sorted = [...groups].sort((a, b) => folderName(a[1].cwd).localeCompare(folderName(b[1].cwd)));
   $('projects').replaceChildren(...sorted.map(([key, g]) => project(key, g)));
   if (current) bar(chats.find((c) => c.id === current));
@@ -150,7 +153,58 @@ function chatRow(c) {
   row.title = `${chatName(c)}\n${LABEL[c.state] ?? c.state}\n${c.cwd}`;
   row.append(el('span', 'dot'), el('span', 'chat-name', chatName(c)));
   row.onclick = () => show(c);
+  row.oncontextmenu = (e) => { e.preventDefault(); chatMenu(c, e.clientX, e.clientY); };
   return row;
+}
+
+// Right-click on a chat: its folder, stop it, remove it from the list (the conversation is kept either way).
+function chatMenu(c, x, y) {
+  document.querySelector('.menu')?.remove();
+  const menu = el('div', 'menu');
+  menu.setAttribute('role', 'menu');
+  const outside = (e) => { if (!menu.contains(e.target)) close(); };
+  const close = () => { menu.remove(); removeEventListener('pointerdown', outside, true); };
+  const item = (label, action, danger) => {
+    const b = el('button', danger ? 'menu-item danger' : 'menu-item', label);
+    b.setAttribute('role', 'menuitem');
+    b.onclick = action;
+    menu.append(b);
+    return b;
+  };
+  item('Open folder',() => { close(); invoke('open_link', { target: c.cwd, cwd: '', reveal: false }).catch((e) => say(String(e), true)); });
+  const act = async (action, doing) => {
+    close();
+    say(`${doing} ${chatName(c)}…`);
+    try {
+      await invoke('chat_action', { id: c.id, action });
+      if (action === 'remove') closeView(c.id);
+      await inflight;
+      await refresh();
+    } catch (e) {
+      say(String(e), true);
+    }
+  };
+  if (c.state === 'working' || c.state === 'running' || c.state === 'blocked') item('Stop chat', () => act('stop', 'Stopping'));
+  const remove = item('Remove from list…', () => {
+    if (remove.dataset.armed) return act('remove', 'Removing');
+    remove.dataset.armed = '1';
+    remove.textContent = 'Click again to remove';
+  }, true);
+  document.body.append(menu);
+  const r = menu.getBoundingClientRect();
+  menu.style.left = `${Math.min(x, innerWidth - r.width - 8)}px`;
+  menu.style.top = `${Math.min(y, innerHeight - r.height - 8)}px`;
+  menu.querySelector('button').focus();
+  setTimeout(() => addEventListener('pointerdown', outside, true));
+  menu.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+}
+
+async function newChatAnywhere() {
+  const cwd = await invoke('pick_folder');
+  if (!cwd) return;
+  draft = { cwd, text: '' };
+  collapsed.delete(folderKey(cwd));
+  render(true);
 }
 
 function newChatBox() {
@@ -206,49 +260,104 @@ function show(c) {
   if (!v) {
     const box = el('div', 'view');
     $('terms').append(box);
-    const chat = chatView(c, { notify: say, onTerminal: () => setMode('terminal') });
-    box.append(chat.el);
-    v = { box, chat, term: null, mode: 'chat' };
+    v = { id: c.id, box, chat: null, term: null, mode: 'chat' };
+    v.chat = chatView(c, {
+      notify: say,
+      onTerminal: () => setMode('terminal'),
+      send: (pastes) => sendTo(v, pastes),
+      key: (seq) => keys(v, [seq]),
+      choose: (menu, option) => choose(v, menu, option),
+    });
+    box.append(v.chat.el);
     views.set(c.id, v);
+    // Attached from the start, out of sight: the message box and the answer buttons type into it.
+    v.term = attach(c, v);
   }
   for (const [id, other] of views) other.box.hidden = id !== c.id;
   $('empty').hidden = true;
   setMode(v.mode);
 }
 
-// The chat view, or Claude's own terminal view of the same chat (attached the first time it's shown).
+// The chat view, or Claude's own terminal view of the same chat.
 function setMode(mode) {
   const v = views.get(current);
-  const c = chats.find((x) => x.id === current);
   if (!v) return;
   v.mode = mode;
   v.chat.el.hidden = mode !== 'chat';
-  if (mode === 'terminal' && !v.term?.open && c) {
-    v.term?.el.remove();
-    v.term = attach(c, v.box);
-  }
-  if (v.term) v.term.el.hidden = mode !== 'terminal';
-  if (mode === 'terminal' && v.term) requestAnimationFrame(() => { v.term.fit.fit(); v.term.term.focus(); });
+  if (mode === 'terminal' && !v.term?.open) reattach(v);
+  v.term?.el.classList.toggle('offscreen', mode !== 'terminal');
+  if (mode === 'terminal') requestAnimationFrame(() => { v.term.fit.fit(); v.term.term.focus(); });
+  else requestAnimationFrame(() => v.chat.focus());
   render(true);
 }
 
-function closeView() {
-  const v = views.get(current);
+function reattach(v) {
+  const c = chats.find((x) => x.id === v.id);
+  if (!c) throw new Error('This chat is no longer in the list.');
+  v.term?.el.remove();
+  v.term = attach(c, v);
+  return v.term;
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function write(t, data) {
+  await invoke('pty_write', { key: t.key, data });
+}
+
+// Each text goes in as one bracketed paste (its new lines stay new lines), then Enter sends the message.
+async function sendTo(v, pastes) {
+  const t = v.term?.open ? v.term : reattach(v);
+  await t.ready;
+  for (const text of pastes) {
+    await write(t, `\x1b[200~${text.replace(/\r?\n/g, '\r')}\x1b[201~`);
+    await sleep(150);
+  }
+  await write(t, '\r');
+}
+
+async function keys(v, seqs) {
+  const t = v.term?.open ? v.term : reattach(v);
+  await t.ready;
+  for (const seq of seqs) {
+    await write(t, seq);
+    await sleep(60);
+  }
+}
+
+// Move the highlight to the option with arrow keys, then Enter: what a person would press.
+function choose(v, menu, option) {
+  const steps = option.n - menu.selected;
+  const arrow = steps > 0 ? '\x1b[B' : '\x1b[A';
+  return keys(v, [...Array(Math.abs(steps)).fill(arrow), '\r']);
+}
+
+function screenLines(term) {
+  const buf = term.buffer.active;
+  const lines = [];
+  for (let y = 0; y < term.rows; y++) lines.push(buf.getLine(buf.viewportY + y)?.translateToString(true) ?? '');
+  return lines;
+}
+
+function closeView(id = current) {
+  const v = views.get(id);
   if (v) {
     v.chat.close();
     if (v.term?.open) invoke('pty_close', { key: v.term.key });
     v.box.remove();
-    views.delete(current);
+    views.delete(id);
   }
-  current = null;
-  $('empty').hidden = false;
-  $('chat-bar').hidden = true;
+  if (id === current) {
+    current = null;
+    $('empty').hidden = false;
+    $('chat-bar').hidden = true;
+  }
   render(true);
 }
 
-function attach(c, parent) {
-  const box = el('div', 'term');
-  parent.append(box);
+function attach(c, v) {
+  const box = el('div', v.mode === 'terminal' ? 'term' : 'term offscreen');
+  v.box.append(box);
   const term = new Terminal({
     fontFamily: '"Cascadia Mono", Consolas, monospace',
     fontSize: 14,
@@ -270,12 +379,28 @@ function attach(c, parent) {
   fit.fit();
 
   const key = `${c.id}-${++seq}`;
-  const view = { key, term, fit, el: box, open: true };
+  // Ready to type into once Claude has drawn its screen: a short quiet after its first output (it may never go quiet
+  // while working, so at most 3 s).
+  let ready;
+  const view = { key, term, fit, el: box, open: true, ready: new Promise((r) => { ready = r; }) };
+  let quiet = null;
+  let scan = null;
+  let firstData = true;
 
   const out = new Channel();
   out.onmessage = (m) => {
-    if (m.kind === 'data') return term.write(m.data);
+    if (m.kind === 'data') {
+      if (firstData) { firstData = false; setTimeout(ready, 3000); }
+      clearTimeout(quiet);
+      quiet = setTimeout(ready, 600);
+      return term.write(m.data, () => {
+        clearTimeout(scan);
+        scan = setTimeout(() => v.chat.setMenu(readMenu(screenLines(term))), 200);
+      });
+    }
     view.open = false;
+    ready();
+    v.chat.setMenu(null);
     term.write('\r\n\x1b[2m[detached — click Terminal to open it again]\x1b[0m\r\n');
     render(true);
   };
@@ -291,7 +416,9 @@ function attach(c, parent) {
 
   invoke('pty_open', { key, chatId: c.id, cwd: c.cwd, cols: term.cols, rows: term.rows, out }).catch((e) => {
     view.open = false;
+    ready();
     term.write(`\x1b[31m${e}\x1b[0m\r\n`);
+    say(String(e), true);
     render(true);
   });
   return view;
@@ -314,14 +441,30 @@ addEventListener('keydown', (e) => {
   if (e.key === 'F5' || (e.ctrlKey && e.key === 'r')) { e.preventDefault(); refresh(); }
 }, true);
 document.addEventListener('contextmenu', (e) => e.preventDefault());
-new ResizeObserver(() => {
-  const v = views.get(current);
-  if (v?.mode === 'terminal') v.term?.fit.fit();
-}).observe($('terms'));
+// The hidden terminal keeps the window's size too: Claude draws its menus for the size it's told.
+new ResizeObserver(() => views.get(current)?.term?.fit.fit()).observe($('terms'));
 $('refresh').onclick = () => refresh();
-$('close-view').onclick = closeView;
+$('new-chat').onclick = () => newChatAnywhere().catch((e) => say(String(e), true));
+$('close-view').onclick = () => closeView();
 $('mode-chat').onclick = () => setMode('chat');
 $('mode-terminal').onclick = () => setMode('terminal');
+// Files dropped on the window go with the next message of the open chat.
+window.__TAURI__.event.listen('tauri://drag-drop', (e) => {
+  const v = views.get(current);
+  if (!v) return say('Open a chat first, then drop files on it.');
+  if (v.mode !== 'chat') setMode('chat');
+  v.chat.addFiles(e.payload?.paths ?? []);
+});
+// A second launch (`--chat <id>`, e.g. from the usage widget) opens its chat in this window.
+window.__TAURI__.event.listen('open-chat', async (e) => {
+  let c = chats.find((x) => x.id === e.payload);
+  if (!c) {
+    await inflight;
+    await refresh();
+    c = chats.find((x) => x.id === e.payload);
+  }
+  if (c) show(c);
+});
 
 const first = await invoke('startup_chat');
 await refresh();
