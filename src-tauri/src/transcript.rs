@@ -3,7 +3,7 @@
 // are skipped, so a change hides things rather than breaking the view. Switch if Claude Code documents a stream.
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -21,27 +21,48 @@ pub struct Page {
     start: u64,
     /// Byte offset after the last complete line: pass it as `from` to follow the chat.
     end: u64,
+    /// The transcript read. A chat can move on to another one (a resume): following it, pass this back.
+    file: String,
 }
 
-fn config_dir() -> Option<PathBuf> {
+pub fn config_dir() -> Option<PathBuf> {
     std::env::var_os("CLAUDE_CONFIG_DIR")
         .map(PathBuf::from)
         .or_else(|| std::env::var_os("USERPROFILE").map(|home| PathBuf::from(home).join(".claude")))
 }
 
+fn session_id_ok(id: &str) -> bool {
+    !id.is_empty() && id.chars().all(|c| c.is_ascii_hexdigit() || c == '-')
+}
+
 /// The project folder's name encodes the path lossily, so look for the session id in every project.
-fn find(session_id: &str) -> Result<PathBuf, String> {
-    if session_id.is_empty() || !session_id.chars().all(|c| c.is_ascii_hexdigit() || c == '-') {
-        return Err(format!("not a session id: {session_id}"));
+fn find_in(config: &Path, session_id: &str) -> Option<PathBuf> {
+    if !session_id_ok(session_id) {
+        return None;
     }
-    let projects = config_dir().ok_or("no home folder")?.join("projects");
     let name = format!("{session_id}.jsonl");
-    std::fs::read_dir(&projects)
-        .map_err(|e| format!("can't read {}: {e}", projects.display()))?
+    std::fs::read_dir(config.join("projects")).ok()?.flatten().map(|dir| dir.path().join(&name)).find(|p| p.is_file())
+}
+
+/// The transcript a background chat writes now. `claude agents` can report the conversation a chat started with while
+/// it went on in another (a resume after a restart, /clear); its job file names that one. Of the candidates, the
+/// transcript written last wins.
+fn resolve_in(config: &Path, chat_id: &str, session_id: &str) -> Result<PathBuf, String> {
+    let resumed = crate::chats::job_state(config, chat_id).and_then(|s| s["resumeSessionId"].as_str().map(String::from));
+    [Some(session_id.to_string()), resumed]
+        .into_iter()
         .flatten()
-        .map(|dir| dir.path().join(&name))
-        .find(|p| p.is_file())
-        .ok_or_else(|| "this chat has no transcript yet".into())
+        .filter_map(|id| find_in(config, &id))
+        .max_by_key(|p| std::fs::metadata(p).and_then(|m| m.modified()).ok())
+        .ok_or_else(|| {
+            "No transcript for this chat on this computer: Claude Code deletes old ones. The Terminal tab shows what \
+             Claude still has."
+                .into()
+        })
+}
+
+fn resolve(chat_id: &str, session_id: &str) -> Result<PathBuf, String> {
+    resolve_in(&config_dir().ok_or("no home folder")?, chat_id, session_id)
 }
 
 fn cap(text: &str, max: usize) -> String {
@@ -155,11 +176,12 @@ fn read_back(file: &mut File, before: u64, want: usize) -> std::io::Result<Page>
         let mut buf = vec![0u8; (tail - from) as usize];
         file.seek(SeekFrom::Start(from))?;
         file.read_exact(&mut buf)?;
-        // Bytes before the first newline belong to a line that starts before `from`.
+        // Bytes before the first newline belong to a line that starts before `from`. The chunk's last byte is the
+        // newline ending the line before `tail`: when it's the only one, that line is longer than the chunk.
         let skip = if from == 0 {
             0
         } else {
-            match buf.iter().position(|&b| b == b'\n') {
+            match buf[..buf.len() - 1].iter().position(|&b| b == b'\n') {
                 Some(i) => i + 1,
                 None => {
                     chunk *= 2; // one line longer than the chunk
@@ -188,7 +210,7 @@ fn read_back(file: &mut File, before: u64, want: usize) -> std::io::Result<Page>
         tail = from + skip as u64;
     }
     found.reverse();
-    Ok(Page { entries: found, start, end: before })
+    Ok(Page { entries: found, start, end: before, file: String::new() })
 }
 
 /// The messages written from byte `from` to the last complete line.
@@ -198,7 +220,7 @@ fn read_from(file: &mut File, from: u64) -> std::io::Result<Page> {
     file.read_to_end(&mut buf)?;
     let complete = buf.iter().rposition(|&b| b == b'\n').map_or(0, |i| i + 1); // a line still being written waits
     let entries = buf[..complete].split(|&b| b == b'\n').filter_map(entry).collect();
-    Ok(Page { entries, start: from, end: from + complete as u64 })
+    Ok(Page { entries, start: from, end: from + complete as u64, file: String::new() })
 }
 
 /// Where the last complete line ends: a line still being written isn't read yet.
@@ -216,36 +238,39 @@ fn last_line_end(file: &mut File) -> std::io::Result<u64> {
     Ok(end)
 }
 
-/// The latest page (no `before`) or the page above `before`.
+/// The latest page (no `before`) or the page above `before`, of the chat's current transcript.
 #[tauri::command]
-pub async fn chat_history(session_id: String, before: Option<u64>) -> Result<Page, String> {
+pub async fn chat_history(chat_id: String, session_id: String, before: Option<u64>) -> Result<Page, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let path = find(&session_id)?;
+        let path = resolve(&chat_id, &session_id)?;
         let mut file = File::open(&path).map_err(|e| e.to_string())?;
         let before = match before {
             Some(b) => b,
             None => last_line_end(&mut file).map_err(|e| e.to_string())?,
         };
-        read_back(&mut file, before, PAGE).map_err(|e| e.to_string())
+        let page = read_back(&mut file, before, PAGE).map_err(|e| e.to_string())?;
+        Ok(Page { file: path.display().to_string(), ..page })
     })
     .await
     .map_err(|e| e.to_string())?
 }
 
-/// What was written since `from`. A shorter file than `from` (rewritten) is an error: the page reloads.
+/// What was written since `from` in `file`. "reload" when the chat moved to another transcript or the file was
+/// rewritten (shorter than `from`): the page reads it again.
 #[tauri::command]
-pub async fn chat_tail(session_id: String, from: u64) -> Result<Page, String> {
+pub async fn chat_tail(chat_id: String, session_id: String, from: u64, file: String) -> Result<Page, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let path = find(&session_id)?;
-        let mut file = File::open(&path).map_err(|e| e.to_string())?;
-        let len = file.metadata().map_err(|e| e.to_string())?.len();
+        let path = resolve(&chat_id, &session_id)?;
+        if path.display().to_string() != file {
+            return Err("reload".into());
+        }
+        let mut f = File::open(&path).map_err(|e| e.to_string())?;
+        let len = f.metadata().map_err(|e| e.to_string())?.len();
         if len < from {
             return Err("reload".into());
         }
-        if len == from {
-            return Ok(Page { entries: Vec::new(), start: from, end: from });
-        }
-        read_from(&mut file, from).map_err(|e| e.to_string())
+        let page = if len == from { Page { start: from, end: from, ..Page::default() } } else { read_from(&mut f, from).map_err(|e| e.to_string())? };
+        Ok(Page { file, ..page })
     })
     .await
     .map_err(|e| e.to_string())?
@@ -275,6 +300,47 @@ mod tests {
             line(json!({"type":"assistant","uuid":"a2","message":{"content":[{"type":"text","text":"done"}]}})),
         ]
         .concat()
+    }
+
+    #[test]
+    fn reads_back_past_a_line_longer_than_a_chunk() {
+        // A pasted image makes one line megabytes long; reading back used to spin forever on it.
+        let dir = std::env::temp_dir().join(format!("wow-longline-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("t.jsonl");
+        let big = json!({"type":"user","uuid":"big","message":{"content":[{"type":"text","text":"x".repeat(1_500_000)}]}});
+        let text = [line(json!({"type":"user","uuid":"u1","message":{"content":"first"}})), line(big), line(json!({"type":"assistant","uuid":"a1","message":{"content":"last"}}))].concat();
+        std::fs::write(&path, text).unwrap();
+        let mut file = File::open(&path).unwrap();
+        let len = file.metadata().unwrap().len();
+        let page = read_back(&mut file, len, 10).unwrap();
+        let uuids: Vec<&str> = page.entries.iter().map(|e| e["uuid"].as_str().unwrap()).collect();
+        assert_eq!(uuids, ["u1", "big", "a1"]);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn follows_the_chat_to_its_current_transcript() {
+        use std::time::{Duration, SystemTime};
+        let config = std::env::temp_dir().join(format!("wow-resolve-{}", std::process::id()));
+        let started = "aaaa1111-0000-4000-8000-000000000001";
+        let resumed = "bbbb2222-0000-4000-8000-000000000002";
+        for (dir, id, age) in [("p1", started, 100), ("p2", resumed, 10)] {
+            std::fs::create_dir_all(config.join("projects").join(dir)).unwrap();
+            let path = config.join("projects").join(dir).join(format!("{id}.jsonl"));
+            std::fs::write(&path, "{}\n").unwrap();
+            let when = SystemTime::now() - Duration::from_secs(age);
+            std::fs::File::options().write(true).open(&path).unwrap().set_modified(when).unwrap();
+        }
+        // No job file: the reported conversation
+        assert!(resolve_in(&config, "chat1", started).unwrap().ends_with(format!("{started}.jsonl")));
+        // The job file names the resumed one, written later: it wins
+        std::fs::create_dir_all(config.join("jobs/chat1")).unwrap();
+        std::fs::write(config.join("jobs/chat1/state.json"), format!(r#"{{"resumeSessionId":"{resumed}"}}"#)).unwrap();
+        assert!(resolve_in(&config, "chat1", started).unwrap().ends_with(format!("{resumed}.jsonl")));
+        // Neither exists: a clear error
+        assert!(resolve_in(&config, "chat2", "cccc3333-0000-4000-8000-000000000003").unwrap_err().contains("No transcript"));
+        std::fs::remove_dir_all(&config).unwrap();
     }
 
     #[test]

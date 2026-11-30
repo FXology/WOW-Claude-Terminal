@@ -5,7 +5,7 @@ import { FitAddon } from './vendor/addon-fit.mjs';
 import { Unicode11Addon } from './vendor/addon-unicode11.mjs';
 import { WebglAddon } from './vendor/addon-webgl.mjs';
 import { chatView } from './chatview.js';
-import { readMenu } from './menu.js';
+import { readMenu, readMode } from './menu.js';
 
 const { invoke, Channel } = window.__TAURI__.core;
 
@@ -28,8 +28,8 @@ const TERMINAL_THEMES = {
 };
 const PALETTES = {
   default: ['#e0a458', '#7fb5e8', '#8fd18f', '#d98fd9', '#e88383', '#7fd6cf', '#c9c97a', '#a59af0'],
-  // WoW class colors, the dark ones lightened to read on wood.
-  wow: ['#c69b6d', '#f48cba', '#aad372', '#fff468', '#3fc7eb', '#8788ee', '#00ff98', '#ff7c0a', '#c77dff', '#e0434f'],
+  // WoW class colors, the dark ones lifted to read on wood (Warlock, Death Knight: Lc ≥ 50 on #2b1f14).
+  wow: ['#c69b6d', '#f48cba', '#aad372', '#fff468', '#3fc7eb', '#9395fc', '#00ff98', '#ff7c0a', '#c77dff', '#ff7077'],
 };
 const ORDER = { blocked: 0, failed: 1, working: 2, running: 2, done: 3, stopped: 4 };
 const LABEL = { blocked: 'needs input', failed: 'failed', working: 'working', running: 'working', done: 'done', stopped: 'stopped' };
@@ -119,7 +119,11 @@ function render(force = false) {
   const sig = JSON.stringify([chats, current, draft?.cwd, [...views].map(([id, v]) => id + v.mode + !!v.term?.open)]);
   if (!force && sig === shownSig) return;
   shownSig = sig;
-  for (const [id, v] of views) v.chat.setState(chats.find((c) => c.id === id)?.state);
+  for (const [id, v] of views) {
+    const c = chats.find((x) => x.id === id);
+    v.chat.setState(c?.state);
+    v.chat.setColor(CHAT_COLORS[c?.color] ?? '');
+  }
 
   const groups = new Map();
   for (const c of chats) {
@@ -174,9 +178,19 @@ function project(key, group) {
   return section;
 }
 
+// Claude Code's /color names, as light tints that read on dark backgrounds (contrast ≥ 7:1 on #16171a).
+const CHAT_COLORS = {
+  red: '#f87171', orange: '#fb923c', yellow: '#facc15', green: '#4ade80',
+  cyan: '#22d3ee', blue: '#60a5fa', purple: '#c084fc', pink: '#f472b6',
+};
+
 function chatRow(c) {
   const row = el('button', 'chat');
   row.dataset.state = c.state;
+  if (CHAT_COLORS[c.color]) {
+    row.dataset.color = c.color;
+    row.style.setProperty('--chat', CHAT_COLORS[c.color]);
+  }
   row.classList.toggle('active', c.id === current);
   row.classList.toggle('open', views.has(c.id));
   row.title = `${chatName(c)}\n${LABEL[c.state] ?? c.state}\n${c.cwd}`;
@@ -201,6 +215,18 @@ function chatMenu(c, x, y) {
     return b;
   };
   item('Open folder',() => { close(); invoke('open_link', { target: c.cwd, cwd: '', reveal: false }).catch((e) => say(String(e), true)); });
+  // The chat's color is Claude's own (/color): set it there, so Claude's terminal and this app agree.
+  const swatches = el('div', 'menu-colors');
+  swatches.setAttribute('role', 'group');
+  swatches.setAttribute('aria-label', 'Chat color');
+  for (const [name, hex] of Object.entries(CHAT_COLORS)) {
+    const s = el('button', name === c.color ? 'menu-color current' : 'menu-color');
+    s.style.setProperty('--chat', hex);
+    s.title = s.ariaLabel = `Color: ${name}`;
+    s.onclick = () => { close(); setChatColor(c, name).catch((e) => say(String(e), true)); };
+    swatches.append(s);
+  }
+  menu.append(swatches);
   const act = async (action, doing) => {
     close();
     say(`${doing} ${chatName(c)}…`);
@@ -226,6 +252,19 @@ function chatMenu(c, x, y) {
   menu.querySelector('button').focus();
   setTimeout(() => addEventListener('pointerdown', outside, true));
   menu.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+}
+
+// Types /color <name> into the chat (opening it if it isn't): Claude records it, the list picks it up.
+async function setChatColor(c, name) {
+  if (!views.has(c.id)) show(c);
+  const t = views.get(c.id).term;
+  await t.ready;
+  await clearPrompt(t, views.get(c.id));
+  await write(t, `/color ${name}`); // typed, not pasted: a pasted line is text, not a command
+  await sleep(200);
+  await write(t, '\r');
+  say(`${chatName(c)}: ${name}`);
+  setTimeout(() => refresh(), 1500);
 }
 
 async function newChatAnywhere() {
@@ -274,6 +313,9 @@ function bar(c) {
   if (!c) return;
   $('chat-bar').dataset.state = c.state;
   $('chat-bar').style.setProperty('--project', projectColor(c.cwd));
+  if (CHAT_COLORS[c.color]) $('chat-bar').style.setProperty('--chat', CHAT_COLORS[c.color]);
+  else $('chat-bar').style.removeProperty('--chat');
+  $('chat-bar').toggleAttribute('data-color', !!CHAT_COLORS[c.color]);
   $('chat-bar').querySelector('.name').textContent = chatName(c);
   $('chat-bar').querySelector('.pill').textContent = LABEL[c.state] ?? c.state;
   $('chat-bar').querySelector('.folder').textContent = c.cwd;
@@ -293,8 +335,9 @@ function show(c) {
     v.chat = chatView(c, {
       notify: say,
       onTerminal: () => setMode('terminal'),
-      send: (pastes) => sendTo(v, pastes),
+      send: (pastes, now) => sendTo(v, pastes, now),
       key: (seq) => keys(v, [seq]),
+      keys: (seqs) => keys(v, seqs),
       choose: (menu, option) => choose(v, menu, option),
     });
     box.append(v.chat.el);
@@ -334,16 +377,64 @@ async function write(t, data) {
   await invoke('pty_write', { key: t.key, data });
 }
 
-// Each text goes in as one bracketed paste (its new lines stay new lines), then Enter sends the message.
-async function sendTo(v, pastes) {
+// Each text goes in as one bracketed paste (its new lines stay new lines), then Enter sends the message — or, `now`,
+// Claude's send-now chord (Ctrl+X Ctrl+S), which steers the running turn instead of queueing.
+async function sendTo(v, pastes, now = false) {
   const t = v.term?.open ? v.term : reattach(v);
   await t.ready;
+  await clearPrompt(t, v);
   for (const text of pastes) {
     await write(t, `\x1b[200~${text.replace(/\r?\n/g, '\r')}\x1b[201~`);
     await sleep(150);
   }
-  await write(t, '\r');
+  if (!now) return write(t, '\r');
+  await write(t, '\x18');
+  await sleep(60);
+  await write(t, '\x13');
 }
+
+// Claude puts an interrupted message back in its prompt, and the Terminal tab can leave text there: anything the
+// message box sends would be glued to it. Ctrl+C clears a non-empty prompt in Claude Code ("cancel current input")
+// when it's idle; while it works Ctrl+C would interrupt, so then the text is left (the message queues after it).
+async function clearPrompt(t, v) {
+  if (!typedPrompt(t.term)) return;
+  const state = chats.find((c) => c.id === v.id)?.state;
+  if (state === 'working' || state === 'running') return;
+  await write(t, '\x03');
+  await sleep(250);
+}
+
+// What's typed in Claude's prompt line ("❯ …"). Claude also writes a dimmed suggestion of the next prompt there, and
+// that isn't input: dim or gray characters don't count. A menu's "❯ 1. …" isn't the prompt.
+function typedPrompt(term) {
+  const buf = term.buffer.active;
+  for (let y = term.rows - 1; y >= 0; y--) {
+    const line = buf.getLine(buf.viewportY + y);
+    const text = line?.translateToString(true) ?? '';
+    if (!/^\s*❯/.test(text)) continue;
+    if (/^\s*❯\s?\d{1,2}\.\s/.test(text)) return '';
+    let typed = '';
+    for (let x = text.indexOf('❯') + 1; x < line.length; x++) {
+      const cell = line.getCell(x);
+      if (!cell?.getChars() || cell.isDim() || grayCell(cell)) continue;
+      typed += cell.getChars();
+    }
+    return typed.trim();
+  }
+  return '';
+}
+
+function grayCell(cell) {
+  if (cell.isFgPalette()) return cell.getFgColor() === 8; // bright black
+  if (!cell.isFgRGB()) return false;
+  const c = cell.getFgColor();
+  const [r, g, b] = [(c >> 16) & 255, (c >> 8) & 255, c & 255];
+  return Math.max(r, g, b) - Math.min(r, g, b) < 16 && r < 200;
+}
+
+// Diagnostics: the open chat's hidden terminal screen as text, and what counts as typed in its prompt (read-only).
+window.wowScreen = () => { const t = views.get(current)?.term?.term; return t ? screenLines(t) : []; };
+window.wowPrompt = () => { const t = views.get(current)?.term?.term; return t ? typedPrompt(t) : ''; };
 
 async function keys(v, seqs) {
   const t = v.term?.open ? v.term : reattach(v);
@@ -424,7 +515,11 @@ function attach(c, v) {
       quiet = setTimeout(ready, 600);
       return term.write(m.data, () => {
         clearTimeout(scan);
-        scan = setTimeout(() => v.chat.setMenu(readMenu(screenLines(term))), 200);
+        scan = setTimeout(() => {
+          const lines = screenLines(term);
+          v.chat.setMenu(readMenu(lines));
+          v.chat.setMode(readMode(lines));
+        }, 200);
       });
     }
     view.open = false;

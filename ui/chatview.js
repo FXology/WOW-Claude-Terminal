@@ -117,7 +117,11 @@ export function chatView(chat, hooks) {
   send.type = 'submit';
   const row = el('div', 'composer-row');
   row.append(input, stop, send);
-  const hint = el('div', 'composer-hint', 'Enter to send · Shift+Enter for a new line · paste or drop images and files');
+  const hint = el('div', 'composer-hint');
+  const modeLabel = el('span', 'mode-label'); // Claude's permission mode, read off its screen
+  modeLabel.hidden = true;
+  hint.append(modeLabel, el('span', '', 'Enter send · Shift+Enter new line · Ctrl+Enter send now · Shift+Tab mode · paste or drop files'));
+  hint.title = 'Claude Code shortcuts work here: Ctrl+X Ctrl+S send now, Ctrl+X Enter queue, Ctrl+C or Esc stop, Shift+Tab permission mode';
   composer.append(chips, row, hint);
   const dock = el('div', 'dock');
   dock.append(ask, composer);
@@ -363,20 +367,23 @@ export function chatView(chat, hooks) {
   keepEnd.observe(list);
   keepEnd.observe(scroller);
 
+  // Which transcript is shown: the Rust side works out the chat's current one on every read, and says "reload" when
+  // the chat has moved to another (a resume) — or when one appears for a chat that had none.
+  let file = '';
+  const ids = () => ({ chatId: chat.id, sessionId: chat.sessionId ?? '' });
+
   async function first() {
-    if (!chat.sessionId) {
-      list.replaceChildren(el('div', 'note', 'This chat has no conversation yet.'));
-      return;
-    }
     try {
-      const page = await invoke('chat_history', { sessionId: chat.sessionId, before: null });
+      const page = await invoke('chat_history', { ...ids(), before: null });
       start = page.start;
       end = page.end;
+      file = page.file;
       list.replaceChildren(...nodes(page.entries));
       if (!page.entries.length) list.append(el('div', 'note', 'No messages yet.'));
       older.hidden = start === 0;
       toBottom();
     } catch (e) {
+      file = '';
       list.replaceChildren(el('div', 'note', String(e)));
     }
     timer = setInterval(follow, TAIL_MS);
@@ -386,7 +393,7 @@ export function chatView(chat, hooks) {
     if (busy || closed || root.offsetParent === null) return; // hidden: catch up when shown
     busy = true;
     try {
-      const page = await invoke('chat_tail', { sessionId: chat.sessionId, from: end });
+      const page = await invoke('chat_tail', { ...ids(), from: end, file });
       end = page.end;
       if (page.entries.length) {
         list.querySelector(':scope > .note')?.remove();
@@ -394,7 +401,7 @@ export function chatView(chat, hooks) {
         if (stick) toBottom();
       }
     } catch (e) {
-      if (String(e) === 'reload') { // the transcript was rewritten
+      if (String(e) === 'reload') { // another transcript now, or this one rewritten
         clearInterval(timer);
         cards.clear();
         pending.clear();
@@ -408,7 +415,7 @@ export function chatView(chat, hooks) {
   older.onclick = async () => {
     older.disabled = true;
     try {
-      const page = await invoke('chat_history', { sessionId: chat.sessionId, before: start });
+      const page = await invoke('chat_history', { ...ids(), before: start });
       const height = scroller.scrollHeight;
       list.prepend(...nodes(page.entries));
       start = page.start;
@@ -455,13 +462,18 @@ export function chatView(chat, hooks) {
     input.focus();
   }
 
-  async function submit() {
+  // `now`: Claude's "send now" (Ctrl+X Ctrl+S): the draft and anything queued go at once, steering the running turn.
+  async function submit(now = false) {
     const text = input.value.trim();
-    if ((!text && !files.length) || menu) return;
+    if (menu) return;
+    if (!text && !files.length) {
+      if (now) hooks.keys(['\x18', '\x13']).catch((e) => hooks.notify(String(e), true)); // send what's queued
+      return;
+    }
     send.disabled = true;
     try {
       // Claude turns each file path into "[Image #1]"-style text: a space keeps the message apart from it.
-      await hooks.send([...files, files.length && text ? ` ${text}` : text].filter(Boolean));
+      await hooks.send([...files, files.length && text ? ` ${text}` : text].filter(Boolean), now);
       input.value = '';
       files = [];
       chips.replaceChildren();
@@ -476,7 +488,29 @@ export function chatView(chat, hooks) {
   }
 
   composer.onsubmit = (e) => { e.preventDefault(); submit(); };
+  // Claude Code's own shortcuts, as in its terminal. Ctrl+X starts a chord (as Claude's does) unless text is selected,
+  // where it cuts as usual; Ctrl+C interrupts only while Claude works (at an idle prompt, twice, Claude would exit).
+  let chord = 0;
+  const pass = (seqs) => hooks.keys(seqs).catch((err) => hooks.notify(String(err), true));
+  const ctrlCode = (key) => (/^[a-z]$/i.test(key) ? String.fromCharCode(key.toLowerCase().charCodeAt(0) - 96) : null);
   input.addEventListener('keydown', (e) => {
+    const ctrl = e.ctrlKey && !e.altKey && !e.metaKey;
+    const selected = input.selectionStart !== input.selectionEnd;
+    if (chord && Date.now() - chord < 3000 && (ctrl || e.key === 'Enter')) {
+      chord = 0;
+      e.preventDefault();
+      if (e.key === 'Enter') return submit(); // Ctrl+X Enter: queue, what Enter does here
+      if (e.key.toLowerCase() === 's') return submit(true); // Ctrl+X Ctrl+S: send now
+      const code = ctrlCode(e.key);
+      if (code && !'eg'.includes(e.key.toLowerCase())) pass(['\x18', code]); // Ctrl+X Ctrl+K, Ctrl+X Ctrl+B…; never the external editor
+      return;
+    }
+    if (!['Control', 'Shift', 'Alt'].includes(e.key)) chord = 0;
+    if (ctrl && e.key.toLowerCase() === 'x' && !selected) { e.preventDefault(); chord = Date.now(); return; }
+    if (ctrl && e.key === 'Enter') { e.preventDefault(); return submit(true); }
+    if (ctrl && e.key.toLowerCase() === 'c' && !selected && (state === 'working' || state === 'running')) { e.preventDefault(); return pass(['\x03']); }
+    if (e.shiftKey && e.key === 'Tab') { e.preventDefault(); return pass(['\x1b[Z']); }
+    if (e.key === 'Escape' && (menu || state === 'working' || state === 'running')) { e.preventDefault(); return pass(['\x1b']); }
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); submit(); }
   });
   input.addEventListener('input', grow);
@@ -536,6 +570,14 @@ export function chatView(chat, hooks) {
       state = next;
       root.dataset.state = next ?? ''; // a tool call spins only while the chat works
       placeholder();
+    },
+    setColor(hex) {
+      root.toggleAttribute('data-color', !!hex);
+      if (hex) root.style.setProperty('--chat', hex);
+    },
+    setMode(mode) {
+      modeLabel.hidden = !mode;
+      modeLabel.textContent = mode;
     },
     setMenu(next) {
       if (JSON.stringify(next) !== JSON.stringify(menu)) showMenu(next);

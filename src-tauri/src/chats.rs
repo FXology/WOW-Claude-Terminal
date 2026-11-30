@@ -1,10 +1,15 @@
 // Background Claude Code chats, through the CLI's scripting output (`claude agents --json --all`).
 use std::os::windows::process::CommandExt;
+use std::path::Path;
 use std::process::Command;
 
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+/// The colors Claude Code's /color takes.
+pub const COLORS: [&str; 8] = ["red", "orange", "yellow", "green", "cyan", "blue", "purple", "pink"];
 
 #[derive(Serialize, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -13,8 +18,25 @@ pub struct Chat {
     pub name: String,
     pub state: String,
     pub cwd: String,
-    /// The conversation's id: its transcript file's name.
+    /// The conversation's id as `claude agents` reports it (the transcript may have moved on: see transcript::resolve).
     pub session_id: String,
+    /// The chat's /color, if it has one.
+    pub color: Option<String>,
+}
+
+/// A background chat's job file. shortcut: ~/.claude/jobs/<id>/state.json is internal to Claude Code (not a stable
+/// interface); without it a chat just has no color and its reported conversation is used. Switch if
+/// `claude agents --json` reports the current conversation and the color.
+pub fn job_state(config: &Path, chat_id: &str) -> Option<Value> {
+    if !plain(chat_id) {
+        return None;
+    }
+    let text = std::fs::read_to_string(config.join("jobs").join(chat_id).join("state.json")).ok()?;
+    serde_json::from_str(&text).ok()
+}
+
+fn color_of(state: &Value) -> Option<String> {
+    state["color"].as_str().filter(|c| COLORS.contains(c)).map(String::from)
 }
 
 #[derive(Deserialize)]
@@ -69,6 +91,7 @@ fn parse(json: &str) -> Result<Vec<Chat>, String> {
                 state: r.state.unwrap_or_default(),
                 cwd: r.cwd.unwrap_or_default(),
                 session_id: r.session_id.unwrap_or_default(),
+                color: None,
                 id,
             })
         })
@@ -77,10 +100,17 @@ fn parse(json: &str) -> Result<Vec<Chat>, String> {
 
 #[tauri::command]
 pub async fn list_chats() -> Result<Vec<Chat>, String> {
-    let json = tauri::async_runtime::spawn_blocking(|| claude(None, &["agents", "--json", "--all"]))
-        .await
-        .map_err(|e| e.to_string())??;
-    parse(&json)
+    tauri::async_runtime::spawn_blocking(|| {
+        let mut chats = parse(&claude(None, &["agents", "--json", "--all"])?)?;
+        if let Some(config) = crate::transcript::config_dir() {
+            for chat in &mut chats {
+                chat.color = job_state(&config, &chat.id).as_ref().and_then(color_of);
+            }
+        }
+        Ok(chats)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// Starts a background chat in `cwd` with its first prompt.
@@ -143,10 +173,30 @@ mod tests {
         assert_eq!(chats.len(), 2);
         assert_eq!(
             chats[0],
-            Chat { id: "98326817".into(), name: "Niagara".into(), state: "done".into(), cwd: "D:\\FAB".into(), session_id: "68331bae-d2f5".into() }
+            Chat {
+                id: "98326817".into(),
+                name: "Niagara".into(),
+                state: "done".into(),
+                cwd: "D:\\FAB".into(),
+                session_id: "68331bae-d2f5".into(),
+                color: None
+            }
         );
         assert_eq!(chats[1].name, "");
         assert!(parse("not json").is_err());
+    }
+
+    #[test]
+    fn reads_a_job_file_and_only_known_colors() {
+        let config = std::env::temp_dir().join(format!("wow-jobs-{}", std::process::id()));
+        std::fs::create_dir_all(config.join("jobs").join("abc123")).unwrap();
+        std::fs::write(config.join("jobs/abc123/state.json"), r#"{"color":"blue","resumeSessionId":"r-1"}"#).unwrap();
+        let state = job_state(&config, "abc123").unwrap();
+        assert_eq!(color_of(&state).as_deref(), Some("blue"));
+        assert_eq!(color_of(&serde_json::json!({"color":"url(x)"})), None);
+        assert!(job_state(&config, "../abc123").is_none(), "a chat id never walks out of the jobs folder");
+        assert!(job_state(&config, "missing").is_none());
+        std::fs::remove_dir_all(&config).unwrap();
     }
 
     #[test]

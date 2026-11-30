@@ -6,7 +6,7 @@
   --line: #2a2c31;
   --text: #e3e4e7;
   --text-2: #b9bbc1;
-  --muted: #868890;
+  --muted: #9b9da5; /* Lc ≥ 55 on the panel */
   --link: #74b4f7;
   --user-bg: #1c2433;
   --code-bg: #121417;
@@ -98,6 +98,11 @@ button:focus-visible, input:focus-visible, a:focus-visible, summary:focus-visibl
 .chat-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chat.open .chat-name { font-weight: 600; }
 .chat[data-state=done], .chat[data-state=stopped] { color: var(--muted); }
+/* A chat's own color (Claude's /color) on its name; finished chats keep it, dimmed */
+.chat[data-color] .chat-name { color: var(--chat); }
+.chat[data-color]:is([data-state=done], [data-state=stopped]) .chat-name { color: color-mix(in srgb, var(--chat) 72%, var(--muted)); }
+#chat-bar[data-color] .name { color: var(--chat); }
+.chat-view[data-color] .composer { border-color: color-mix(in srgb, var(--chat) 65%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--chat) 22%, transparent); }
 
 /* Status dot: what needs you glows, work spins, finished is quiet */
 .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; box-sizing: border-box; border: 1.5px solid var(--stopped); }
@@ -293,7 +298,9 @@ main { display: flex; flex-direction: column; min-width: 0; container: main / in
 .send:disabled { opacity: .35; cursor: default; }
 .stop { background: color-mix(in srgb, var(--failed) 20%, transparent); color: var(--failed); }
 .stop:hover { background: color-mix(in srgb, var(--failed) 32%, transparent); }
-.composer-hint { margin-top: 4px; font-size: 11px; color: var(--muted); }
+.composer-hint { display: flex; gap: 8px; align-items: center; margin-top: 4px; font-size: 11px; color: var(--muted); }
+.composer-hint > span:last-child { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mode-label { flex: none; padding: 0 6px; border-radius: 4px; color: var(--needs); background: color-mix(in srgb, var(--needs) 14%, transparent); }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chips:not(:empty) { margin-bottom: 6px; }
 .chip {
@@ -316,6 +323,9 @@ main { display: flex; flex-direction: column; min-width: 0; container: main / in
 .menu-item { padding: 6px 10px; border-radius: 5px; text-align: left; }
 .menu-item:hover, .menu-item:focus-visible { background: var(--line); outline: 0; }
 .menu-item.danger { color: var(--failed); }
+.menu-colors { display: flex; gap: 7px; padding: 8px 10px 6px; border-top: 1px solid var(--line); margin-top: 4px; }
+.menu-color { width: 15px; height: 15px; border-radius: 50%; background: var(--chat); box-shadow: 0 0 0 1px rgb(0 0 0 / .5); }
+.menu-color:hover, .menu-color:focus-visible, .menu-color.current { box-shadow: 0 0 0 2px var(--text); outline: 0; }
 
 #new-chat { flex: none; height: 26px; padding: 0 10px; border-radius: 6px; font-size: 12px; font-weight: 600; color: var(--text-2); border: 1px solid var(--line); }
 #new-chat:hover { color: var(--text); background: var(--panel-hover); }

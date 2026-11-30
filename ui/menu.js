@@ -4,6 +4,16 @@
 // the buttons (the Terminal tab still works). Switch if Claude Code exposes pending questions.
 const unbox = (line) => line.replace(/[│┃╭╮╰╯]/g, ' ');
 
+// The permission mode Claude shows under its prompt ("⏵⏵ auto mode on (shift+tab to cycle)"), or '' when it shows
+// none (the default mode). Read from the bottom up: that line is the last of the screen.
+export function readMode(lines) {
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const m = /([A-Za-z][A-Za-z ]*? on)\s*\(shift\+tab to cycle\)/i.exec(lines[i]);
+    if (m) return m[1].trim();
+  }
+  return '';
+}
+
 export function readMenu(lines) {
   const options = [];
   lines.forEach((line, i) => {

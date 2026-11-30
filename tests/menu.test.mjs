@@ -1,6 +1,11 @@
 // node tests/menu.test.mjs
 import assert from 'node:assert/strict';
-import { readMenu } from '../ui/menu.js';
+import { readMenu, readMode } from '../ui/menu.js';
+
+
+assert.equal(readMode(['❯ ', '  Opus 5.5 · ctx 61%', '  ⏵⏵ auto mode on (shift+tab to cycle) · ← 4 agents']), 'auto mode on');
+assert.equal(readMode(['  ⏸ plan mode on (shift+tab to cycle)']), 'plan mode on');
+assert.equal(readMode(['❯ ', '  ? for shortcuts']), '');
 
 const permission = [
   '● Bash(rm -rf build)',
