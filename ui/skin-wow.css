@@ -91,6 +91,14 @@
 }
 [data-skin=wow] .chat.active::before { background: var(--gold); box-shadow: 0 0 6px var(--gold); }
 [data-skin=wow] .chat[data-state=done], [data-skin=wow] .chat[data-state=stopped] { color: var(--muted); }
+/* Search: the kit's riveted iron input frame (input-frame.webp 2048×400, border 72, scale 0.125; rivets repeat). */
+[data-skin=wow] .search { padding: 8px 2px 6px 4px; }
+[data-skin=wow] #search {
+  border: 9px solid transparent; border-image: url(wow/input-frame.webp) 72 / 9px round; border-radius: 0;
+  background: rgb(0 0 0 / .55); background-clip: padding-box; padding: 3px 6px; color: var(--amber-text);
+}
+[data-skin=wow] #search:focus { box-shadow: 0 0 10px rgb(255 209 0 / .3); }
+[data-skin=wow] .no-match { color: var(--muted); text-shadow: 0 1px 0 #000; }
 [data-skin=wow] .sidebar-foot { padding: 6px 4px 2px 10px; border-top: 1px solid rgb(138 106 58 / .6); }
 /* Small labels (≤ 13px) in the UI font, uppercase and tracked: Cinzel's hairlines break up at that size. */
 [data-skin=wow] :is(#skin, .pill, #close-view, .preview-name, .notice, .composer-hint .mode-label) {

@@ -43,6 +43,7 @@ let current = null;
 let inflight = null;
 let draft = null; // { cwd, text } while a new-chat box is open
 let seq = 0;
+let query = ''; // the search box: words every shown chat must match
 
 // Per-viewer conveniences only; the page works the same without them.
 function stored(name, fallback) {
@@ -56,7 +57,9 @@ const collapsed = new Set(stored('collapsed', []));
 let skin = document.documentElement.dataset.skin === 'wow' ? 'wow' : 'default'; // set by skin.js before the first paint
 
 const folderKey = (cwd) => cwd.toLowerCase();
-const folderName = (cwd) => cwd.split(/[\\/]/).filter(Boolean).pop() || cwd || '(no folder)';
+// C:\Users\<name> reads as "Home", not as the user's name.
+const folderName = (cwd) =>
+  (/^[A-Za-z]:[\\/]Users[\\/][^\\/]+[\\/]?$/i.test(cwd) ? 'Home' : cwd.split(/[\\/]/).filter(Boolean).pop()) || cwd || '(no folder)';
 const chatName = (c) => c.name || c.id;
 // A project's chosen color belongs to the skin it was chosen in (the default skin's keys predate skins).
 const colorKey = (cwd) => (skin === 'default' ? '' : `${skin}|`) + folderKey(cwd);
@@ -116,7 +119,7 @@ function refresh() {
 }
 
 function render(force = false) {
-  const sig = JSON.stringify([chats, current, draft?.cwd, [...views].map(([id, v]) => id + v.mode + !!v.term?.open)]);
+  const sig = JSON.stringify([chats, current, draft?.cwd, query, [...views].map(([id, v]) => id + v.mode + !!v.term?.open)]);
   if (!force && sig === shownSig) return;
   shownSig = sig;
   for (const [id, v] of views) {
@@ -126,7 +129,7 @@ function render(force = false) {
   }
 
   const groups = new Map();
-  for (const c of chats) {
+  for (const c of chats.filter(matches)) {
     const key = folderKey(c.cwd);
     if (!groups.has(key)) groups.set(key, { cwd: c.cwd, chats: [] });
     groups.get(key).chats.push(c);
@@ -135,7 +138,15 @@ function render(force = false) {
   if (draft && !groups.has(folderKey(draft.cwd))) groups.set(folderKey(draft.cwd), { cwd: draft.cwd, chats: [] });
   const sorted = [...groups].sort((a, b) => folderName(a[1].cwd).localeCompare(folderName(b[1].cwd)));
   $('projects').replaceChildren(...sorted.map(([key, g]) => project(key, g)));
+  if (query && !groups.size) $('projects').append(el('div', 'no-match', `No chats match "${query}"`));
   if (current) bar(chats.find((c) => c.id === current));
+}
+
+// Every word of the search is somewhere in the chat's name, project, folder or status.
+function matches(c) {
+  if (!query) return true;
+  const hay = `${chatName(c)} ${folderName(c.cwd)} ${c.cwd} ${LABEL[c.state] ?? c.state} ${c.color ?? ''}`.toLowerCase();
+  return query.toLowerCase().split(/\s+/).filter(Boolean).every((w) => hay.includes(w));
 }
 
 function project(key, group) {
@@ -171,7 +182,7 @@ function project(key, group) {
   section.append(head);
 
   if (draft && folderKey(draft.cwd) === key) section.append(newChatBox());
-  if (!collapsed.has(key)) {
+  if (!collapsed.has(key) || query) { // a search shows its matches in folded projects too
     group.chats.sort((a, b) => (ORDER[a.state] ?? 5) - (ORDER[b.state] ?? 5));
     section.append(...group.chats.map(chatRow));
   }
@@ -574,6 +585,19 @@ $('new-chat').onclick = () => newChatAnywhere().catch((e) => say(String(e), true
 $('close-view').onclick = () => closeView();
 $('mode-chat').onclick = () => setMode('chat');
 $('mode-terminal').onclick = () => setMode('terminal');
+
+// Search: filters as you type; Enter opens the first match, Esc clears; Ctrl+F from anywhere comes here.
+$('search').addEventListener('input', () => { query = $('search').value.trim(); render(true); });
+$('search').addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') { $('search').value = ''; query = ''; render(true); $('search').blur(); }
+  if (e.key === 'Enter') {
+    const firstMatch = $('projects').querySelector('.chat');
+    if (firstMatch) firstMatch.click();
+  }
+});
+addEventListener('keydown', (e) => {
+  if (e.ctrlKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'f') { e.preventDefault(); $('search').focus(); $('search').select(); }
+}, true);
 
 // The chats panel's edge: drag to resize (kept between 200 px and 60% of the window), double-click for the skin's
 // default width, or arrow keys when it has focus. The width is remembered; skin.js applies it before the first paint.

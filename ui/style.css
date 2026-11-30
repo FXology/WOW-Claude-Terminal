@@ -118,6 +118,16 @@ button:focus-visible, input:focus-visible, a:focus-visible, summary:focus-visibl
   background: var(--bg); color: var(--text); border: 1px solid var(--project); border-radius: 6px; font: inherit;
 }
 
+/* Search, above the chats */
+.search { padding: 8px 10px 4px 12px; }
+#search {
+  width: 100%; box-sizing: border-box; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--bg); color: var(--text); font: inherit;
+}
+#search::placeholder { color: var(--muted); }
+#search:focus { border-color: var(--working); outline: none; }
+.no-match { padding: 16px 12px; color: var(--muted); text-align: center; font-size: 12px; }
+
 .sidebar-foot { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 8px 0 16px; border-top: 1px solid var(--line); }
 #status { flex: 1; min-width: 0; padding: 6px 0; color: var(--muted); font-size: 12px; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #status.error { white-space: normal; }
