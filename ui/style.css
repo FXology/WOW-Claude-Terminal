@@ -26,7 +26,8 @@ html, body {
   font: 13px/1.35 var(--font-ui);
 }
 
-body { display: grid; grid-template-columns: 270px 1fr; }
+/* One row the window's height: a long chat list scrolls instead of making the page (and the terminal) taller. */
+body { display: grid; grid-template-columns: 270px 1fr; grid-template-rows: minmax(0, 1fr); }
 
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 button:focus-visible, input:focus-visible { outline: 1px solid var(--working); outline-offset: -1px; }
@@ -35,7 +36,7 @@ button:focus-visible, input:focus-visible { outline: 1px solid var(--working); o
 #sidebar { display: flex; flex-direction: column; min-width: 0; background: var(--panel); border-right: 1px solid var(--line); }
 #sidebar > header { display: flex; align-items: center; gap: 8px; padding: 10px 10px 10px 14px; border-bottom: 1px solid var(--line); }
 .title { flex: 1; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; font-size: 11px; color: var(--muted); }
-#projects { flex: 1; overflow-y: auto; padding: 6px 0 12px; }
+#projects { flex: 1; min-height: 0; overflow-y: auto; padding: 6px 0 12px; }
 
 .project { margin: 6px 0 10px; }
 .project-head { display: flex; align-items: center; gap: 8px; padding: 3px 8px 3px 14px; }
