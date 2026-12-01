@@ -273,33 +273,39 @@ function matches(c) {
   return query.toLowerCase().split(/\s+/).filter(Boolean).every((w) => hay.includes(w));
 }
 
-// Folding rolls a project's chats up like a heavy sheet, opening unrolls them: one smooth glide, slow to start and
-// slow to land, never reversing (a rebound read as jitter).
+// Folding a project, animated by look. WoW: its chats roll up / unroll like a heavy sheet, one smooth glide, slow to
+// start and slow to land, never reversing (a rebound read as jitter). Default: the classic disclosure, quick, the chats
+// fading in as it opens and out as it shuts. Both turn the ▸ with it.
 function toggleFold(key) {
   if (rolling) return;
-  const list = () => [...document.querySelectorAll('#projects > .project')].find((s) => s.dataset.key === key)?.querySelector(':scope > .chats');
+  const section = () => [...document.querySelectorAll('#projects > .project')].find((s) => s.dataset.key === key);
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const classic = skin !== 'wow';
   const fold = () => { collapsed.add(key); store('collapsed', [...collapsed]); render(true); };
+  const turn = (from, to, ms) => section()?.querySelector('.fold')?.animate(
+    [{ transform: `rotate(${from}deg)` }, { transform: `rotate(${to}deg)` }], { duration: ms, easing: 'ease-out', fill: 'forwards' });
   play(collapsed.has(key) ? 'unfold' : 'fold');
   if (collapsed.has(key)) {
     collapsed.delete(key);
     store('collapsed', [...collapsed]);
     render(true);
-    const box = list();
+    const box = section()?.querySelector(':scope > .chats');
     if (!box || still) return;
     const h = box.offsetHeight;
-    roll(box, [
-      { height: '0px', easing: 'cubic-bezier(.45, 0, .25, 1)' },
-      { height: `${h}px` },
-    ], Math.min(1000, 420 + h * 0.65)).then(() => render());
+    const ms = classic ? Math.min(300, 160 + h * 0.2) : Math.min(1000, 420 + h * 0.65);
+    turn(0, 90, Math.min(ms, 250));
+    roll(box, classic
+      ? [{ height: '0px', opacity: 0, easing: 'cubic-bezier(.2, 0, 0, 1)' }, { height: `${h}px`, opacity: 1 }]
+      : [{ height: '0px', easing: 'cubic-bezier(.45, 0, .25, 1)' }, { height: `${h}px` }], ms).then(() => render());
   } else {
-    const box = list();
+    const box = section()?.querySelector(':scope > .chats');
     if (!box || still) return fold();
     const h = box.offsetHeight;
-    roll(box, [
-      { height: `${h}px`, easing: 'cubic-bezier(.55, 0, .45, 1)' },
-      { height: '0px' },
-    ], Math.min(850, 360 + h * 0.55), 'forwards').then(fold);
+    const ms = classic ? Math.min(240, 130 + h * 0.15) : Math.min(850, 360 + h * 0.55);
+    turn(90, 0, Math.min(ms, 250));
+    roll(box, classic
+      ? [{ height: `${h}px`, opacity: 1, easing: 'cubic-bezier(.4, 0, 1, 1)' }, { height: '0px', opacity: 0 }]
+      : [{ height: `${h}px`, easing: 'cubic-bezier(.55, 0, .45, 1)' }, { height: '0px' }], ms, 'forwards').then(fold);
   }
 }
 
