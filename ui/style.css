@@ -96,6 +96,10 @@ button:focus-visible, input:focus-visible, a:focus-visible, summary:focus-visibl
 .chat.active { background: var(--panel-hover); color: var(--text); }
 .chat.active::before { content: ""; position: absolute; left: 0; top: 6px; bottom: 6px; width: 3px; border-radius: 2px; background: var(--project); }
 .chat-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.need {
+  flex: none; width: 16px; height: 16px; border-radius: 50%; background: var(--needs); color: #1a1208;
+  font: 800 11px/16px var(--font-ui); text-align: center;
+}
 .chat.open .chat-name { font-weight: 600; }
 .chat[data-state=done], .chat[data-state=stopped] { color: var(--muted); }
 /* A chat's own color (Claude's /color) on its name; finished chats keep it, dimmed */

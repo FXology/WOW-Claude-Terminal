@@ -206,6 +206,11 @@ function chatRow(c) {
   row.classList.toggle('open', views.has(c.id));
   row.title = `${chatName(c)}\n${LABEL[c.state] ?? c.state}\n${c.cwd}`;
   row.append(el('span', 'dot'), el('span', 'chat-name', chatName(c)));
+  if (c.state === 'blocked') { // Claude waits for you: a "!" at the row's end, like a quest giver's
+    const need = el('span', 'need', '!');
+    need.setAttribute('aria-hidden', 'true'); // the row's title already says "needs input"
+    row.append(need);
+  }
   row.onclick = () => show(c);
   row.oncontextmenu = (e) => { e.preventDefault(); chatMenu(c, e.clientX, e.clientY); };
   return row;

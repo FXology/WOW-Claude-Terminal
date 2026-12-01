@@ -11,7 +11,8 @@ the WoW look.
   edge to make it wider or narrower (double-click the edge to reset; it's remembered).
 - **Search.** The box above the chats filters as you type: any words from a chat's name, project, folder or status
   ("needs input"). Ctrl+F jumps to it, Enter opens the first match, Esc clears it.
-- **Status at a glance.** Orange: needs you. Spinner: working. A faint ring: finished.
+- **Status at a glance.** Orange, with a "!" at the end of the row (a glowing quest-giver "!" in the WoW look): needs
+  you. Spinner: working. A faint ring: finished. Ctrl+wheel or Ctrl+= / Ctrl+- zooms the whole window.
 - **A real chat view.** Click a chat: its conversation, read from Claude Code's transcript and updated live. Formatted
   text (headings, lists, tables, code, quotes), one quiet line per tool call (open it for the command, diff or result),
   images and screenshots. Local media Claude names get a preview that plays: images (PNG, JPG, GIF, WebP, BMP; GIFs

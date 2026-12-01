@@ -373,6 +373,8 @@ export function chatView(chat, hooks) {
   const ids = () => ({ chatId: chat.id, sessionId: chat.sessionId ?? '' });
 
   async function first() {
+    // A long chat can take a moment (and its images longer): say so, rather than show an empty view.
+    list.replaceChildren(el('div', 'note', 'Loading the conversation…'));
     try {
       const page = await invoke('chat_history', { ...ids(), before: null });
       start = page.start;

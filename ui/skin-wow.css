@@ -91,6 +91,16 @@
 }
 [data-skin=wow] .chat.active::before { background: var(--gold); box-shadow: 0 0 6px var(--gold); }
 [data-skin=wow] .chat[data-state=done], [data-skin=wow] .chat[data-state=stopped] { color: var(--muted); }
+/* Needs you: a chunky gold "!" (drawn here, not Blizzard art), black-outlined and glowing, bobbing gently. */
+[data-skin=wow] .need {
+  width: auto; height: auto; margin-right: 8px; border-radius: 0; color: transparent;
+  background: linear-gradient(#fff7b0, #ffd100 45%, #e07b00); -webkit-background-clip: text; background-clip: text;
+  font: 900 21px/1 var(--font-ui); text-shadow: none;
+  filter: drop-shadow(0 0 .6px #000) drop-shadow(0 0 .6px #000) drop-shadow(0 1px 0 #000) drop-shadow(0 0 5px rgb(255 170 0 / .75));
+  animation: need-bob 1.6s ease-in-out infinite;
+}
+@keyframes need-bob { 50% { transform: translateY(-2px); } }
+@media (prefers-reduced-motion: reduce) { [data-skin=wow] .need { animation: none; } }
 /* Search: the kit's riveted iron input frame (input-frame.webp 2048×400, border 72, scale 0.125; rivets repeat). */
 [data-skin=wow] .search { padding: 8px 2px 6px 4px; }
 [data-skin=wow] #search {
@@ -199,7 +209,7 @@
    tiles; the rolled handles (scroll-handle.png) cap the big one. */
 [data-skin=wow] :is(.scroll, .notice) {
   display: inline-flex; align-items: center; border-radius: 0; background: none;
-  border-style: solid; border-color: transparent; border-image: url(wow/scroll-content.webp) 0 34 fill / 0 12px round;
+  border-style: solid; border-color: transparent; border-image: url(wow/scroll-content.webp) 0 34 fill / 0 12px round stretch; /* tiled up and down, two papers' edges crossed the text */
   color: #2a1a0a; font-family: var(--font-title); font-weight: 700; text-shadow: none;
 }
 [data-skin=wow] .notice { border-width: 0 8px; border-image-width: 0 8px; padding: 3px 10px; font-size: 11px; }
