@@ -74,6 +74,9 @@ button:focus-visible, input:focus-visible, a:focus-visible, summary:focus-visibl
 #projects { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 0 16px; }
 
 .project { margin-bottom: 12px; }
+.chats { position: relative; }
+.chats.rolling { overflow: hidden; } /* folding: the list's height animates, what's past it hidden */
+.chats.rolling::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 8px; background: linear-gradient(transparent, rgb(0 0 0 / .45)); }
 /* Header columns, fixed so every header lines up: fold arrow, emblem, name, marks (folded), count, + */
 .project-head { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px 0 8px; }
 .fold { flex: none; width: 10px; color: var(--muted); font-size: 10px; text-align: center; cursor: pointer; transform: rotate(90deg); transition: transform .15s; }

@@ -45,6 +45,7 @@ let draft = null; // { cwd, text } while a new-chat box is open
 let seq = 0;
 let query = ''; // the search box: words every shown chat must match
 let drag = null; // { item, y, moved } while a chat or project is held to reorder
+let rolling = null; // a project's chats rolling up or down (toggleFold)
 
 // Per-viewer conveniences only; the page works the same without them.
 function stored(name, fallback) {
@@ -193,7 +194,7 @@ function refresh() {
 }
 
 function render(force = false) {
-  if (drag?.moved) return; // mid-drag: the rows stay put; the drop redraws
+  if (drag?.moved || rolling) return; // mid-drag or mid-roll: the rows stay put; the drop or landing redraws
   const sig = JSON.stringify([chats, current, draft?.cwd, query, [...marked], [...views].map(([id, v]) => id + v.mode + !!v.term?.open)]);
   if (!force && sig === shownSig) return;
   shownSig = sig;
@@ -224,6 +225,45 @@ function matches(c) {
   return query.toLowerCase().split(/\s+/).filter(Boolean).every((w) => hay.includes(w));
 }
 
+// Folding rolls a project's chats up like a heavy sheet: a small tug, then up, faster and faster. Opening unrolls them:
+// slow, then falling, a thud and a small rebound. The WoW look draws the roll's rod at the moving edge (.rolling).
+function toggleFold(key) {
+  if (rolling) return;
+  const list = () => [...document.querySelectorAll('#projects > .project')].find((s) => s.dataset.key === key)?.querySelector(':scope > .chats');
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const fold = () => { collapsed.add(key); store('collapsed', [...collapsed]); render(true); };
+  if (collapsed.has(key)) {
+    collapsed.delete(key);
+    store('collapsed', [...collapsed]);
+    render(true);
+    const box = list();
+    if (!box || still) return;
+    const h = box.offsetHeight;
+    roll(box, [
+      { height: '0px', easing: 'cubic-bezier(.5, 0, .9, .6)' },
+      { height: `${h}px`, offset: 0.82, easing: 'ease-out' },
+      { height: `${Math.max(0, h - 7)}px`, offset: 0.91, easing: 'ease-in' },
+      { height: `${h}px` },
+    ], Math.min(1000, 420 + h * 0.8)).then(() => render());
+  } else {
+    const box = list();
+    if (!box || still) return fold();
+    const h = box.offsetHeight;
+    roll(box, [
+      { height: `${h}px`, easing: 'ease-out' },
+      { height: `${h + 4}px`, offset: 0.12, easing: 'cubic-bezier(.55, 0, .85, .4)' },
+      { height: '0px' },
+    ], Math.min(750, 300 + h * 0.6), 'forwards').then(fold);
+  }
+}
+
+// fill 'forwards' only when folding: the list stays shut until it's redrawn folded.
+function roll(box, frames, ms, fill = 'none') {
+  box.classList.add('rolling');
+  rolling = box.animate(frames, { duration: ms, fill });
+  return rolling.finished.catch(() => {}).then(() => { rolling = null; box.classList.remove('rolling'); });
+}
+
 function project(key, group) {
   const section = el('section', 'project');
   section.dataset.key = key;
@@ -242,11 +282,7 @@ function project(key, group) {
   };
   const name = el('button', 'project-name', folderName(group.cwd));
   name.title = `${group.cwd}\nClick to fold`;
-  name.onclick = () => {
-    collapsed.has(key) ? collapsed.delete(key) : collapsed.add(key);
-    store('collapsed', [...collapsed]);
-    render(true);
-  };
+  name.onclick = () => toggleFold(key);
   const add = el('button', 'project-add', '+');
   add.title = `New chat in ${group.cwd}`;
   add.setAttribute('aria-label', add.title);
@@ -277,7 +313,9 @@ function project(key, group) {
   if (draft && folderKey(draft.cwd) === key) section.append(newChatBox());
   if (!collapsed.has(key) || query) { // a search shows its matches in folded projects too
     group.chats.sort((a, b) => rank(order.chats, a.id) - rank(order.chats, b.id) || (ORDER[a.state] ?? 5) - (ORDER[b.state] ?? 5));
-    section.append(...group.chats.map(chatRow));
+    const list = el('div', 'chats'); // what folding rolls up
+    list.append(...group.chats.map(chatRow));
+    section.append(list);
   }
   return section;
 }
