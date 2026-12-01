@@ -304,7 +304,7 @@ function toggleFold(key) {
     const ms = classic ? Math.min(240, 130 + h * 0.15) : Math.min(850, 360 + h * 0.55);
     turn(90, 0, Math.min(ms, 250));
     roll(box, classic
-      ? [{ height: `${h}px`, opacity: 1, easing: 'cubic-bezier(.4, 0, 1, 1)' }, { height: '0px', opacity: 0 }]
+      ? [{ height: `${h}px`, opacity: 1, easing: 'cubic-bezier(.4, 0, .2, 1)' }, { height: '0px', opacity: 0 }] // eases into the folded state: no dead stop
       : [{ height: `${h}px`, easing: 'cubic-bezier(.55, 0, .45, 1)' }, { height: '0px' }], ms, 'forwards').then(fold);
   }
 }

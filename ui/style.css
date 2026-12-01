@@ -74,6 +74,7 @@ button:focus-visible, input:focus-visible, a:focus-visible, summary:focus-visibl
 #projects { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 0 16px; }
 
 .project { margin-bottom: 12px; }
+.chats { display: flow-root; } /* its chats' margins stay inside it, so its height (what folding animates) holds them */
 .chats.rolling { overflow: hidden; } /* folding: the list's height animates, what's past it hidden */
 /* Header columns, fixed so every header lines up: fold arrow, emblem, name, marks (folded), count, + */
 .project-head { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px 0 8px; }

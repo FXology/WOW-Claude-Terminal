@@ -65,15 +65,17 @@
 /* Each project a hinged iron board (card-bg.webp, the app's own frame, scale 0.34) holding its chats as planks,
    its title on the kit's gold-filigree bar (accordion-header.webp 2716×406, stretched a little to 34px). */
 [data-skin=wow] .project {
-  margin: 0 2px 10px; padding: 0 2px 4px; border: solid transparent; border-width: 22px 17px 16px;
+  margin: 0 2px 10px; padding: 0 2px; border: solid transparent; border-width: 22px 17px 16px;
   border-image: url(wow/card-bg.webp) 64 52 48 / 22px 17px 16px round; background: rgb(10 7 4 / .7); background-clip: padding-box;
 }
-[data-skin=wow] .project.collapsed { padding-bottom: 0; }
 [data-skin=wow] .project-head {
-  height: 34px; margin: 0 0 5px; padding: 0 6px 4px;
+  height: 34px; margin: 0; padding: 0 6px 4px;
   background: url(wow/accordion-header.webp) center bottom / 100% 100%;
 }
-[data-skin=wow] .project.collapsed .project-head { margin: 0; }
+/* The space under the title and below the last chat belongs to the list, so folding rolls it away with the chats
+   (on the board or the header it would vanish in one frame: a snap) */
+[data-skin=wow] .chats > .chat:first-child { margin-top: 5px; }
+[data-skin=wow] .chats > .chat:last-child { margin-bottom: 7px; }
 [data-skin=wow] .project-name { font: 700 13px var(--font-title); letter-spacing: .04em; text-shadow: 0 1px 0 #000, 0 0 3px rgb(0 0 0 / .8); }
 /* The emblem: the project's icon, or a gem (not a checkbox), in a round iron socket with a gold rim */
 [data-skin=wow] .swatch {
