@@ -100,6 +100,7 @@
   animation: need-bob 1.6s ease-in-out infinite;
 }
 @keyframes need-bob { 50% { transform: translateY(-2px); } }
+[data-skin=wow] .need.unread { animation: none; } /* "?" waits calmly; only "!" (needs you) bobs */
 @media (prefers-reduced-motion: reduce) { [data-skin=wow] .need { animation: none; } }
 /* Search: the kit's riveted iron input frame (input-frame.webp 2048×400, border 72, scale 0.125; rivets repeat). */
 [data-skin=wow] .search { padding: 8px 2px 6px 4px; }
@@ -122,7 +123,7 @@
 
 /* ---- Buttons: the kit's blue button; Send gets the framed one ---- */
 /* button-bg.webp 1552×249: rim 36. Its middle is a plain blue gradient, so stretching it is harmless. */
-[data-skin=wow] .send, [data-skin=wow] .stop, [data-skin=wow] .older, [data-skin=wow] #new-chat {
+[data-skin=wow] .send, [data-skin=wow] .stop, [data-skin=wow] .send-now, [data-skin=wow] .older, [data-skin=wow] #new-chat {
   border: 5px solid transparent; border-image: url(wow/button-bg.webp) 36 fill / 5px stretch; background: none;
   border-radius: 0; color: var(--amber-text); font-family: var(--font-title); font-weight: 700; letter-spacing: .04em;
   text-shadow: 0 1px 2px #000, 0 0 8px rgb(251 191 36 / .35);
@@ -137,6 +138,9 @@
 /* Stop: the same button turned red, as the kit's destructive badge does */
 [data-skin=wow] .stop { height: 40px; padding: 0 16px; color: #fff; filter: hue-rotate(150deg) saturate(1.3); }
 [data-skin=wow] .stop:hover { filter: hue-rotate(150deg) saturate(1.3) brightness(1.2); }
+/* Send now: the plain blue button, between red Stop and the framed Send */
+[data-skin=wow] .send-now { height: 40px; padding: 0 16px; }
+[data-skin=wow] .send-now:hover { filter: brightness(1.2); }
 [data-skin=wow] #new-chat { height: 30px; padding: 0 10px; font-size: 13px; }
 [data-skin=wow] .older { height: 30px; padding: 0 16px; font-size: 12px; }
 

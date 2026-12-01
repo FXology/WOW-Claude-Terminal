@@ -22,6 +22,9 @@ pub struct Chat {
     pub session_id: String,
     /// The chat's /color, if it has one.
     pub color: Option<String>,
+    /// When a finished chat finished (its job file's updatedAt; still while it sits idle, even attached). Empty unless
+    /// done, so a working chat's ticking clock doesn't redraw the list. Unread = finished after you last looked.
+    pub done_at: String,
 }
 
 /// A background chat's job file. shortcut: ~/.claude/jobs/<id>/state.json is internal to Claude Code (not a stable
@@ -37,6 +40,13 @@ pub fn job_state(config: &Path, chat_id: &str) -> Option<Value> {
 
 fn color_of(state: &Value) -> Option<String> {
     state["color"].as_str().filter(|c| COLORS.contains(c)).map(String::from)
+}
+
+fn done_at(state: &Value) -> String {
+    if state["state"] != "done" {
+        return String::new();
+    }
+    state["updatedAt"].as_str().unwrap_or_default().to_string()
 }
 
 #[derive(Deserialize)]
@@ -92,6 +102,7 @@ fn parse(json: &str) -> Result<Vec<Chat>, String> {
                 cwd: r.cwd.unwrap_or_default(),
                 session_id: r.session_id.unwrap_or_default(),
                 color: None,
+                done_at: String::new(),
                 id,
             })
         })
@@ -104,7 +115,10 @@ pub async fn list_chats() -> Result<Vec<Chat>, String> {
         let mut chats = parse(&claude(None, &["agents", "--json", "--all"])?)?;
         if let Some(config) = crate::transcript::config_dir() {
             for chat in &mut chats {
-                chat.color = job_state(&config, &chat.id).as_ref().and_then(color_of);
+                if let Some(state) = job_state(&config, &chat.id) {
+                    chat.color = color_of(&state);
+                    chat.done_at = done_at(&state);
+                }
             }
         }
         Ok(chats)
@@ -179,7 +193,8 @@ mod tests {
                 state: "done".into(),
                 cwd: "D:\\FAB".into(),
                 session_id: "68331bae-d2f5".into(),
-                color: None
+                color: None,
+                done_at: String::new()
             }
         );
         assert_eq!(chats[1].name, "");
@@ -194,6 +209,8 @@ mod tests {
         let state = job_state(&config, "abc123").unwrap();
         assert_eq!(color_of(&state).as_deref(), Some("blue"));
         assert_eq!(color_of(&serde_json::json!({"color":"url(x)"})), None);
+        assert_eq!(done_at(&serde_json::json!({"state":"done","updatedAt":"2026-12-01T00:09:14.437Z"})), "2026-12-01T00:09:14.437Z");
+        assert_eq!(done_at(&serde_json::json!({"state":"working","updatedAt":"2026-12-01T00:09:14.437Z"})), "", "only finished chats");
         assert!(job_state(&config, "../abc123").is_none(), "a chat id never walks out of the jobs folder");
         assert!(job_state(&config, "missing").is_none());
         std::fs::remove_dir_all(&config).unwrap();

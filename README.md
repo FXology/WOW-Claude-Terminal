@@ -7,12 +7,14 @@ the WoW look.
 ## What it does
 
 - **Chats by project.** The sidebar lists your background chats (`claude --bg`, the agent view) under their project
-  folder. Each project has its own color: click its square to change it, click its name to fold it. Drag the panel's
-  edge to make it wider or narrower (double-click the edge to reset; it's remembered).
+  folder. Each project has its own color: click its square to change it, click its name to fold it. Drag chats (within
+  their project) and projects (by their header) into the order you like; it's remembered, and new ones come first.
+  Drag the panel's edge to make it wider or narrower (double-click the edge to reset; it's remembered).
 - **Search.** The box above the chats filters as you type: any words from a chat's name, project, folder or status
   ("needs input"). Ctrl+F jumps to it, Enter opens the first match, Esc clears it.
 - **Status at a glance.** Orange, with a "!" at the end of the row (a glowing quest-giver "!" in the WoW look): needs
-  you. Spinner: working. A faint ring: finished. Ctrl+wheel or Ctrl+= / Ctrl+- zooms the whole window.
+  you. A "?" (gold in the WoW look): finished since you last looked; opening the chat clears it, and right-click marks
+  a chat unread or read. Spinner: working. A faint ring: finished. Ctrl+wheel or Ctrl+= / Ctrl+- zooms the window.
 - **A real chat view.** Click a chat: its conversation, read from Claude Code's transcript and updated live. Formatted
   text (headings, lists, tables, code, quotes), one quiet line per tool call (open it for the command, diff or result),
   images and screenshots. Local media Claude names get a preview that plays: images (PNG, JPG, GIF, WebP, BMP; GIFs
@@ -20,7 +22,8 @@ the WoW look.
   FLAC). Links open in the browser; paths open on click (folders in Explorer) and show in their folder on right-click.
   A program is never run from a click: it's shown in Explorer instead.
 - **Talk to it.** The message box sends to the chat: Enter sends, Shift+Enter makes a new line. Paste an image or drop
-  files on the window and they go with the message. **Stop** interrupts Claude while it works.
+  files on the window and they go with the message. While Claude works, **Send** queues the message for when it
+  finishes, **Send now** interrupts and Claude carries on from your message, and **Stop** just interrupts.
 - **Claude's shortcuts work in the message box:** Ctrl+X Ctrl+S or Ctrl+Enter sends now (steers the running turn),
   Ctrl+X Enter queues, Ctrl+C (while Claude works) and Esc stop, Shift+Tab cycles the permission mode (shown under
   the box); other Ctrl+X chords go to Claude.
@@ -31,7 +34,8 @@ the WoW look.
 - **Terminal, when you want it.** The Terminal tab is `claude attach` in true color, as in Windows Terminal.
 - **New chats.** **+ New chat** picks any folder; `+` on a project starts one there. Type what the chat should do,
   Enter: it starts and opens. (Claude only starts chats in folders you've trusted once in Claude Code.)
-- **Right-click a chat** to open its folder, set its color, stop it, or remove it from the list (two clicks; the conversation is kept).
+- **Right-click a chat** to open its folder, set its color, mark it unread or read, stop it, or remove it from the
+  list (two clicks; the conversation is kept).
 - **One window.** `wow-claude-terminal.exe --chat <id>` shows that chat in the window already open, so the Claude
   usage widget opens its chats here.
 - **Clipboard like PowerShell** in the Terminal tab: Ctrl+C copies a selection (without one it goes to Claude),

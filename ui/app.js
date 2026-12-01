@@ -44,6 +44,7 @@ let inflight = null;
 let draft = null; // { cwd, text } while a new-chat box is open
 let seq = 0;
 let query = ''; // the search box: words every shown chat must match
+let drag = null; // { item, y, moved } while a chat or project is held to reorder
 
 // Per-viewer conveniences only; the page works the same without them.
 function stored(name, fallback) {
@@ -54,6 +55,20 @@ function store(name, value) {
 }
 const colors = stored('projectColors', {});
 const collapsed = new Set(stored('collapsed', []));
+// Unread: a chat that finished after you last looked gets a "?" (a quest to turn in). `seen`: per chat, the finish
+// (doneAt) you last saw; null until the first list, which counts as all seen. `marked`: "Mark as unread".
+let seen = stored('seen', null);
+const marked = new Set(stored('markedUnread', []));
+const unread = (c) => marked.has(c.id) || (!!c.doneAt && c.doneAt !== seen?.[c.id] && c.id !== current);
+function markSeen(c) {
+  marked.delete(c.id);
+  if (c.doneAt) seen[c.id] = c.doneAt;
+  store('seen', seen);
+  store('markedUnread', [...marked]);
+}
+// The order you dragged chats and projects into; not yet placed by hand (-1) goes first, in the usual order.
+const order = stored('order', { projects: [], chats: [] });
+const rank = (list, key) => list.indexOf(key);
 let skin = document.documentElement.dataset.skin === 'wow' ? 'wow' : 'default'; // set by skin.js before the first paint
 
 const folderKey = (cwd) => cwd.toLowerCase();
@@ -105,6 +120,9 @@ function summary() {
 async function load() {
   try {
     chats = await invoke('list_chats');
+    if (!seen) { seen = {}; chats.forEach(markSeen); } // first run: nothing is "new"
+    const open = chats.find((c) => c.id === current);
+    if (open?.doneAt && seen[open.id] !== open.doneAt && !marked.has(open.id)) markSeen(open); // finished while you watched
     say(summary()[0], false, summary()[1]);
     render();
   } catch (e) {
@@ -119,7 +137,8 @@ function refresh() {
 }
 
 function render(force = false) {
-  const sig = JSON.stringify([chats, current, draft?.cwd, query, [...views].map(([id, v]) => id + v.mode + !!v.term?.open)]);
+  if (drag?.moved) return; // mid-drag: the rows stay put; the drop redraws
+  const sig = JSON.stringify([chats, current, draft?.cwd, query, [...marked], [...views].map(([id, v]) => id + v.mode + !!v.term?.open)]);
   if (!force && sig === shownSig) return;
   shownSig = sig;
   for (const [id, v] of views) {
@@ -136,7 +155,7 @@ function render(force = false) {
   }
   // A new chat in a folder with no chat yet gets its project while its first prompt is typed.
   if (draft && !groups.has(folderKey(draft.cwd))) groups.set(folderKey(draft.cwd), { cwd: draft.cwd, chats: [] });
-  const sorted = [...groups].sort((a, b) => folderName(a[1].cwd).localeCompare(folderName(b[1].cwd)));
+  const sorted = [...groups].sort((a, b) => rank(order.projects, a[0]) - rank(order.projects, b[0]) || folderName(a[1].cwd).localeCompare(folderName(b[1].cwd)));
   $('projects').replaceChildren(...sorted.map(([key, g]) => project(key, g)));
   if (query && !groups.size) $('projects').append(el('div', 'no-match', `No chats match "${query}"`));
   if (current) bar(chats.find((c) => c.id === current));
@@ -151,6 +170,7 @@ function matches(c) {
 
 function project(key, group) {
   const section = el('section', 'project');
+  section.dataset.key = key;
   section.style.setProperty('--project', projectColor(group.cwd));
   section.classList.toggle('collapsed', collapsed.has(key));
 
@@ -183,7 +203,7 @@ function project(key, group) {
 
   if (draft && folderKey(draft.cwd) === key) section.append(newChatBox());
   if (!collapsed.has(key) || query) { // a search shows its matches in folded projects too
-    group.chats.sort((a, b) => (ORDER[a.state] ?? 5) - (ORDER[b.state] ?? 5));
+    group.chats.sort((a, b) => rank(order.chats, a.id) - rank(order.chats, b.id) || (ORDER[a.state] ?? 5) - (ORDER[b.state] ?? 5));
     section.append(...group.chats.map(chatRow));
   }
   return section;
@@ -197,6 +217,7 @@ const CHAT_COLORS = {
 
 function chatRow(c) {
   const row = el('button', 'chat');
+  row.dataset.id = c.id;
   row.dataset.state = c.state;
   if (CHAT_COLORS[c.color]) {
     row.dataset.color = c.color;
@@ -206,10 +227,13 @@ function chatRow(c) {
   row.classList.toggle('open', views.has(c.id));
   row.title = `${chatName(c)}\n${LABEL[c.state] ?? c.state}\n${c.cwd}`;
   row.append(el('span', 'dot'), el('span', 'chat-name', chatName(c)));
-  if (c.state === 'blocked') { // Claude waits for you: a "!" at the row's end, like a quest giver's
-    const need = el('span', 'need', '!');
-    need.setAttribute('aria-hidden', 'true'); // the row's title already says "needs input"
+  // Claude waits for you: a "!" at the row's end, like a quest giver's; finished and not seen yet: a "?".
+  const mark = c.state === 'blocked' ? '!' : unread(c) ? '?' : '';
+  if (mark) {
+    const need = el('span', mark === '!' ? 'need' : 'need unread', mark);
+    need.setAttribute('aria-hidden', 'true'); // the row's title says it
     row.append(need);
+    if (mark === '?') row.title += '\nfinished, not read yet';
   }
   row.onclick = () => show(c);
   row.oncontextmenu = (e) => { e.preventDefault(); chatMenu(c, e.clientX, e.clientY); };
@@ -255,6 +279,8 @@ function chatMenu(c, x, y) {
       say(String(e), true);
     }
   };
+  if (unread(c)) item('Mark as read', () => { close(); markSeen(c); render(true); });
+  else item('Mark as unread', () => { close(); marked.add(c.id); store('markedUnread', [...marked]); render(true); });
   if (c.state === 'working' || c.state === 'running' || c.state === 'blocked') item('Stop chat', () => act('stop', 'Stopping'));
   const remove = item('Remove from list…', () => {
     if (remove.dataset.armed) return act('remove', 'Removing');
@@ -343,6 +369,7 @@ function bar(c) {
 
 function show(c) {
   current = c.id;
+  if (seen) markSeen(c);
   let v = views.get(c.id);
   if (!v) {
     const box = el('div', 'view');
@@ -590,6 +617,54 @@ $('new-chat').onclick = () => newChatAnywhere().catch((e) => say(String(e), true
 $('close-view').onclick = () => closeView();
 $('mode-chat').onclick = () => setMode('chat');
 $('mode-terminal').onclick = () => setMode('terminal');
+
+// Drag to reorder: a chat within its project, a project by its header; remembered. Pointer events, not HTML
+// drag-and-drop, which Tauri's file drop takes over on Windows. Off while searching (only part of the list shows).
+let swallowClick = false;
+$('projects').addEventListener('pointerdown', (e) => {
+  if (e.button !== 0 || query) return;
+  const item = e.target.closest('.chat') ?? e.target.closest('.project-head')?.parentElement;
+  if (item) drag = { item, y: e.clientY, moved: false };
+});
+addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  if (!drag.moved) {
+    if (Math.abs(e.clientY - drag.y) < 6) return; // a click, not a drag
+    drag.moved = true;
+    drag.item.classList.add('dragging');
+    document.body.classList.add('reordering');
+  }
+  const nav = $('projects');
+  const box = nav.getBoundingClientRect();
+  if (e.clientY < box.top + 28) nav.scrollTop -= 14;
+  else if (e.clientY > box.bottom - 28) nav.scrollTop += 14;
+  const kind = drag.item.matches('.chat') ? '.chat' : '.project';
+  const others = [...drag.item.parentElement.children].filter((x) => x !== drag.item && x.matches(kind));
+  const before = others.find((x) => { const r = x.getBoundingClientRect(); return e.clientY < r.top + r.height / 2; });
+  if (before) { if (drag.item.nextElementSibling !== before) before.before(drag.item); }
+  else if (others.length && others.at(-1).nextElementSibling !== drag.item) others.at(-1).after(drag.item);
+});
+const drop = () => {
+  if (!drag) return;
+  const { item, moved } = drag;
+  drag = null;
+  if (!moved) return;
+  item.classList.remove('dragging');
+  document.body.classList.remove('reordering');
+  if (item.matches('.chat')) {
+    const ids = [...item.parentElement.querySelectorAll(':scope > .chat')].map((x) => x.dataset.id);
+    order.chats = [...order.chats.filter((id) => !ids.includes(id)), ...ids];
+  } else {
+    order.projects = [...$('projects').querySelectorAll(':scope > .project')].map((x) => x.dataset.key);
+  }
+  store('order', order);
+  swallowClick = true; // the drop isn't a click on what was dragged
+  setTimeout(() => { swallowClick = false; });
+  render(true);
+};
+addEventListener('pointerup', drop);
+addEventListener('pointercancel', drop);
+$('projects').addEventListener('click', (e) => { if (swallowClick) { e.stopPropagation(); e.preventDefault(); } }, true);
 
 // Search: filters as you type; Enter opens the first match, Esc clears; Ctrl+F from anywhere comes here.
 $('search').addEventListener('input', () => { query = $('search').value.trim(); render(true); });

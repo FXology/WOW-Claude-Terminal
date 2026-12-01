@@ -113,10 +113,13 @@ export function chatView(chat, hooks) {
   const stop = el('button', 'stop', 'Stop');
   stop.type = 'button';
   stop.title = 'Stop what Claude is doing (Esc in its terminal)';
+  const sendNow = el('button', 'send-now', 'Send now');
+  sendNow.type = 'button';
+  sendNow.title = 'Interrupt Claude and send this now; it carries on from your message (Ctrl+Enter, or Ctrl+X Ctrl+S)';
   const send = el('button', 'send', 'Send');
   send.type = 'submit';
   const row = el('div', 'composer-row');
-  row.append(input, stop, send);
+  row.append(input, stop, sendNow, send);
   const hint = el('div', 'composer-hint');
   const modeLabel = el('span', 'mode-label'); // Claude's permission mode, read off its screen
   modeLabel.hidden = true;
@@ -432,8 +435,9 @@ export function chatView(chat, hooks) {
   // ---- The message box ----
   function placeholder() {
     input.placeholder = menu ? 'Pick an answer above first' : state === 'blocked' ? 'Claude is waiting for your reply…' : 'Message Claude…';
-    stop.hidden = !(state === 'working' || state === 'running');
-    input.disabled = send.disabled = !!menu;
+    stop.hidden = sendNow.hidden = !(state === 'working' || state === 'running');
+    send.title = stop.hidden ? '' : 'Send when Claude finishes what it is doing (queued)';
+    input.disabled = send.disabled = sendNow.disabled = !!menu;
   }
 
   function grow() {
@@ -472,7 +476,7 @@ export function chatView(chat, hooks) {
       if (now) hooks.keys(['\x18', '\x13']).catch((e) => hooks.notify(String(e), true)); // send what's queued
       return;
     }
-    send.disabled = true;
+    send.disabled = sendNow.disabled = true;
     try {
       // Claude turns each file path into "[Image #1]"-style text: a space keeps the message apart from it.
       await hooks.send([...files, files.length && text ? ` ${text}` : text].filter(Boolean), now);
@@ -527,6 +531,7 @@ export function chatView(chat, hooks) {
     }
   });
   stop.onclick = () => hooks.key('\x1b').catch((e) => hooks.notify(String(e), true));
+  sendNow.onclick = () => submit(true);
 
   function showMenu(next) {
     menu = next;

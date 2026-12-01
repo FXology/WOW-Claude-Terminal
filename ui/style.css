@@ -100,6 +100,10 @@ button:focus-visible, input:focus-visible, a:focus-visible, summary:focus-visibl
   flex: none; width: 16px; height: 16px; border-radius: 50%; background: var(--needs); color: #1a1208;
   font: 800 11px/16px var(--font-ui); text-align: center;
 }
+.need.unread { background: var(--working); }
+/* Dragging a chat or project to reorder */
+.dragging { opacity: .6; outline: 1px dashed var(--muted); outline-offset: -1px; }
+.reordering, .reordering * { cursor: grabbing !important; user-select: none; }
 .chat.open .chat-name { font-weight: 600; }
 .chat[data-state=done], .chat[data-state=stopped] { color: var(--muted); }
 /* A chat's own color (Claude's /color) on its name; finished chats keep it, dimmed */
@@ -307,7 +311,9 @@ main { display: flex; flex-direction: column; min-width: 0; container: main / in
 }
 .composer-input::placeholder { color: var(--muted); }
 .composer-input:disabled { cursor: not-allowed; }
-.send, .stop { flex: none; height: 32px; padding: 0 14px; border-radius: 8px; font-weight: 600; }
+.send, .stop, .send-now { flex: none; height: 32px; padding: 0 14px; border-radius: 8px; font-weight: 600; }
+.send-now { background: color-mix(in srgb, var(--working) 20%, transparent); color: var(--working); }
+.send-now:hover { background: color-mix(in srgb, var(--working) 32%, transparent); }
 .send { background: var(--text); color: var(--bg); }
 .send:disabled { opacity: .35; cursor: default; }
 .stop { background: color-mix(in srgb, var(--failed) 20%, transparent); color: var(--failed); }
