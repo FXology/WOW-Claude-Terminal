@@ -74,7 +74,7 @@ function encode(name, dir, { width = 960, fps = 15 } = {}) {
     '-c:v', 'libx264', '-crf', '23', '-preset', 'slow', '-movflags', '+faststart', mp4]);
 }
 
-const LOOK = { tour: 'wow', folding: 'wow', slash: 'default', sendnow: 'wow', marks: 'wow', search: 'default', settings: 'wow' };
+const LOOK = { tour: 'wow', folding: 'wow', slash: 'default', sendnow: 'wow', marks: 'wow', search: 'default', settings: 'wow', views: 'wow' };
 const CLIPS = {
   // The whole idea in one go: chats by project, a chat opened, a question answered with a click.
   async tour() {
@@ -144,15 +144,36 @@ const CLIPS = {
   async sendnow() {
     await glide(chat('Spell cooldown'), { click: true });
     await sleep(1400);
-    await say('While Claude works: Send queues the message, Send now steers it');
+    await say('While Claude works, Send queues your message: it shows grey until Claude takes it');
     await glide(`document.querySelector('.view:not([hidden]) .composer-input')`, { click: true });
     await app.type('Also keep the cooldowns across logouts', 45);
-    await sleep(500);
+    await sleep(400);
+    await app.key('Enter');
+    await sleep(2200);
+    await say('Send now (or Shift+Enter) sends it at once: Claude stops and carries on from it');
     await glide(`document.querySelector('.view:not([hidden]) .send-now')`);
-    await sleep(600);
-    await say('Send now (or Shift+Enter): it interrupts and carries on from your message');
+    await sleep(700);
     await app.mouse(pos[0], pos[1]);
-    await sleep(4600);
+    await sleep(4800);
+    await say('');
+  },
+  // One click: by project, or by state; each chat keeps its project's color.
+  async views() {
+    await say('One click: chats by project, or by state');
+    await sleep(1200);
+    await glide(`document.getElementById('view-state')`, { click: true });
+    await sleep(1800);
+    await say("By state, each chat keeps its project's color and tag");
+    await glide(chat('Rounding'));
+    await sleep(900);
+    await glide(chat('Water caustics'));
+    await sleep(1200);
+    await glide(`document.querySelector('.state-active .project-name')`, { click: true });
+    await sleep(1500);
+    await glide(`document.querySelector('.state-active .project-name')`, { click: true });
+    await sleep(1300);
+    await glide(`document.getElementById('view-project')`, { click: true });
+    await sleep(1600);
     await say('');
   },
   // The marks: ! needs you, pickaxe working, ? finished and not read yet.

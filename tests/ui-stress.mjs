@@ -325,6 +325,78 @@ try {
     return bad;
   });
 
+  await test('view switch: by state groups the chats right, keeps project colors, fits (both looks)', async () => {
+    const bad = [];
+    await app.eval('localStorage.clear()');
+    await app.reload();
+    for (const look of ['wow', 'default']) {
+      await setLook(look);
+      await app.click('document.getElementById("view-state")');
+      await sleep(300);
+      const got = await app.eval(`[...document.querySelectorAll('#projects > .state-group')].map((s) => s.querySelector('.project-name').textContent + ':' + s.querySelectorAll('.chat').length)`);
+      const want = ['Waiting for you:2', 'Working:2', 'Active:9'];
+      if (JSON.stringify(got) !== JSON.stringify(want)) bad.push(`${look}: groups ${JSON.stringify(got)}, not ${JSON.stringify(want)}`);
+      const untagged = await app.eval(`[...document.querySelectorAll('#projects .chat')].filter((r) => !r.querySelector('.chat-project') || !r.style.getPropertyValue('--project')).length`);
+      if (untagged) bad.push(`${look}: ${untagged} rows without their project's tag or color`);
+      bad.push(...(await fits()).map((p) => `${look}: ${p}`));
+      await app.click(`document.querySelector('.state-working .project-name')`);
+      await sleep(1300);
+      if (!(await app.eval(`document.querySelector('.state-working').classList.contains('collapsed')`))) bad.push(`${look}: the Working group didn't fold`);
+      await app.click(`document.querySelector('.state-working .project-name')`);
+      await sleep(1300);
+      await app.click('document.getElementById("view-project")');
+      await sleep(300);
+      if (await app.eval(`document.querySelectorAll('#projects > .state-group').length`)) bad.push(`${look}: still grouped by state after switching back`);
+      const tagged = await app.eval(`document.querySelectorAll('#projects .chat-project, #projects .chat.by-state').length`);
+      if (tagged) bad.push(`${look}: ${tagged} project tags in the project view`);
+    }
+    await app.click('document.getElementById("view-state")');
+    await app.reload();
+    if (!(await app.eval(`document.querySelectorAll('#projects > .state-group').length`))) bad.push('the state view was not remembered');
+    await app.click('document.getElementById("view-project")');
+    return bad;
+  });
+
+  await test('queued messages: shown grey while Claude works; Send now with an empty box sends them', async () => {
+    const bad = [];
+    await app.click(`[...document.querySelectorAll('.chat')].find((c) => c.textContent.includes('Spell cooldown'))`);
+    await sleep(1500);
+    const box = `document.querySelector('.view:not([hidden]) .composer-input')`;
+    await app.click(box);
+    await app.type('Keep the cooldowns across logouts too');
+    await app.key('Enter');
+    await sleep(600);
+    const grey = await app.eval(`[...document.querySelectorAll('.view:not([hidden]) .msg.pending')].map((m) => m.innerText)`);
+    if (grey.length !== 1 || !grey[0].includes('Keep the cooldowns') || !grey[0].includes('Queued')) bad.push(`not shown queued: ${JSON.stringify(grey)}`);
+    if (await app.eval(`[...document.querySelectorAll('.view:not([hidden]) .msg.user:not(.pending)')].some((m) => m.innerText.includes('Keep the cooldowns'))`)) bad.push('in the conversation before Claude took it');
+    await app.click(`document.querySelector('.view:not([hidden]) .send-now')`);
+    await sleep(500);
+    const note = await app.eval(`document.querySelector('.view:not([hidden]) .msg.pending .pending-note')?.textContent`);
+    if (note !== 'Sending now…') bad.push(`after Send now the note says ${JSON.stringify(note)}`);
+    await sleep(3500);
+    if (await app.eval(`document.querySelectorAll('.view:not([hidden]) .msg.pending').length`)) bad.push('the grey copy stayed after Claude took it');
+    if (!(await app.eval(`[...document.querySelectorAll('.view:not([hidden]) .msg.user:not(.pending)')].some((m) => m.innerText.includes('Keep the cooldowns'))`))) bad.push('the queued message never reached the conversation');
+    bad.push(...(await fits()));
+    return bad;
+  });
+
+  await test('middle-click on a chat or a project opens its folder', async () => {
+    const bad = [];
+    const opened = () => app.eval(`window.__fake.log.filter((l) => l[0] === 'open_link' && l[1]).map((l) => l[1])`);
+    const before = (await opened()).length;
+    for (const target of [`[...document.querySelectorAll('.chat')].find((c) => c.textContent.includes('Water caustics'))`, `document.querySelectorAll('#projects .project-head')[2]`]) {
+      const p = await app.at(target);
+      await app.call('Input.dispatchMouseEvent', { type: 'mouseMoved', x: p[0], y: p[1] });
+      await app.call('Input.dispatchMouseEvent', { type: 'mousePressed', x: p[0], y: p[1], button: 'middle', buttons: 4, clickCount: 1 });
+      await app.call('Input.dispatchMouseEvent', { type: 'mouseReleased', x: p[0], y: p[1], button: 'middle', buttons: 0, clickCount: 1 });
+      await sleep(200);
+    }
+    const got = (await opened()).slice(before);
+    if (got.length !== 2 || got[0] !== 'C:\\Projects\\MoonwellShaders') bad.push(`opened ${JSON.stringify(got)}`);
+    if (await app.eval(`!!document.querySelector('dialog.settings[open], .menu')`)) bad.push('a menu opened as well');
+    return bad;
+  });
+
   await test('settings: Reset layout forgets order, folds, colors and icons', async () => {
     await app.eval(`localStorage.setItem('order', JSON.stringify({ projects: ['x'], chats: ['y'] })); localStorage.setItem('collapsed', '["x"]'); localStorage.setItem('projectIcons', '{"x":"skull"}'); localStorage.setItem('projectColors', '{"x":"#fff"}')`);
     await app.reload();

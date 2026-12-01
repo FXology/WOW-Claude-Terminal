@@ -389,6 +389,28 @@ export function chatView(chat, hooks) {
   let file = '';
   const ids = () => ({ chatId: chat.id, sessionId: chat.sessionId ?? '' });
 
+  // Sent but not in the conversation yet: grey at the end, as Claude's console shows what it has queued, until the
+  // transcript has it. Sent while Claude works, it's queued (Send now, with nothing typed, sends the queue at once).
+  const outbox = []; // { text, node, at }
+  const squash = (s) => s.replace(/\s+/g, ' ').trim();
+  function addOutbox(text, queued) {
+    const node = el('div', 'msg user pending');
+    node.append(el('div', 'pending-text', text), el('div', 'pending-note', queued ? 'Queued: goes when Claude finishes · Send now sends it at once' : 'Sending…'));
+    outbox.push({ text: squash(text), node, at: Date.now() });
+    list.append(node);
+    if (stick) toBottom();
+  }
+  const dropOutbox = (p) => { p.node.remove(); outbox.splice(outbox.indexOf(p), 1); };
+  // The conversation has some of them now: their grey copies go; the rest stay last.
+  function settle(entries) {
+    for (const e of entries) {
+      if (e.role !== 'user') continue;
+      const said = squash(e.blocks.filter((b) => b.type === 'text').map((b) => b.text).join(' '));
+      for (const p of [...outbox]) if (p.text && said.includes(p.text.slice(0, 300))) dropOutbox(p);
+    }
+    list.append(...outbox.map((p) => p.node));
+  }
+
   async function first() {
     // A long chat can take a moment (and its images longer): say so, rather than show an empty view.
     list.replaceChildren(el('div', 'note', 'Loading the conversation…'));
@@ -398,7 +420,8 @@ export function chatView(chat, hooks) {
       end = page.end;
       file = page.file;
       list.replaceChildren(...nodes(page.entries));
-      if (!page.entries.length) list.append(el('div', 'note', 'No messages yet.'));
+      if (!page.entries.length && !outbox.length) list.append(el('div', 'note', 'No messages yet.'));
+      settle(page.entries);
       older.hidden = start === 0;
       toBottom();
     } catch (e) {
@@ -417,6 +440,7 @@ export function chatView(chat, hooks) {
       if (page.entries.length) {
         list.querySelector(':scope > .note')?.remove();
         list.append(...nodes(page.entries));
+        settle(page.entries);
         if (stick) toBottom();
       }
     } catch (e) {
@@ -487,9 +511,12 @@ export function chatView(chat, hooks) {
     const text = input.value.trim();
     if (menu) return;
     if (!text && !files.length) {
-      if (now) hooks.keys(['\x18', '\x13']).catch((e) => hooks.notify(String(e), true)); // send what's queued
+      if (!now) return;
+      hooks.keys(['\x18', '\x13']).catch((e) => hooks.notify(String(e), true)); // send what's queued
+      for (const p of outbox) p.node.querySelector('.pending-note').textContent = 'Sending now…';
       return;
     }
+    const queued = !now && (state === 'working' || state === 'running');
     send.disabled = sendNow.disabled = true;
     clearTimeout(slashTimer);
     slashSeq++; // a list still coming is for text that's gone
@@ -498,6 +525,8 @@ export function chatView(chat, hooks) {
     try {
       // Claude turns each file path into "[Image #1]"-style text: a space keeps the message apart from it.
       await hooks.send([...files, files.length && text ? ` ${text}` : text].filter(Boolean), now);
+      if (now) for (const p of outbox) p.node.querySelector('.pending-note').textContent = 'Sending now…'; // the queue goes too
+      if (text) addOutbox(text, queued);
       input.value = '';
       files = [];
       chips.replaceChildren();
@@ -660,6 +689,10 @@ export function chatView(chat, hooks) {
       state = next;
       root.dataset.state = next ?? ''; // a tool call spins only while the chat works
       placeholder();
+      // Idle again and still not in the conversation after a while: Claude dropped or reworded it; stop showing it.
+      if (next !== 'working' && next !== 'running') {
+        setTimeout(() => { for (const p of [...outbox]) if (Date.now() - p.at > 20_000) dropOutbox(p); }, 20_000);
+      }
     },
     setColor(hex) {
       root.toggleAttribute('data-color', !!hex);

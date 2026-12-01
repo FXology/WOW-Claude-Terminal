@@ -126,6 +126,7 @@ export function openSettings(ctx) {
     ['Ctrl+F', 'search chats'],
     ['Ctrl+,', 'settings'],
     ['F5', 'refresh the list'],
+    ['Middle-click', 'a chat or project: open its folder'],
     ['Ctrl+wheel', 'zoom for now (Settings keeps one)'],
   ].flatMap(([k, what]) => [el('dt', '', k), el('dd', '', what)]));
   fillKeys();

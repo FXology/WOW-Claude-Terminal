@@ -47,14 +47,27 @@ edge to resize it. All of it is remembered.
 
 <sub>▶ [HD](docs/media/folding.mp4)</sub>
 
+### By project, or by state
+
+One click on **Projects / State** beside the search: by state, the chats sit in **Waiting for you**, **Working**,
+**Active** (finished, ready for more) and **Closed**, and each keeps its project's color (an edge on the row and a tag
+with the project's icon), so you still see where it belongs. Groups fold like projects; the choice is remembered.
+Middle-click a chat or a project to open its folder.
+
+![Switching between the project view and the state view](docs/media/views.gif)
+
+<sub>▶ [HD](docs/media/views.mp4)</sub>
+
 ### Talking to Claude
 
-Type in the box and press **Enter**. While Claude works, **Send** queues your message for when it's done, **Send now**
-(Shift+Enter) interrupts and Claude carries on from your message, and **Stop** (Esc) just interrupts. When Claude
+Type in the box and press **Enter**. While Claude works, **Send** queues your message for when it's done (it shows
+grey at the end of the chat, as Claude's console shows its queue, until Claude takes it); **Send now** (Shift+Enter)
+interrupts and Claude carries on from your message, and with an empty box it sends everything queued at once;
+**Stop** (Esc) just interrupts. When Claude
 asks something, its options show as buttons above the box. Paste an image or drop files on the window and they go
 with the message.
 
-![Steering a working chat with Send now](docs/media/sendnow.gif)
+![A queued message in grey, then Send now](docs/media/sendnow.gif)
 
 <sub>▶ [HD](docs/media/sendnow.mp4)</sub>
 
@@ -120,6 +133,7 @@ Esc clears it.
 | Ctrl+F | search chats |
 | Ctrl+, | settings |
 | F5 | read the chat list now |
+| Middle-click a chat or project | open its folder |
 | Ctrl+wheel, Ctrl+= / Ctrl+- | zoom |
 
 In the Terminal tab: Ctrl+C copies a selection (without one it goes to Claude), Ctrl+V pastes, right-click copies the
@@ -134,6 +148,7 @@ selection or pastes.
   (folders in Explorer) and show in their folder on right-click. A program is never run from a click.
 - **The Terminal tab** is `claude attach` in true color, as in Windows Terminal, for anything the chat view doesn't do.
 - **Chat colors.** A chat's `/color` shows on its name, title and message box; set it from the right-click menu.
+- **Middle-click** a chat or a project to open its folder in Explorer.
 - **Right-click a chat** to open its folder, set its color, mark it unread or read, close it here, stop it, or remove
   it from the list (two clicks; the conversation is kept).
 - **New chats.** **+ New chat** picks any folder; `+` on a project starts one there. (Claude only starts chats in

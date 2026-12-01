@@ -19,6 +19,10 @@
   </header>
   <div class="search">
     <input id="search" type="search" placeholder="Search chats (Ctrl+F)" aria-label="Search chats" autocomplete="off" spellcheck="false">
+    <div class="seg list-view" role="radiogroup" aria-label="Group the chats">
+      <button id="view-project" type="button" role="radio" aria-checked="true" title="Group by project">Projects</button>
+      <button id="view-state" type="button" role="radio" aria-checked="false" title="Group by state: waiting for you, working, active, closed">State</button>
+    </div>
   </div>
   <nav id="projects" aria-label="Chats by project"></nav>
   <footer class="sidebar-foot">

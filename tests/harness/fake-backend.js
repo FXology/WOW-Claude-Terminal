@@ -163,6 +163,12 @@
     const c = chatOf(t.chatId);
     const text = t.prompt.trim();
     t.prompt = '';
+    if (c && !text && now && c.queued) { // send now with nothing typed: the queue goes at once, the work stops
+      const q = c.queued;
+      c.queued = '';
+      transcript(c.id).push(you(q));
+      return work(c.id, q);
+    }
     if (!c || !text) return draw(t);
     if (text.startsWith('/')) {
       const [cmd, ...rest] = text.split(/\s+/);
@@ -203,13 +209,14 @@
       else if (asking && seq === '\r') answer(t);
       else if (asking && seq === '\x1b') { c.question = null; c.state = 'done'; }
       else if (seq === '\x1b[Z') t.mode = (t.mode + 1) % MODES.length;
-      else if (seq === '\x18\x13') submit(t, true);
+      else if (seq === '\x18\x13' || (seq === '\x13' && t.chord)) submit(t, true); // the chord, whole or in two writes
       else if (seq === '\r') submit(t, false);
       else if (seq === '\x7f') t.prompt = t.prompt.slice(0, -1);
       else if (seq === '\x03') { if (c?.state === 'working') interrupt(t); else t.prompt = ''; }
       else if (seq === '\x1b') interrupt(t);
       else if (seq === '\x18' || seq === '\x13') { /* half a chord */ }
       else if (seq >= ' ') t.prompt += seq;
+      t.chord = seq === '\x18'; // Ctrl+X starts a chord; the next key ends it
     }
     draw(t);
   }

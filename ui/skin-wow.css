@@ -329,3 +329,10 @@
   [data-skin=wow] .count { min-width: 14px; }
   [data-skin=wow] .chat { padding-left: 12px; }
 }
+/* By state, WoW: a colored notch on the plank and the project's tag in its color */
+[data-skin=wow] .chat.by-state { box-shadow: inset 4px 0 0 var(--project), inset 0 1px 0 rgb(255 220 160 / .08), inset 0 -2px 0 rgb(0 0 0 / .45), 0 1px 2px rgb(0 0 0 / .55); }
+[data-skin=wow] .chat.by-state.active { box-shadow: inset 4px 0 0 var(--project), 0 0 8px rgb(255 209 0 / .3), inset 0 -2px 0 rgb(0 0 0 / .45); }
+[data-skin=wow] .chat-project { font: 600 11px var(--font-ui); text-shadow: 0 1px 0 #000; margin-right: 2px; }
+[data-skin=wow] .chat-project .glyph { width: 6px; height: 6px; }
+[data-skin=wow] .chat-project.icon > .glyph { width: 11px; height: 11px; }
+[data-skin=wow] .list-view button { font-size: 11px; }
