@@ -68,7 +68,7 @@
   background: linear-gradient(90deg, rgb(0 0 0 / .5), rgb(0 0 0 / .15) 80%, transparent);
   border-bottom: 1px solid; border-image: linear-gradient(90deg, rgb(214 170 84 / .75), transparent 92%) 1;
 }
-[data-skin=wow] .project-name { font: 700 14px var(--font-title); letter-spacing: .05em; text-shadow: 0 1px 0 #000, 0 0 3px rgb(0 0 0 / .8); }
+[data-skin=wow] .project-name { font: 700 13px var(--font-title); letter-spacing: .04em; text-shadow: 0 1px 0 #000, 0 0 3px rgb(0 0 0 / .8); }
 /* The emblem: the project's icon, or a gem (not a checkbox), in a round iron socket with a gold rim */
 [data-skin=wow] .swatch {
   width: 22px; height: 22px; margin: 0; border-radius: 50%;
@@ -108,9 +108,9 @@
 [data-skin=wow] .chat[data-state=done], [data-skin=wow] .chat[data-state=stopped] { color: var(--muted); }
 /* Needs you: a chunky gold "!" (drawn here, not Blizzard art), black-outlined and glowing, bobbing gently. */
 [data-skin=wow] .need {
-  width: auto; height: auto; margin-right: 8px; border-radius: 0; color: transparent;
+  width: 16px; height: auto; margin-right: 8px; border-radius: 0; color: transparent; text-align: center;
   background: linear-gradient(#fff7b0, #ffd100 45%, #e07b00); -webkit-background-clip: text; background-clip: text;
-  font: 900 21px/1 var(--font-ui); text-shadow: none;
+  font: 900 19px/1 var(--font-ui); text-shadow: none; /* "!" and "?" one size, in one 16px box */
   filter: drop-shadow(0 0 .6px #000) drop-shadow(0 0 .6px #000) drop-shadow(0 1px 0 #000) drop-shadow(0 0 5px rgb(255 170 0 / .75));
   animation: need-bob 1.6s ease-in-out infinite;
 }
@@ -118,9 +118,14 @@
 [data-skin=wow] .need.unread { animation: none; } /* "?" waits calmly; only "!" (needs you) bobs */
 /* Working: a pickaxe (drawn here), iron head and wooden handle, swinging from the grip; outlined by its wrapper's filter */
 [data-skin=wow] .need.work { width: 18px; height: 18px; margin-right: 6px; transform-origin: 12% 90%; animation: pick-swing 1.1s ease-in-out infinite;
-  filter: drop-shadow(0 0 .6px #000) drop-shadow(0 0 .6px #000) drop-shadow(0 1px 0 #000); }
-[data-skin=wow] .pick.handle { background: linear-gradient(#a0703c, #6b4320); }
-[data-skin=wow] .pick.head { background: linear-gradient(135deg, #fbf6e8, #b9b2a3 60%, #8d877c); }
+  filter: drop-shadow(0 0 .6px #000) drop-shadow(0 0 .6px #000) drop-shadow(0 1px 0 #000) drop-shadow(0 0 4px rgb(255 214 150 / .4)); }
+/* Bright enough to read on dark wood: polished iron, light oak */
+[data-skin=wow] .pick.handle { background: linear-gradient(#d29a58, #8f5d2c); }
+[data-skin=wow] .pick.head { background: linear-gradient(135deg, #fff, #e4ded0 50%, #b5afa2); }
+/* Folded headers: the marks in their two slots, the count in its column */
+[data-skin=wow] .marks .need { margin: 0; }
+[data-skin=wow] .fold { color: rgb(214 170 84 / .85); font-size: 11px; text-shadow: 0 1px 0 #000; }
+[data-skin=wow] .count { font: 600 12px var(--font-ui); color: var(--muted); text-shadow: 0 1px 0 #000; }
 @keyframes pick-swing { 0%, 100% { transform: rotate(-16deg); } 45% { transform: rotate(10deg); } }
 @media (prefers-reduced-motion: reduce) { [data-skin=wow] .need.work { animation: none; } }
 @media (prefers-reduced-motion: reduce) { [data-skin=wow] .need { animation: none; } }

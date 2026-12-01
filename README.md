@@ -36,7 +36,7 @@ the WoW look.
 - **Terminal, when you want it.** The Terminal tab is `claude attach` in true color, as in Windows Terminal.
 - **New chats.** **+ New chat** picks any folder; `+` on a project starts one there. Type what the chat should do,
   Enter: it starts and opens. (Claude only starts chats in folders you've trusted once in Claude Code.)
-- **Right-click a chat** to open its folder, set its color, mark it unread or read, stop it, or remove it from the
+- **Right-click a chat** to open its folder, set its color, mark it unread or read, close it here, stop it, or remove it from the
   list (two clicks; the conversation is kept).
 - **One window.** `wow-claude-terminal.exe --chat <id>` shows that chat in the window already open, so the Claude
   usage widget opens its chats here.

@@ -257,15 +257,21 @@ function project(key, group) {
   };
   const head = el('div', 'project-head');
   head.oncontextmenu = (e) => { e.preventDefault(); projectMenu(key, group.cwd, e.clientX, e.clientY); };
-  // Folded: its chats' marks show on the header instead: "!" one needs you, "?" one finished unread, pickaxe one works.
+  const fold = el('span', 'fold', '▸'); // a fixed column, turned down when open; the name is the button
+  fold.setAttribute('aria-hidden', 'true');
+  fold.onclick = name.onclick;
+  // Folded: its chats' marks show on the header instead, in two fixed slots so every header lines up:
+  // "!" one needs you (else "?" one finished unread), then a pickaxe if one works.
   const marks = [];
   if (collapsed.has(key) && !query) {
     const working = (c) => c.state === 'working' || c.state === 'running';
-    if (group.chats.some((c) => c.state === 'blocked')) marks.push(mark('!'));
-    if (group.chats.some((c) => c.state !== 'blocked' && !working(c) && unread(c))) marks.push(mark('?'));
-    if (group.chats.some(working)) marks.push(mark('work'));
+    const slots = el('span', 'marks');
+    const attention = group.chats.some((c) => c.state === 'blocked') ? '!' : group.chats.some((c) => !working(c) && unread(c)) ? '?' : '';
+    if (attention) slots.append(mark(attention));
+    if (group.chats.some(working)) slots.append(mark('work'));
+    marks.push(slots);
   }
-  head.append(swatch, name, el('span', 'count', String(group.chats.length)), ...marks, add);
+  head.append(fold, swatch, name, ...marks, el('span', 'count', String(group.chats.length)), add);
   section.append(head);
 
   if (draft && folderKey(draft.cwd) === key) section.append(newChatBox());
@@ -394,6 +400,8 @@ function chatMenu(c, x, y) {
   };
   if (unread(c)) item('Mark as read', () => { close(); markSeen(c); render(true); });
   else item('Mark as unread', () => { close(); marked.add(c.id); store('markedUnread', [...marked]); render(true); });
+  // Open here: close its view (and hidden terminal), as "Close view" does; the chat itself keeps going.
+  if (views.has(c.id)) item('Close chat', () => { close(); closeView(c.id); });
   if (c.state === 'working' || c.state === 'running' || c.state === 'blocked') item('Stop chat', () => act('stop', 'Stopping'));
   const remove = item('Remove from list…', () => {
     if (remove.dataset.armed) return act('remove', 'Removing');

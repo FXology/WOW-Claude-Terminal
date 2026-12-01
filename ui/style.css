@@ -74,7 +74,13 @@ button:focus-visible, input:focus-visible, a:focus-visible, summary:focus-visibl
 #projects { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 0 16px; }
 
 .project { margin-bottom: 12px; }
-.project-head { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 10px 0 16px; }
+/* Header columns, fixed so every header lines up: fold arrow, emblem, name, marks (folded), count, + */
+.project-head { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px 0 8px; }
+.fold { flex: none; width: 10px; color: var(--muted); font-size: 10px; text-align: center; cursor: pointer; transform: rotate(90deg); transition: transform .15s; }
+.project.collapsed .fold { transform: none; }
+.marks { flex: none; display: grid; grid-template-columns: 16px 16px; align-items: center; justify-items: center; }
+.marks .need:not(.work) { grid-column: 1; }
+.marks .need.work { grid-column: 2; }
 .swatch { flex: none; display: grid; place-items: center; width: 16px; height: 16px; margin: 0 -3px; }
 .glyph { width: 9px; height: 9px; border-radius: 3px; background: var(--project); }
 .icon > .glyph { width: 14px; height: 14px; border-radius: 0; -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat; }
@@ -82,12 +88,14 @@ button:focus-visible, input:focus-visible, a:focus-visible, summary:focus-visibl
   flex: 1; min-width: 0; font-size: 12px; font-weight: 600; letter-spacing: .02em; color: var(--project);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left;
 }
-.project.collapsed .project-name::after { content: "  ▸"; color: var(--muted); }
-.count { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.count { flex: none; min-width: 20px; text-align: right; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
 .project-add, #refresh { flex: none; width: 24px; height: 24px; border-radius: 6px; color: var(--muted); font-size: 16px; line-height: 24px; text-align: center; }
 .project-add:hover, #refresh:hover { background: var(--panel-hover); color: var(--text); }
-.project-add { opacity: 0; }
+/* "+" takes the count's place on hover instead of holding its own empty column */
+.project-head { position: relative; }
+.project-add { position: absolute; right: 4px; top: 50%; translate: 0 -50%; opacity: 0; }
 .project-head:hover .project-add, .project-add:focus-visible { opacity: 1; }
+.project-head:hover .count, .project-head:focus-within .count { visibility: hidden; }
 
 .chat {
   position: relative; display: flex; align-items: center; gap: 10px;
