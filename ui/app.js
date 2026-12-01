@@ -6,6 +6,7 @@ import { Unicode11Addon } from './vendor/addon-unicode11.mjs';
 import { WebglAddon } from './vendor/addon-webgl.mjs';
 import { chatView } from './chatview.js';
 import { readMenu, readMode, readSlash } from './menu.js';
+import { settings, openSettings } from './settings.js';
 
 const { invoke, Channel, convertFileSrc } = window.__TAURI__.core;
 
@@ -33,7 +34,6 @@ const PALETTES = {
 };
 const ORDER = { blocked: 0, failed: 1, working: 2, running: 2, done: 3, stopped: 4 };
 const LABEL = { blocked: 'needs input', failed: 'failed', working: 'working', running: 'working', done: 'done', stopped: 'stopped' };
-const POLL_MS = 4000;
 
 const $ = (id) => document.getElementById(id);
 const views = new Map(); // chat id -> { box, chat, term: { key, term, fit, el, open } | null, mode: 'chat' | 'terminal' }
@@ -47,9 +47,16 @@ let query = ''; // the search box: words every shown chat must match
 let drag = null; // { item, y, moved } while a chat or project is held to reorder
 let rolling = null; // a project's chats rolling up or down (toggleFold)
 
-// Per-viewer conveniences only; the page works the same without them.
+// Per-viewer conveniences only; the page works the same without them. A saved value of the wrong shape (an older
+// version's, or damaged) counts as none: lists hold strings, maps are plain objects, flags are booleans.
 function stored(name, fallback) {
-  try { return JSON.parse(localStorage.getItem(name)) ?? fallback; } catch { return fallback; }
+  let v;
+  try { v = JSON.parse(localStorage.getItem(name)); } catch { return fallback; }
+  const plain = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
+  if (Array.isArray(fallback)) return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : fallback;
+  if (typeof fallback === 'boolean') return typeof v === 'boolean' ? v : fallback;
+  if (fallback === null || plain(fallback)) return plain(v) ? v : fallback;
+  return v ?? fallback;
 }
 function store(name, value) {
   try { localStorage.setItem(name, JSON.stringify(value)); } catch { /* not saved, still works */ }
@@ -125,6 +132,7 @@ function markSeen(c) {
 }
 // The order you dragged chats and projects into; not yet placed by hand (-1) goes first, in the usual order.
 const order = stored('order', { projects: [], chats: [] });
+for (const k of ['projects', 'chats']) order[k] = Array.isArray(order[k]) ? order[k].filter((x) => typeof x === 'string') : [];
 const rank = (list, key) => list.indexOf(key);
 let skin = document.documentElement.dataset.skin === 'wow' ? 'wow' : 'default'; // set by skin.js before the first paint
 
@@ -145,18 +153,21 @@ const SOUNDS = {
   removed: [['PeonDeath']],
 };
 let soundFiles = {}; // name → path, from the app's sounds folder
+let soundsDir = '';
 let muted = stored('muted', false);
 invoke('sounds').then((found) => {
-  soundFiles = found;
-  $('sound').hidden = !Object.keys(found).length; // no sounds: no switch
+  soundFiles = found.files;
+  soundsDir = found.dir;
+  $('sound').hidden = !Object.keys(found.files).length; // no sounds: no switch
 }).catch(() => {});
-$('sound').setAttribute('aria-pressed', String(!muted));
-$('sound').onclick = () => {
-  muted = !muted;
+function setMuted(next) {
+  muted = next;
   store('muted', muted);
   $('sound').setAttribute('aria-pressed', String(!muted));
   play('tick');
-};
+}
+$('sound').setAttribute('aria-pressed', String(!muted));
+$('sound').onclick = () => setMuted(!muted);
 const players = new Map();
 let lastLine = -10_000;
 function play(event) {
@@ -171,7 +182,7 @@ function play(event) {
   if (spoken) lastLine = performance.now();
   if (!players.has(name)) players.set(name, new Audio(convertFileSrc(soundFiles[name])));
   const audio = players.get(name);
-  audio.volume = 0.7;
+  audio.volume = settings.volume / 100;
   audio.currentTime = 0;
   audio.play().catch(() => {});
 }
@@ -279,7 +290,7 @@ function matches(c) {
 function toggleFold(key) {
   if (rolling) return;
   const section = () => [...document.querySelectorAll('#projects > .project')].find((s) => s.dataset.key === key);
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const still = settings.motion === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches;
   const classic = skin !== 'wow';
   const fold = () => { collapsed.add(key); store('collapsed', [...collapsed]); render(true); };
   const turn = (from, to, ms) => section()?.querySelector('.fold')?.animate(
@@ -589,6 +600,7 @@ function show(c) {
       send: (pastes, now) => sendTo(v, pastes, now),
       key: (seq) => keys(v, [seq]),
       keys: (seqs) => keys(v, seqs),
+      prefs: () => settings,
       suggest: (text, onList) => suggestFor(v, text, onList),
       choose: (menu, option) => choose(v, menu, option),
     });
@@ -848,11 +860,51 @@ function clipboardKeys(term, e) {
 addEventListener('keydown', (e) => {
   // A page reload would drop every open view: F5 / Ctrl+R refresh the list instead.
   if (e.key === 'F5' || (e.ctrlKey && e.key === 'r')) { e.preventDefault(); refresh(); }
+  if (e.ctrlKey && e.key === ',') { e.preventDefault(); showSettings(); }
 }, true);
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 // The hidden terminal keeps the window's size too: Claude draws its menus for the size it's told.
 new ResizeObserver(() => views.get(current)?.term?.fit.fit()).observe($('terms'));
 $('refresh').onclick = () => refresh();
+
+// Settings (⚙ or Ctrl+,), applied at start and on every change.
+const REPO = 'https://github.com/FXology/WOW-Claude-Terminal';
+let poller = 0;
+function applySettings() {
+  document.documentElement.dataset.motion = settings.motion;
+  window.__TAURI__.webview?.getCurrentWebview().setZoom(settings.zoom / 100).catch(() => {});
+  clearInterval(poller);
+  poller = setInterval(() => { if (!document.hidden) refresh(); }, settings.poll * 1000);
+  for (const v of views.values()) v.chat.refreshHint();
+}
+async function showSettings() {
+  const version = await window.__TAURI__.app?.getVersion().catch(() => '');
+  play('menuOpen');
+  const dialog = openSettings({
+    skin, setSkin: applySkin, muted, setMuted, playTick: () => play('tick'),
+    sounds: { dir: soundsDir, count: Object.keys(soundFiles).length },
+    apply: applySettings,
+    openPath: (path) => invoke('open_link', { target: path, cwd: '', reveal: false }).catch((e) => say(String(e), true)),
+    openRepo: () => invoke('open_link', { target: REPO, cwd: '', reveal: false }).catch((e) => say(String(e), true)),
+    resetLayout,
+    version: version ? `v${version}` : '',
+  });
+  dialog.addEventListener('close', () => play('menuClose'));
+}
+// Settings → Layout: the list as it first was: order, folds, project colors and icons forgotten.
+function resetLayout() {
+  order.projects = [];
+  order.chats = [];
+  store('order', order);
+  collapsed.clear();
+  store('collapsed', []);
+  for (const k of Object.keys(colors)) delete colors[k];
+  store('projectColors', colors);
+  for (const k of Object.keys(icons)) delete icons[k];
+  store('projectIcons', icons);
+  render(true);
+}
+$('settings-open').onclick = () => showSettings();
 $('skin').setAttribute('aria-pressed', String(skin === 'wow'));
 $('skin').onclick = () => applySkin(skin === 'wow' ? 'default' : 'wow');
 $('new-chat').onclick = () => newChatAnywhere().catch((e) => say(String(e), true));
@@ -982,4 +1034,4 @@ const first = await invoke('startup_chat');
 await refresh();
 const startChatById = first && chats.find((c) => c.id === first);
 if (startChatById) show(startChatById);
-setInterval(() => { if (!document.hidden) refresh(); }, POLL_MS);
+applySettings(); // zoom, motion, and the list read every settings.poll seconds

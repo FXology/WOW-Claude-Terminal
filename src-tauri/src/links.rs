@@ -92,9 +92,19 @@ pub async fn pick_folder(app: tauri::AppHandle) -> Option<String> {
 /// The game sounds in the app's `sounds` folder, by name (the file name without .wav). None ship with the app (they're
 /// Blizzard's): `scripts\install.ps1 -Sounds <folder>` copies them in, e.g. from the Claude usage widget's.
 #[tauri::command]
-pub fn sounds() -> std::collections::HashMap<String, String> {
+pub fn sounds() -> Sounds {
     let dir = std::env::current_exe().ok().and_then(|exe| exe.parent().map(|d| d.join("sounds")));
-    sounds_in(dir.as_deref())
+    if let Some(d) = &dir {
+        let _ = std::fs::create_dir_all(d); // there to open from Settings and drop sounds into
+    }
+    Sounds { files: sounds_in(dir.as_deref()), dir: dir.map(|d| d.display().to_string()).unwrap_or_default() }
+}
+
+/// The sounds folder (shown in Settings, even when it's empty or missing) and what's in it.
+#[derive(serde::Serialize)]
+pub struct Sounds {
+    dir: String,
+    files: std::collections::HashMap<String, String>,
 }
 
 fn sounds_in(dir: Option<&Path>) -> std::collections::HashMap<String, String> {

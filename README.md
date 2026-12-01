@@ -4,87 +4,192 @@ A Windows app for Claude Code background chats: every chat in one window, groupe
 readable chat you can talk to, with Claude's own terminal view one click away. Two looks: a clean default one, and
 the WoW look.
 
-## What it does
+![A tour: chats by project, a chat opened, Claude's question answered with a click](docs/media/tour.gif)
 
-- **Chats by project.** The sidebar lists your background chats (`claude --bg`, the agent view) under their project
-  folder. Each project has its own color: click its emblem to cycle it, or right-click the header for any color and an icon (24 in four sets: shapes, arms, elements, lore). Click its name to fold it. Drag chats (within
-  their project) and projects (by their header) into the order you like; it's remembered, and new ones come first.
-  Drag the panel's edge to make it wider or narrower (double-click the edge to reset; it's remembered).
-- **Search.** The box above the chats filters as you type: any words from a chat's name, project, folder or status
-  ("needs input"). Ctrl+F jumps to it, Enter opens the first match, Esc clears it.
-- **Status at a glance.** Orange, with a "!" at the end of the row (a glowing quest-giver "!" in the WoW look): needs
-  you. A "?" (gold in the WoW look): finished since you last looked; opening the chat clears it, and right-click marks
-  a chat unread or read. Spinner, and a swinging pickaxe at the row's end: working. A faint ring: finished. A folded project shows its chats' marks on its header. Ctrl+wheel or Ctrl+= / Ctrl+- zooms the window.
-- **A real chat view.** Click a chat: its conversation, read from Claude Code's transcript and updated live. Formatted
-  text (headings, lists, tables, code, quotes), one quiet line per tool call (open it for the command, diff or result),
-  images and screenshots. Local media Claude names get a preview that plays: images (PNG, JPG, GIF, WebP, BMP; GIFs
-  animate), videos (MP4, WebM, MOV: muted and looping while on screen, with controls) and audio (MP3, WAV, OGG, M4A,
-  FLAC). Links open in the browser; paths open on click (folders in Explorer) and show in their folder on right-click.
-  A program is never run from a click: it's shown in Explorer instead.
-- **Talk to it.** The message box sends to the chat: Enter sends, Shift+Enter sends now, Ctrl+Enter makes a new line. Paste an image or drop
-  files on the window and they go with the message. While Claude works, **Send** queues the message for when it
-  finishes, **Send now** interrupts and Claude carries on from your message, and **Stop** just interrupts.
-- **Slash commands like in Claude:** type `/` and Claude's own suggestions (its commands, your skills and plugins) show above
-  the box as you type; ↑/↓ pick, Tab completes, Enter runs. (The app types the `/…` into Claude's prompt to read its list.)
-- **Claude's shortcuts work in the message box:** Ctrl+X Ctrl+S (or Shift+Enter) sends now (steers the running turn),
-  Ctrl+X Enter queues, Ctrl+C (while Claude works) and Esc stop, Shift+Tab cycles the permission mode (shown under
-  the box); other Ctrl+X chords go to Claude.
-- **Chat colors.** Each chat's `/color` shows on its name, its title and its message box; set it from the right-click
-  menu (the app types `/color` into the chat, so Claude's terminal agrees).
-- **Questions and permissions as buttons.** When Claude asks something (a question, "Do you want to proceed?"), the
-  options show above the message box with their descriptions; click one. Anything else: **Answer in the terminal**.
-- **Terminal, when you want it.** The Terminal tab is `claude attach` in true color, as in Windows Terminal.
-- **New chats.** **+ New chat** picks any folder; `+` on a project starts one there. Type what the chat should do,
-  Enter: it starts and opens. (Claude only starts chats in folders you've trusted once in Claude Code.)
-- **Right-click a chat** to open its folder, set its color, mark it unread or read, close it here, stop it, or remove it from the
-  list (two clicks; the conversation is kept).
-- **One window.** `wow-claude-terminal.exe --chat <id>` shows that chat in the window already open, so the Claude
-  usage widget opens its chats here.
-- **Clipboard like PowerShell** in the Terminal tab: Ctrl+C copies a selection (without one it goes to Claude),
-  Ctrl+V pastes, right-click copies the selection or pastes.
-- **Game sounds (WoW look), as the Claude usage widget plays them:** the quest log when a chat opens, the character
-  sheet when a project unrolls or rolls up and a chat closes, menu open/close, the options tick for a pick, your
-  bags for Open folder, the peon for a new chat ("I can do that.") and a removed one. None ship with the app (they're
-  Blizzard's): it plays the `.wav` files in its `sounds` folder, named like the widget's, which
-  `install.ps1 -Sounds <folder>` copies in (e.g. the widget's `sounds`). ♪ in the footer turns them off.
-- **⚔ WoW look.** The switch at the bottom of the sidebar, styled after the [warcraftcn/ui](https://warcraftcn.com)
-  kit: the chats panel and the chat area on hinged iron-framed boards, each chat on its own plank, gilded tabs for Chat/Terminal, Claude's
-  questions in a gilded quest panel, iron-framed message box and menus, Warcraft III buttons, portraits (Claude's orc,
-  your human) beside the messages, and parchment scrolls for notices. Gold Cinzel titles, WoW's item-quality colors
-  for status (legendary orange: needs you, rare blue: working, uncommon green: done), class colors for projects, and a
-  matching terminal. Message text stays in a plain font, to read. It's remembered, and each look keeps its own project
-  colors.
+<sub>▶ [The same in HD (MP4)](docs/media/tour.mp4). All recordings here use made-up demo chats (see
+[Development](#development-and-tests)), and have no sound.</sub>
+
+| The WoW look | The default look |
+|---|---|
+| ![The WoW look](docs/media/wow.png) | ![The default look](docs/media/default.png) |
+
+## Quick start
+
+1. **You need** Windows 10/11 with WebView2 (built into Windows 11), [Claude Code](https://claude.com/claude-code)
+   installed and signed in (`claude` works in a terminal), and [Rust](https://rustup.rs) (stable, MSVC) to build.
+2. **Build and install** (from the repo folder):
+
+   ```
+   cd src-tauri
+   cargo build --release
+   cd ..
+   powershell -ExecutionPolicy Bypass -File scripts\install.ps1
+   ```
+
+   It installs to `%LOCALAPPDATA%\Programs\WOW Claude Terminal`, with a Start menu and a desktop shortcut.
+3. **Open WOW Claude Terminal.** It lists your Claude Code background chats (the ones `claude --bg "…"` or the
+   agent view starts), grouped by their folder. No chats yet? **+ New chat**, pick a folder, say what the chat should
+   do, Enter.
+4. **Click a chat** to read it and talk to it. ⚔ WoW at the bottom switches the look; ⚙ (or Ctrl+,) opens Settings.
+5. **Optional:** game sounds for the WoW look (`install.ps1 -Sounds <folder>`, see [Sounds](#sounds)), and the Claude
+   usage widget opens its chats here (`wow-claude-terminal.exe --chat <id>` reuses the open window).
+
+## A tour
+
+### Your chats, by project
+
+Projects are folders; click a project's name to fold it (in the WoW look it rolls up like a heavy sheet; folded, it
+still shows its chats' marks). Right-click a project for its color and an icon (24, in four sets: shapes, arms,
+elements, lore). Drag chats within a project, and projects by their header, into the order you like. Drag the panel's
+edge to resize it. All of it is remembered.
+
+![Folding projects and giving them icons](docs/media/folding.gif)
+
+<sub>▶ [HD](docs/media/folding.mp4)</sub>
+
+### Talking to Claude
+
+Type in the box and press **Enter**. While Claude works, **Send** queues your message for when it's done, **Send now**
+(Shift+Enter) interrupts and Claude carries on from your message, and **Stop** (Esc) just interrupts. When Claude
+asks something, its options show as buttons above the box. Paste an image or drop files on the window and they go
+with the message.
+
+![Steering a working chat with Send now](docs/media/sendnow.gif)
+
+<sub>▶ [HD](docs/media/sendnow.mp4)</sub>
+
+### Slash commands
+
+Type `/` and Claude's own suggestions appear above the box (its commands, your skills and plugins), as in its
+terminal: ↑/↓ to pick, **Tab** to complete, **Enter** to run.
+
+![Typing /col, completing /color and recoloring the chat](docs/media/slash.gif)
+
+<sub>▶ [HD](docs/media/slash.mp4)</sub>
+
+### What needs you
+
+At the end of each chat row: **!** Claude needs you, **⛏** it's working, **?** it finished since you last looked
+(opening the chat clears it; right-click → Mark as unread / read). Folded projects show them on their header.
+
+![The marks, and a ? appearing when a chat finishes](docs/media/marks.gif)
+
+<sub>▶ [HD](docs/media/marks.mp4)</sub>
+
+### Search
+
+**Ctrl+F**, then any words from a chat's name, project, folder or status ("needs input"). Enter opens the first match,
+Esc clears it.
+
+![Searching chats](docs/media/search.gif)
+
+### Settings
+
+**⚙** in the chats panel, or **Ctrl+,**. Everything applies at once and is remembered.
+
+![The settings dialog](docs/media/settings.gif)
+
+<sub>▶ [HD](docs/media/settings.mp4)</sub>
+
+| Setting | What it does |
+|---|---|
+| Look | WoW or default |
+| Zoom | 80–150 % of normal size (Ctrl+wheel zooms for now; this one is kept) |
+| Animations | Like Windows (its *Animation effects*), or off: folding, the marks, the pickaxe |
+| Game sounds, Volume | The WoW look's sounds on or off, and how loud |
+| Sounds folder | Where the app looks for them, how many it found, and a button to open it |
+| Enter | Sends (Ctrl+Enter: new line), or new line (Ctrl+Enter sends). Shift+Enter always sends now |
+| Slash suggestions | On or off (to read them the app types the `/…` into Claude's prompt) |
+| Refresh every | How often the chat list is read: 2, 4, 10 or 30 s |
+| Layout → Reset | Forgets the order, folds, project colors and icons |
+
+### Keyboard
+
+| Keys | In the message box |
+|---|---|
+| Enter | send (queued while Claude works); a new line if Settings says so |
+| Ctrl+Enter | a new line; sends if Enter makes new lines |
+| Shift+Enter, Ctrl+X Ctrl+S | send now: interrupt and carry on from your message |
+| Ctrl+X Enter | queue |
+| Esc, Ctrl+C | stop Claude (Ctrl+C only while it works) |
+| Shift+Tab | cycle the permission mode (shown under the box) |
+| `/` | Claude's commands: ↑/↓, Tab, Enter |
+
+| Keys | Anywhere |
+|---|---|
+| Ctrl+F | search chats |
+| Ctrl+, | settings |
+| F5 | read the chat list now |
+| Ctrl+wheel, Ctrl+= / Ctrl+- | zoom |
+
+In the Terminal tab: Ctrl+C copies a selection (without one it goes to Claude), Ctrl+V pastes, right-click copies the
+selection or pastes.
+
+## Everything it does
+
+- **A real chat view.** Each conversation read from Claude Code's transcript and updated live: formatted text
+  (headings, lists, tables, code, quotes), one quiet line per tool call (open it for the command, diff or result),
+  images and screenshots. Local media Claude names get a preview that plays: images (PNG, JPG, GIF, WebP, BMP),
+  videos (MP4, WebM, MOV) and audio (MP3, WAV, OGG, M4A, FLAC). Links open in the browser; paths open on click
+  (folders in Explorer) and show in their folder on right-click. A program is never run from a click.
+- **The Terminal tab** is `claude attach` in true color, as in Windows Terminal, for anything the chat view doesn't do.
+- **Chat colors.** A chat's `/color` shows on its name, title and message box; set it from the right-click menu.
+- **Right-click a chat** to open its folder, set its color, mark it unread or read, close it here, stop it, or remove
+  it from the list (two clicks; the conversation is kept).
+- **New chats.** **+ New chat** picks any folder; `+` on a project starts one there. (Claude only starts chats in
+  folders you've trusted once in Claude Code.)
+- **One window.** `wow-claude-terminal.exe --chat <id>` shows that chat in the window already open.
+- **⚔ The WoW look**, styled after the [warcraftcn/ui](https://warcraftcn.com) kit: hinged iron boards for the panels
+  and each project, chats on wooden planks, a gold-filigree title bar per project with its emblem in an iron socket,
+  gilded tabs, Claude's questions in a quest panel, Warcraft III buttons, portraits (Claude's orc, your human), the
+  quest-giver "!" and "?", item-quality colors for status and class colors for projects. Message text stays in a plain
+  font, to read.
+
+### Sounds
+
+In the WoW look the app plays game sounds the way the Claude usage widget does: the quest log when a chat opens, the
+character sheet when a project unrolls or rolls up, menu sounds, your bags for Open folder, the peon for a new chat
+and a removed one. None ship with the app (they're Blizzard's): it plays the `.wav` files in its `sounds` folder,
+named like the widget's. `install.ps1 -Sounds <folder>` copies them in (for example from the widget's `sounds` folder);
+Settings shows the folder and opens it. ♪ in the footer, or Settings, turns them off.
 
 ## How it works
 
 Claude Code has no API for background chats, so the app uses what Claude Code itself offers:
 
-- the list from `claude agents --json --all`;
+- the list from `claude agents --json --all` (and each chat's job file for its color and current conversation);
 - each conversation from its transcript (`~/.claude/projects/<project>/<session>.jsonl`), read back from the end so
   even huge chats open at once;
 - a hidden `claude attach <id>` per open chat: the message box pastes into it and presses Enter, Stop presses Esc,
-  and the question buttons read the menu off its screen and move to your choice with the arrow keys.
+  the question buttons and the slash list are read off its screen.
 
-The transcript format and Claude's menus are internal to Claude Code and can change with an update: anything
+The transcript format and Claude's screens are internal to Claude Code and can change with an update: anything
 unrecognised is skipped (the Terminal tab always works).
 
-## Install
+## Development and tests
 
-Needs [Rust](https://rustup.rs) (stable, MSVC) and WebView2 (part of Windows 11).
+The page in `ui/` is plain HTML, CSS and JavaScript built into the exe (no bundler); the Rust side is in `src-tauri/`.
 
 ```
-cd src-tauri
-cargo build --release
-cargo test
-cd ..
+cd src-tauri && cargo test && cd ..
 node tests/menu.test.mjs
 node tests/paths.test.mjs
-powershell -ExecutionPolicy Bypass -File scripts\install.ps1
 ```
 
-The install puts the app in `%LOCALAPPDATA%\Programs\WOW Claude Terminal` with a Start menu and a desktop shortcut.
-Add `-Sounds <folder>` to copy game sounds (`.wav`, named like the Claude usage widget's) into its `sounds` folder.
-The page in `ui/` is built into the exe: no Node, no bundler (Node only runs the menu test).
+**UI stress tests.** `tests/ui-stress.mjs` drives a test build of the app through the Chrome DevTools Protocol, on a
+stand-in backend (`tests/harness/fake-backend.js`: made-up chats and transcripts, and a pretend Claude terminal that
+answers, lists slash commands and asks questions), with real mouse clicks and key presses. It checks every setting
+in both looks, settings kept across a restart, damaged saved state, 300 chats with huge, unicode, right-to-left and
+HTML names, a monster transcript, rapid toggling, the smallest window at 150 % zoom, and the message box's options:
+nothing may throw, scroll sideways, stick out or get cut off.
+
+```
+powershell -ExecutionPolicy Bypass -File scripts\build-test.ps1   # its own app id: your settings stay untouched
+node tests/ui-stress.mjs                                          # or: node tests/ui-stress.mjs smallest
+```
+
+**These recordings.** `node tests/record-media.mjs` replays each clip on the demo chats with a drawn pointer and
+captions, and writes `docs/media` (needs ffmpeg).
 
 ## Third-party
 
@@ -93,4 +198,4 @@ The page in `ui/` is built into the exe: no Node, no bundler (Node only runs the
 - In `ui/wow`: frames, buttons, tabs, panels, parchment, portrait frames and hero portraits from
   [warcraftcn/ui](https://github.com/TheOrcDev/warcraftcn-ui) (MIT; the two avatars combine its hero portraits with its
   portrait frames), and the [Cinzel](https://github.com/NDISCOVER/Cinzel) font (SIL Open Font License), each with its
-  license file. No Blizzard assets ship with the app.
+  license file. The project icons, marks and pickaxe are drawn in this repo. No Blizzard assets ship with the app.

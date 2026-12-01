@@ -22,7 +22,8 @@
   /* The chats panel's width: a skin's default, or the width dragged (set inline on <html>, so it wins), kept between
      200 px and 60% of the window. */
   --sidebar-w: 280px;
-  --sidebar-col: clamp(200px, var(--sidebar-w), 60vw);
+  /* never so wide the chat area gets under ~340px (a small window, zoomed in) */
+  --sidebar-col: clamp(180px, var(--sidebar-w), max(180px, min(60vw, calc(100vw - 340px))));
   color-scheme: dark;
 }
 
@@ -70,7 +71,9 @@ button:focus-visible, input:focus-visible, a:focus-visible, summary:focus-visibl
 #sidebar > header { display: flex; align-items: center; gap: 8px; height: 44px; box-sizing: border-box; padding: 0 10px 0 16px; border-bottom: 1px solid var(--line); }
 .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 /* A narrow panel: "+ New chat" becomes "+" */
-@container sidebar (max-width: 235px) { #new-chat .label { display: none; } }
+@container sidebar (max-width: 250px) { #new-chat .label { display: none; } }
+/* WoW: the iron frame and its big button take more room, so below 272px inside its frame "+ New chat" becomes "+" to keep "Chats" readable */
+@container sidebar (max-width: 272px) { [data-skin=wow] #new-chat .label { display: none; } [data-skin=wow] #new-chat { padding: 0 9px; } }
 #projects { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 0 16px; }
 
 .project { margin-bottom: 12px; }
@@ -91,8 +94,8 @@ button:focus-visible, input:focus-visible, a:focus-visible, summary:focus-visibl
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left;
 }
 .count { flex: none; min-width: 20px; text-align: right; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
-.project-add, #refresh { flex: none; width: 24px; height: 24px; border-radius: 6px; color: var(--muted); font-size: 16px; line-height: 24px; text-align: center; }
-.project-add:hover, #refresh:hover { background: var(--panel-hover); color: var(--text); }
+.project-add, #refresh, #settings-open { flex: none; width: 24px; height: 24px; border-radius: 6px; color: var(--muted); font-size: 16px; line-height: 24px; text-align: center; }
+.project-add:hover, #refresh:hover, #settings-open:hover { background: var(--panel-hover); color: var(--text); }
 /* "+" takes the count's place on hover instead of holding its own empty column */
 .project-head { position: relative; }
 .project-add { position: absolute; right: 4px; top: 50%; translate: 0 -50%; opacity: 0; }
@@ -194,6 +197,14 @@ main { display: flex; flex-direction: column; min-width: 0; container: main / in
   #chat-bar .name { max-width: none; }
   #close-view .label { display: none; }
   #close-view::before { content: "✕"; }
+}
+/* A very narrow one (a small window, zoomed in): the state pill goes, tighter tabs and margins */
+@container main (max-width: 440px) {
+  #chat-bar { gap: 6px; padding: 0 6px 0 10px; }
+  #chat-bar .pill { display: none; }
+  .modes button { padding: 3px 7px; }
+  .messages { padding: 0 10px; }
+  .dock { padding: 0 10px 10px; }
 }
 
 #terms { position: relative; flex: 1; min-height: 0; background: var(--bg); }
@@ -384,3 +395,43 @@ main { display: flex; flex-direction: column; min-width: 0; container: main / in
 #new-chat:hover { color: var(--text); background: var(--panel-hover); }
 
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* ---- Settings (⚙ / Ctrl+,) ---- */
+dialog.settings {
+  width: min(620px, calc(100vw - 48px)); max-height: calc(100vh - 64px); padding: 0; overflow: hidden;
+  display: flex; flex-direction: column; color: var(--text); background: var(--panel);
+  border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 24px 60px rgb(0 0 0 / .55);
+}
+dialog.settings:not([open]) { display: none; }
+dialog.settings::backdrop { background: rgb(0 0 0 / .55); }
+.set-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+.set-head h2 { margin: 0; font-size: 16px; font-weight: 600; }
+.set-close { width: 28px; height: 28px; border-radius: 6px; color: var(--muted); }
+.set-close:hover { background: var(--panel-hover); color: var(--text); }
+.set-body { overflow-y: auto; padding: 4px 18px 18px; }
+.set-section h3 { margin: 18px 0 6px; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.set-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 40px; padding: 6px 0; border-top: 1px solid var(--line); }
+.set-label { min-width: 0; }
+.set-note { margin-top: 2px; font-size: 11px; color: var(--muted); overflow-wrap: anywhere; }
+.seg { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px; padding: 2px; border-radius: 8px; background: var(--bg); }
+.seg button { padding: 4px 10px; border-radius: 6px; color: var(--muted); font-size: 12px; }
+.seg button:hover { color: var(--text); }
+.seg button[aria-checked=true] { background: var(--panel-hover); color: var(--text); box-shadow: 0 0 0 1px var(--line); }
+.toggle { flex: none; position: relative; width: 36px; height: 20px; border-radius: 10px; background: var(--line); transition: background .15s; }
+.toggle::after { content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--muted); transition: transform .15s, background .15s; }
+.toggle[aria-checked=true] { background: color-mix(in srgb, var(--working) 45%, transparent); }
+.toggle[aria-checked=true]::after { transform: translateX(16px); background: var(--text); }
+.volume-box, .folder-box { flex: none; display: flex; align-items: center; gap: 10px; }
+.volume { width: 160px; accent-color: var(--working); }
+.volume-text { width: 38px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+.folder-count { color: var(--muted); font-size: 12px; }
+.settings .small { flex: none; padding: 4px 10px; border-radius: 6px; border: 1px solid var(--line); font-size: 12px; }
+.settings .small:hover:not(:disabled) { background: var(--panel-hover); }
+.settings .small:disabled { opacity: .5; }
+.settings .small.danger { color: var(--failed); }
+.keys { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 8px 0 0; font-size: 12px; }
+.keys dt { color: var(--text); font-family: var(--font-code); font-size: 11px; }
+.keys dd { margin: 0; color: var(--muted); }
+
+/* Settings → Animations: Off */
+[data-motion=off] *, [data-motion=off] *::before, [data-motion=off] *::after { animation: none !important; transition: none !important; }

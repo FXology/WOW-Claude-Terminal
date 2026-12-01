@@ -125,7 +125,13 @@ export function chatView(chat, hooks) {
   const hint = el('div', 'composer-hint');
   const modeLabel = el('span', 'mode-label'); // Claude's permission mode, read off its screen
   modeLabel.hidden = true;
-  hint.append(modeLabel, el('span', '', 'Enter send · Shift+Enter send now · Ctrl+Enter new line · Shift+Tab mode · paste or drop files'));
+  const hintText = el('span');
+  const fillHint = () => { // follows Settings → Enter
+    const keys = hooks.prefs?.().enterKey === 'newline' ? 'Ctrl+Enter send · Enter new line' : 'Enter send · Ctrl+Enter new line';
+    hintText.textContent = `${keys} · Shift+Enter send now · Shift+Tab mode · paste or drop files`;
+  };
+  fillHint();
+  hint.append(modeLabel, hintText);
   hint.title = 'Claude Code shortcuts work here: Ctrl+X Ctrl+S send now, Ctrl+X Enter queue, Ctrl+C or Esc stop, Shift+Tab permission mode';
   composer.append(chips, row, hint);
   // Slash commands: "/…" in the box lists Claude's own suggestions above it (↑↓ pick, Tab completes, Enter runs).
@@ -530,7 +536,8 @@ export function chatView(chat, hooks) {
   }
   function updateSlash() {
     clearTimeout(slashTimer);
-    const text = /^\/\S*$/.test(input.value) ? input.value : '';
+    const on = hooks.prefs?.().slash !== false; // Settings → Slash suggestions
+    const text = on && /^\/\S*$/.test(input.value) ? input.value : '';
     if (!text) showPicks([]);
     if (!text && !mirrored) return;
     mirrored = !!text;
@@ -582,16 +589,17 @@ export function chatView(chat, hooks) {
     }
     if (!['Control', 'Shift', 'Alt'].includes(e.key)) chord = 0;
     if (ctrl && e.key.toLowerCase() === 'x' && !selected) { e.preventDefault(); chord = Date.now(); return; }
-    if (ctrl && e.key === 'Enter') { // new line (Shift+Enter is send now)
+    const enterSends = hooks.prefs?.().enterKey !== 'newline'; // Settings → Enter; Ctrl+Enter does the other
+    const newLine = () => { input.setRangeText('\n', input.selectionStart, input.selectionEnd, 'end'); grow(); };
+    if (ctrl && e.key === 'Enter') {
       e.preventDefault();
-      input.setRangeText('\n', input.selectionStart, input.selectionEnd, 'end');
-      return grow();
+      return enterSends ? newLine() : submit();
     }
     if (e.shiftKey && !e.ctrlKey && !e.altKey && e.key === 'Enter' && !e.isComposing) { e.preventDefault(); return submit(true); }
     if (ctrl && e.key.toLowerCase() === 'c' && !selected && (state === 'working' || state === 'running')) { e.preventDefault(); return pass(['\x03']); }
     if (e.shiftKey && e.key === 'Tab') { e.preventDefault(); return pass(['\x1b[Z']); }
     if (e.key === 'Escape' && (menu || state === 'working' || state === 'running')) { e.preventDefault(); return pass(['\x1b']); }
-    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); submit(); }
+    if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.isComposing) { e.preventDefault(); return enterSends ? submit() : newLine(); }
   });
   input.addEventListener('input', () => { grow(); updateSlash(); });
   input.addEventListener('paste', (e) => {
@@ -647,6 +655,7 @@ export function chatView(chat, hooks) {
   placeholder();
   return {
     el: root,
+    refreshHint: fillHint,
     setState(next) {
       state = next;
       root.dataset.state = next ?? ''; // a tool call spins only while the chat works

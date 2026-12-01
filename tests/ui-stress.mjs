@@ -1,0 +1,345 @@
+// UI and settings stress tests: drives a test build of the app (scripts\build-test.ps1) on the fake backend and
+// checks it still works and still fits after every setting in both looks, settings kept across a reload, corrupted
+// saved state, extreme data (hundreds of chats, huge / unicode / HTML names), a monster transcript, rapid toggling,
+// a narrow window at 150 % zoom, and the message box's options. Prints each check; exits 1 if any failed.
+//   node tests\ui-stress.mjs
+import { launch, sleep } from './harness/harness.mjs';
+
+const results = [];
+let app;
+const only = process.argv[2]; // node tests/ui-stress.mjs smallest: only tests with that in their name
+async function test(name, fn) {
+  if (only && !name.includes(only)) return;
+  const errorsBefore = app.errors.length;
+  try {
+    const problems = (await fn()) ?? [];
+    const pageErrors = app.errors.slice(errorsBefore);
+    const all = [...problems, ...pageErrors.map((e) => `page error: ${e}`)];
+    results.push({ name, ok: !all.length, problems: all });
+  } catch (e) {
+    results.push({ name, ok: false, problems: [String(e.message ?? e).split('\n')[0], ...app.errors.slice(errorsBefore)] });
+  }
+  const r = results.at(-1);
+  console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${name}${r.ok ? '' : `\n      - ${r.problems.slice(0, 6).join('\n      - ')}`}`);
+}
+
+// Everything that should hold whatever the settings and data: nothing sideways-scrolls or sticks out, the dialog fits,
+// no markup from a name got into the page.
+const fits = () => app.run(`
+  const bad = [];
+  const vw = innerWidth, vh = innerHeight;
+  if (document.documentElement.scrollWidth > vw + 1) bad.push('the page scrolls sideways: ' + document.documentElement.scrollWidth + ' > ' + vw);
+  const nav = document.getElementById('projects');
+  if (nav.scrollWidth > nav.clientWidth + 1) bad.push('the chat list scrolls sideways: ' + nav.scrollWidth + ' > ' + nav.clientWidth);
+  const side = document.getElementById('sidebar').getBoundingClientRect();
+  for (const id of ['new-chat', 'refresh', 'settings-open', 'search', 'skin', 'sound']) {
+    const n = document.getElementById(id);
+    if (!n || n.hidden || !n.getBoundingClientRect().width) continue;
+    const r = n.getBoundingClientRect();
+    if (r.right > side.right + 1 || r.left < side.left - 1) bad.push('#' + id + ' sticks out of the chats panel');
+  }
+  const title = document.querySelector('#sidebar .title');
+  if (title.scrollWidth > title.clientWidth + 1) bad.push('the "Chats" title is cut off: ' + title.clientWidth + 'px for ' + title.scrollWidth);
+  const navBox = nav.getBoundingClientRect();
+  for (const row of document.querySelectorAll('#projects .chat, #projects .project-head')) {
+    if (row.getBoundingClientRect().right > navBox.right + 1) { bad.push('a row sticks out: ' + row.textContent.slice(0, 40)); break; }
+  }
+  const bar = document.getElementById('chat-bar');
+  if (!bar.hidden && bar.scrollWidth > bar.clientWidth + 1) bad.push('the chat bar overflows: ' + bar.scrollWidth + ' > ' + bar.clientWidth);
+  for (const b of document.querySelectorAll('#chat-bar button')) {
+    const r = b.getBoundingClientRect(), box = bar.getBoundingClientRect();
+    if (!bar.hidden && r.width && (r.right > box.right + 1)) bad.push('a chat bar button is cut off: ' + b.textContent);
+  }
+  const scroll = document.querySelector('.view:not([hidden]) .chat-scroll');
+  if (scroll && scroll.scrollWidth > scroll.clientWidth + 1) bad.push('the conversation scrolls sideways: ' + scroll.scrollWidth + ' > ' + scroll.clientWidth);
+  const dlg = document.querySelector('dialog.settings[open]');
+  if (dlg) {
+    const r = dlg.getBoundingClientRect();
+    if (r.right > vw + 1 || r.bottom > vh + 1 || r.left < -1 || r.top < -1) bad.push('the settings dialog is off screen');
+    for (const row of dlg.querySelectorAll('.set-row')) if (row.scrollWidth > row.clientWidth + 1) { bad.push('a settings row overflows: ' + row.textContent.slice(0, 30)); break; }
+  }
+  if (document.querySelector('#projects img, #chat-bar img, .menu img') || window.__xss) bad.push('markup from a chat name got into the page');
+  return bad;`);
+
+const openSettings = async () => {
+  if (!(await app.eval('!!document.querySelector("dialog.settings[open]")'))) {
+    await app.click('document.getElementById("settings-open")');
+    await sleep(300);
+  }
+};
+const closeSettings = async () => { await app.key('Escape'); await sleep(250); };
+const setLook = async (look) => {
+  if ((await app.eval('document.documentElement.dataset.skin')) !== look) { await app.click('document.getElementById("skin")'); await sleep(250); }
+};
+
+app = await launch();
+try {
+  // ---- Every setting, both looks, through the dialog's own buttons ----
+  for (const look of ['wow', 'default']) {
+    await setLook(look);
+    await test(`settings: every option applies and fits (${look})`, async () => {
+      const bad = [];
+      await openSettings();
+      const labels = await app.eval(`[...document.querySelectorAll('dialog.settings [role=radio]')].map((b) => b.getAttribute('aria-label')).filter((l) => !l.startsWith('Look'))`);
+      for (const label of labels) {
+        await app.click(`document.querySelector('dialog.settings [aria-label="${label}"]')`);
+        await sleep(label.startsWith('Zoom') ? 400 : 120);
+        if (!(await app.eval(`document.querySelector('dialog.settings [aria-label="${label}"]')?.getAttribute('aria-checked') === 'true'`))) bad.push(`${label}: not shown as chosen`);
+        if (label.startsWith('Zoom')) {
+          const want = Number(label.match(/\d+/)[0]) / 100;
+          const dpr = await app.eval('devicePixelRatio');
+          if (Math.abs(dpr - want) > 0.02) bad.push(`${label}: the window is at ${dpr}`);
+        }
+        bad.push(...(await fits()).map((p) => `${label}: ${p}`));
+      }
+      for (const label of ['Game sounds', 'Slash suggestions']) {
+        for (let i = 0; i < 2; i++) { await app.click(`document.querySelector('dialog.settings [aria-label="${label}"]')`); await sleep(100); }
+      }
+      await app.click(`document.querySelector('dialog.settings [aria-label="Zoom: 100%"]')`);
+      await sleep(300);
+      await closeSettings();
+      return bad;
+    });
+  }
+
+  await test('settings: kept across a restart and applied', async () => {
+    await openSettings();
+    for (const label of ['Zoom: 125%', 'Animations: Off', 'Enter: New line', 'Refresh every: 10 s', 'Slash suggestions']) {
+      await app.click(`document.querySelector('dialog.settings [aria-label="${label}"]')`);
+      await sleep(150);
+    }
+    await app.eval(`(() => { const v = document.querySelector('dialog.settings .volume'); v.value = 30; v.dispatchEvent(new Event('input')); v.dispatchEvent(new Event('change')); })()`);
+    await closeSettings();
+    await app.reload();
+    const got = await app.eval(`({ s: JSON.parse(localStorage.getItem('settings')), dpr: devicePixelRatio, motion: document.documentElement.dataset.motion })`);
+    const bad = [];
+    const want = { zoom: 125, motion: 'off', enterKey: 'newline', poll: 10, slash: false, volume: 30 };
+    for (const [k, v] of Object.entries(want)) if (got.s?.[k] !== v) bad.push(`${k} came back as ${JSON.stringify(got.s?.[k])}, not ${v}`);
+    if (Math.abs(got.dpr - 1.25) > 0.02) bad.push(`zoom not applied after restart: ${got.dpr}`);
+    if (got.motion !== 'off') bad.push(`animations not off after restart: ${got.motion}`);
+    await openSettings();
+    const shown = await app.eval(`[...document.querySelectorAll('dialog.settings [aria-checked=true]')].map((b) => b.getAttribute('aria-label'))`);
+    for (const label of ['Zoom: 125%', 'Animations: Off', 'Enter: New line', 'Refresh every: 10 s']) if (!shown.includes(label)) bad.push(`the dialog doesn't show ${label}`);
+    if (shown.includes('Slash suggestions')) bad.push('the dialog shows slash suggestions on');
+    await closeSettings();
+    await app.eval(`localStorage.removeItem('settings')`);
+    await app.reload();
+    return bad;
+  });
+
+  // ---- Saved state from an older version, or damaged: the app must still start ----
+  const junk = {
+    settings: ['{"zoom":9999,"motion":"x","poll":-1,"volume":"loud","slash":"yes","enterKey":7}', 'not json', '[]'],
+    order: ['"x"', '{"projects":5,"chats":"y"}', 'null', '[1,2]'],
+    collapsed: ['{"a":1}', '"x"', '5'],
+    projectColors: ['[1,2]', '"x"'],
+    projectIcons: ['"x"', '[null]', '{"c:\\\\projects\\\\emberforge":"no-such-icon"}'],
+    seen: ['[]', '5', '"x"'],
+    markedUnread: ['{"x":1}', '7'],
+    sidebarWidth: ['"wide"', '99999', '-50'],
+    skin: ['42', '"purple"'],
+    muted: ['"yes"'],
+  };
+  for (const [key, values] of Object.entries(junk)) {
+    await test(`saved state: damaged "${key}" doesn't break the app`, async () => {
+      const bad = [];
+      for (const v of values) {
+        await app.eval(`localStorage.clear(); localStorage.setItem(${JSON.stringify(key)}, ${JSON.stringify(v)})`);
+        await app.reload();
+        const ok = await app.eval(`document.querySelectorAll('#projects .chat').length`);
+        if (!ok) bad.push(`with ${key}=${v}: no chats listed`);
+        bad.push(...(await fits()).map((p) => `with ${key}=${v}: ${p}`));
+        await app.click(`document.querySelector('#projects .project-name')`);
+        await sleep(900);
+      }
+      return bad;
+    });
+  }
+  await app.eval('localStorage.clear()');
+  await app.reload();
+
+  // ---- Extreme data ----
+  await test('extreme data: 300 chats, 40 projects, huge / unicode / HTML names fit in both looks', async () => {
+    await app.run(`
+      const names = ['', 'x', 'A'.repeat(300), '🐉🔥 Dragon fire ' + '🔥'.repeat(30), '日本語のチャット名前がとても長い場合のテスト'.repeat(3),
+        'مرحبا بالعالم — RTL name', '<img src=x onerror="window.__xss=1">', '<b>bold</b> & "quotes"', 'tab\\tand\\nnewline',
+        '%s %d {0} \${x}', 'Zalgo ẑ̷͎a̸̙͝l̵̢͝g̷͕̓ö̶͓', 'word '.repeat(80)];
+      const states = ['done', 'working', 'blocked', 'failed', 'stopped', 'running', 'weird-state'];
+      const colors = [null, 'red', 'purple', 'magenta', '</style>'];
+      const roots = ['C:\\\\Projects\\\\' + 'VeryLongFolderName'.repeat(12), 'D:\\\\Проекты\\\\Игра', 'C:\\\\', '\\\\\\\\server\\\\share\\\\proj', '', 'C:\\\\Users\\\\demo'];
+      const chats = [];
+      const transcripts = {};
+      for (let i = 0; i < 300; i++) {
+        const cwd = i < 60 ? roots[i % roots.length] : 'C:\\\\Projects\\\\P' + (i % 34);
+        const id = (0x10000000 + i).toString(16);
+        chats.push({ id, name: names[i % names.length] + (i >= names.length ? ' #' + i : ''), state: states[i % states.length], cwd, color: colors[i % colors.length], doneAt: '' });
+        transcripts[id] = [{ role: 'user', time: new Date().toISOString(), blocks: [{ type: 'text', text: names[i % names.length] || 'hi' }] }];
+      }
+      window.__fake.set({ chats, transcripts });`);
+    await app.click('document.getElementById("refresh")');
+    await sleep(1200);
+    const bad = [];
+    for (const look of ['wow', 'default']) {
+      await setLook(look);
+      await sleep(300);
+      const count = await app.eval(`document.querySelectorAll('#projects .chat').length`);
+      if (count !== 300) bad.push(`${look}: ${count} rows, not 300`);
+      bad.push(...(await fits()).map((p) => `${look}: ${p}`));
+      for (const n of ['A'.repeat(40), '<img', '🐉']) {
+        await app.click(`[...document.querySelectorAll('.chat')].find((c) => c.textContent.includes(${JSON.stringify(n)}))`);
+        await sleep(700);
+        bad.push(...(await fits()).map((p) => `${look}, ${n.slice(0, 10)} open: ${p}`));
+      }
+    }
+    return bad;
+  });
+
+  await test('extreme data: search with odd input', async () => {
+    const bad = [];
+    for (const q of ['(a+)+$', '[', '\\\\', '🐉', 'zzzzzz', '   ', 'A'.repeat(500), '<img']) {
+      await app.click('document.getElementById("search")');
+      await app.key('Ctrl+A');
+      await app.key('Backspace');
+      await app.type(q.slice(0, 60), 5);
+      await sleep(200);
+      bad.push(...(await fits()).map((p) => `search "${q.slice(0, 12)}": ${p}`));
+    }
+    await app.key('Escape');
+    await sleep(200);
+    const all = await app.eval(`document.querySelectorAll('#projects .chat').length`);
+    if (all !== 300) bad.push(`after Esc ${all} rows, not 300`);
+    return bad;
+  });
+
+  await test('extreme data: a monster transcript (200 KB message, 60-column table, long code line)', async () => {
+    await app.run(`
+      const id = '10000001';
+      const t = window.__fake.data.transcripts[id] = [];
+      const at = () => new Date().toISOString();
+      for (let i = 0; i < 300; i++) t.push({ role: i % 2 ? 'assistant' : 'user', time: at(), blocks: [{ type: 'text', text: 'Message ' + i + ' ' + 'lorem ipsum '.repeat(i % 20) }] });
+      t.push({ role: 'assistant', time: at(), blocks: [{ type: 'text', text: 'big '.repeat(50000) }] });
+      t.push({ role: 'assistant', time: at(), blocks: [{ type: 'text', text: '| ' + Array.from({ length: 60 }, (_, i) => 'col' + i).join(' | ') + ' |\\n|' + '---|'.repeat(60) + '\\n| ' + Array.from({ length: 60 }, () => 'cell').join(' | ') + ' |' }] });
+      t.push({ role: 'assistant', time: at(), blocks: [{ type: 'text', text: '\`\`\`\\n' + 'x'.repeat(3000) + '\\n\`\`\`' }] });
+      t.push({ role: 'assistant', time: at(), blocks: [{ type: 'tool_use', id: 'big', name: 'Bash', input: { command: 'y'.repeat(4000), description: 'z'.repeat(400) } }] });`);
+    const t0 = Date.now();
+    await app.click(`document.querySelector('.chat[data-id="10000001"]')`);
+    await sleep(1500);
+    const bad = [];
+    const n = await app.eval(`document.querySelectorAll('.view:not([hidden]) .msg').length`);
+    if (n < 300) bad.push(`only ${n} messages shown`);
+    if (Date.now() - t0 > 6000) bad.push(`took ${Date.now() - t0} ms to open`);
+    bad.push(...(await fits()));
+    return bad;
+  });
+
+  // ---- Rapid toggling ----
+  await app.eval('localStorage.clear()');
+  await app.reload();
+  await test('rapid toggling: folds, looks, settings, menus', async () => {
+    const bad = [];
+    const name = `document.querySelectorAll('#projects .project-name')[1]`;
+    for (let i = 0; i < 13; i++) { await app.click(name); await sleep(25); }
+    await sleep(1600);
+    const state = await app.eval(`(() => { const s = ${name}.closest('.project'); const key = s.dataset.key;
+      const stored = JSON.parse(localStorage.getItem('collapsed') ?? '[]').includes(key);
+      const box = s.querySelector('.chats');
+      return { folded: s.classList.contains('collapsed'), stored, list: !!box, inline: box?.getAttribute('style') ?? '', h: box?.offsetHeight ?? 0 }; })()`);
+    if (state.folded !== state.stored) bad.push(`fold shown ${state.folded} but saved ${state.stored}`);
+    if (state.folded === state.list) bad.push(`fold state and list disagree: ${JSON.stringify(state)}`);
+    if (state.list && state.h < 20) bad.push(`open project's list is ${state.h}px tall`);
+    for (let i = 0; i < 20; i++) { await app.click('document.getElementById("skin")'); await sleep(15); }
+    await sleep(300);
+    const look = await app.eval(`[document.documentElement.dataset.skin, JSON.parse(localStorage.getItem('skin'))]`);
+    if (look[0] !== look[1]) bad.push(`look shown ${look[0]}, saved ${look[1]}`);
+    for (let i = 0; i < 8; i++) { await app.key('Ctrl+,'); await sleep(60); await app.key('Escape'); await sleep(60); }
+    if (await app.eval(`document.querySelectorAll('dialog.settings').length > 1`)) bad.push('more than one settings dialog');
+    for (let i = 0; i < 6; i++) { await app.click(`document.querySelector('#projects .chat')`, 'right'); await sleep(40); }
+    if (await app.eval(`document.querySelectorAll('.menu').length > 1`)) bad.push('more than one menu open');
+    await app.key('Escape');
+    bad.push(...(await fits()));
+    return bad;
+  });
+
+  // ---- A small window, zoomed in ----
+  for (const zoom of [100, 150]) {
+    await test(`smallest window (700×420) at ${zoom}% zoom, both looks, settings open`, async () => {
+      const bad = [];
+      await openSettings();
+      await app.click(`document.querySelector('dialog.settings [aria-label="Zoom: ${zoom}%"]')`);
+      await sleep(400);
+      await closeSettings();
+      // A 700×420 window; the app's own zoom makes that 700/zoom CSS px (467 at 150 %).
+      await app.call('Emulation.setDeviceMetricsOverride', { width: 700, height: 420, deviceScaleFactor: 0, mobile: false });
+      await sleep(400);
+      for (const look of ['wow', 'default']) {
+        await setLook(look);
+        await app.click(`document.querySelector('#projects .chat')`);
+        await sleep(700);
+        bad.push(...(await fits()).map((p) => `${look}: ${p}`));
+        await openSettings();
+        bad.push(...(await fits()).map((p) => `${look}, settings: ${p}`));
+        await closeSettings();
+      }
+      await app.call('Emulation.clearDeviceMetricsOverride');
+      await openSettings();
+      await app.click(`document.querySelector('dialog.settings [aria-label="Zoom: 100%"]')`);
+      await sleep(300);
+      await closeSettings();
+      return bad;
+    });
+  }
+
+  // ---- The message box's options ----
+  await test('message box: Enter = new line, Ctrl+Enter sends; slash list off', async () => {
+    const bad = [];
+    await app.eval('localStorage.clear()');
+    await app.reload();
+    await app.click(`[...document.querySelectorAll('.chat')].find((c) => c.textContent.includes('Save files'))`);
+    await sleep(1500);
+    await openSettings();
+    await app.click(`document.querySelector('dialog.settings [aria-label="Enter: New line"]')`);
+    await app.click(`document.querySelector('dialog.settings [aria-label="Slash suggestions"]')`);
+    await sleep(150);
+    await closeSettings();
+    const box = `document.querySelector('.view:not([hidden]) .composer-input')`;
+    await app.click(box);
+    await app.type('first line');
+    await app.key('Enter');
+    await app.type('second line');
+    await sleep(200);
+    const v = await app.eval(`${box}.value`);
+    if (v !== 'first line\nsecond line') bad.push(`Enter didn't make a new line: ${JSON.stringify(v)}`);
+    const hint = await app.eval(`document.querySelector('.view:not([hidden]) .composer-hint').textContent`);
+    if (!hint.includes('Ctrl+Enter send')) bad.push(`hint not updated: ${hint}`);
+    await app.key('Ctrl+Enter');
+    await sleep(2500);
+    if (await app.eval(`${box}.value`)) bad.push('Ctrl+Enter did not send');
+    const sent = await app.eval(`[...document.querySelectorAll('.view:not([hidden]) .msg.user')].some((m) => m.innerText.includes('second line'))`);
+    if (!sent) bad.push('the message did not reach the chat');
+    await app.type('/co');
+    await sleep(1200);
+    if (await app.eval(`!document.querySelector('.view:not([hidden]) .slash').hidden`)) bad.push('slash list shown while off');
+    if (await app.eval(`window.wowPrompt()`)) bad.push(`typed into Claude's prompt while off: ${await app.eval('window.wowPrompt()')}`);
+    await app.key('Ctrl+A');
+    await app.key('Backspace');
+    return bad;
+  });
+
+  await test('settings: Reset layout forgets order, folds, colors and icons', async () => {
+    await app.eval(`localStorage.setItem('order', JSON.stringify({ projects: ['x'], chats: ['y'] })); localStorage.setItem('collapsed', '["x"]'); localStorage.setItem('projectIcons', '{"x":"skull"}'); localStorage.setItem('projectColors', '{"x":"#fff"}')`);
+    await app.reload();
+    await openSettings();
+    await app.click(`document.querySelector('dialog.settings .danger')`);
+    await app.click(`document.querySelector('dialog.settings .danger')`);
+    await sleep(200);
+    await closeSettings();
+    const got = await app.eval(`['order', 'collapsed', 'projectIcons', 'projectColors'].map((k) => localStorage.getItem(k))`);
+    const want = ['{"projects":[],"chats":[]}', '[]', '{}', '{}'];
+    return got.map((g, i) => (g === want[i] ? null : `${['order', 'collapsed', 'projectIcons', 'projectColors'][i]} is ${g}`)).filter(Boolean);
+  });
+} finally {
+  await app.close();
+}
+const failed = results.filter((r) => !r.ok);
+console.log(`\n${results.length - failed.length}/${results.length} passed`);
+process.exit(failed.length ? 1 : 0);
