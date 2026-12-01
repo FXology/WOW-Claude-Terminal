@@ -274,8 +274,7 @@ function matches(c) {
 }
 
 // Folding rolls a project's chats up like a heavy sheet, opening unrolls them: one smooth glide, slow to start and
-// slow to land, never reversing (a rebound read as jitter). The roll's rod rides the moving edge (.rolling): it comes
-// in with the sheet and fades as the sheet lands (--rod, animated with the height).
+// slow to land, never reversing (a rebound read as jitter).
 function toggleFold(key) {
   if (rolling) return;
   const list = () => [...document.querySelectorAll('#projects > .project')].find((s) => s.dataset.key === key)?.querySelector(':scope > .chats');
@@ -290,18 +289,16 @@ function toggleFold(key) {
     if (!box || still) return;
     const h = box.offsetHeight;
     roll(box, [
-      { height: '0px', '--rod': 1, easing: 'cubic-bezier(.45, 0, .25, 1)' },
-      { height: `${h}px`, '--rod': 1, offset: 0.86, easing: 'ease-out' },
-      { height: `${h}px`, '--rod': 0 },
-    ], Math.min(1150, 480 + h * 0.75)).then(() => render());
+      { height: '0px', easing: 'cubic-bezier(.45, 0, .25, 1)' },
+      { height: `${h}px` },
+    ], Math.min(1000, 420 + h * 0.65)).then(() => render());
   } else {
     const box = list();
     if (!box || still) return fold();
     const h = box.offsetHeight;
     roll(box, [
-      { height: `${h}px`, '--rod': 0, easing: 'cubic-bezier(.55, 0, .45, 1)' },
-      { '--rod': 1, offset: 0.14 },
-      { height: '0px', '--rod': 1 },
+      { height: `${h}px`, easing: 'cubic-bezier(.55, 0, .45, 1)' },
+      { height: '0px' },
     ], Math.min(850, 360 + h * 0.55), 'forwards').then(fold);
   }
 }
