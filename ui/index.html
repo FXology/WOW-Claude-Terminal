@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en" data-skin="default">
+<head>
+<meta charset="utf-8">
+<title>WOW Claude Terminal</title>
+<link rel="stylesheet" href="vendor/xterm.css">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="skin-wow.css">
+<script src="skin.js"></script>
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<aside id="sidebar">
+  <header>
+    <span class="title">Chats</span>
+    <button id="new-chat" title="Start a chat in any folder" aria-label="New chat">+<span class="label"> New chat</span></button>
+    <button id="refresh" title="Refresh (F5)" aria-label="Refresh">⟳</button>
+    <button id="settings-open" title="Settings (Ctrl+,)" aria-label="Settings">⚙&#xFE0E;</button>
+  </header>
+  <div class="search">
+    <input id="search" type="search" placeholder="Search chats (Ctrl+F)" aria-label="Search chats" autocomplete="off" spellcheck="false">
+  </div>
+  <nav id="projects" aria-label="Chats by project"></nav>
+  <footer class="sidebar-foot">
+    <span id="status" role="status">Loading chats…</span>
+    <button id="sound" hidden aria-pressed="true" title="Game sounds: on or off">♪</button>
+    <button id="skin" aria-pressed="false" title="WoW look: on or off">⚔ WoW</button>
+  </footer>
+</aside>
+<div id="sidebar-resize" role="separator" aria-orientation="vertical" aria-label="Resize the chats panel" tabindex="0"
+  title="Drag to resize · double-click to reset"></div>
+<main>
+  <div id="chat-bar" hidden>
+    <span class="dot" aria-hidden="true"></span>
+    <span class="name"></span>
+    <span class="pill"></span>
+    <span class="folder"></span>
+    <div class="modes" role="group" aria-label="View">
+      <button id="mode-chat" aria-pressed="true" title="The chat, drawn from its transcript">Chat</button>
+      <button id="mode-terminal" aria-pressed="false" title="Claude's own view: type, answer questions and permissions">Terminal</button>
+    </div>
+    <button id="close-view" title="Close this view. The chat keeps running." aria-label="Close view"><span class="label">Close view</span></button>
+  </div>
+  <div id="terms">
+    <div id="empty"><span class="scroll">Pick a chat on the left.</span></div>
+  </div>
+</main>
+</body>
+</html>

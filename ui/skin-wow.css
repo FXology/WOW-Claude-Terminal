@@ -1,0 +1,331 @@
+/* The WoW skin, after the warcraftcn/ui kit (MIT): its frames, tabs, badges, parchment and portrait frames, Cinzel
+   for the UI (OFL), WoW's gold and item-quality colors. Message text stays in the plain UI font, to read. All of it
+   applies under [data-skin=wow] only; the default skin is style.css alone.
+
+   Frames are 9-slices cut at each image's measured border, drawn at ONE scale per frame (border width = slice × s),
+   so corners keep their shape at any size; edges and centers "round" (tile a whole number of times) instead of
+   stretching, so a wider frame gets more filigree or bolts, never smeared ones. */
+@font-face { font-family: Cinzel; src: url(wow/Cinzel-Regular.ttf) format("truetype"); font-weight: 400; }
+@font-face { font-family: Cinzel; src: url(wow/Cinzel-Bold.ttf) format("truetype"); font-weight: 700; }
+
+/* Readability: text colors measured with APCA (Lc) and WCAG 2 against the lightest wood behind them (#2b1f14):
+   body Lc ≥ 75, labels Lc ≥ 60, nothing pure white (it blooms on dark). WoW's quality colors are kept by hue and
+   lifted in lightness where the original reads too dim on wood. */
+:root[data-skin=wow] {
+  --bg: #0f0b08;
+  --panel: #1c140e;
+  --panel-hover: #2b1f14;
+  --line: #4a3822;
+  --text: #f3e7c4;     /* the kit's parchment: Lc 92 */
+  --text-2: #e2cfa2;   /* Lc 78 */
+  --muted: #cbb287;    /* Lc 62 (was #a68d64, Lc 42) */
+  --link: #79bdff;     /* Lc 63, and underlined: rare blue is close */
+  --user-bg: #141c30;
+  --code-bg: #0b0806;
+  --add-bg: #15301a;
+  --del-bg: #3d1712;
+  --needs: #ff9d5a;    /* legendary, lifted: Lc 62 (#ff8000 was 52) */
+  --working: #7cb9ff;  /* rare, lifted: Lc 62 (#3d9bff was 47) */
+  --done: #4ace49;     /* uncommon, lifted: Lc 62 */
+  --failed: #ff725e;   /* red, lifted: 6.8:1 (#e8412f failed at 4.0:1) */
+  --stopped: #9d9d9d;  /* poor: de-emphasis only */
+  --gold: #ffd100;     /* WoW's title yellow */
+  --amber: #fcd34d;    /* the kit's accents */
+  --amber-text: #fef3c7;
+  --bronze: #8a6a3a;
+  --font-title: Cinzel, Georgia, serif;
+  --sidebar-w: 300px; /* room for the board's iron edges */
+}
+
+/* ---- Window ---- */
+[data-skin=wow] #sidebar-resize:hover::after, [data-skin=wow] #sidebar-resize:focus-visible::after, [data-skin=wow].resizing #sidebar-resize::after {
+  background: var(--gold); box-shadow: 0 0 8px rgb(255 209 0 / .6);
+}
+[data-skin=wow] #terms {
+  background:
+    linear-gradient(rgb(12 8 5 / .62), rgb(12 8 5 / .78)),
+    url(wow/accordion-content-bg.webp) center / cover;
+}
+[data-skin=wow] ::-webkit-scrollbar-thumb { background-color: #4f3b22; border-radius: 2px; }
+[data-skin=wow] ::-webkit-scrollbar-thumb:hover { background-color: #6b5130; }
+[data-skin=wow] button:focus-visible, [data-skin=wow] a:focus-visible, [data-skin=wow] summary:focus-visible { outline-color: var(--amber); }
+
+/* ---- Sidebar: the kit's card, a hinged wooden board ---- */
+/* card-bg.webp 560×720: iron sides 52, top (hinges) 64, bottom 48. Scale 0.5. Only the frame comes from it: its
+   middle tiled sideways would show a seam, so the planks are their own texture (planks.webp, cut from its middle and
+   mirrored to tile seamlessly), as wide as the panel and repeating down it. */
+[data-skin=wow] #sidebar {
+  border: solid transparent; border-width: 32px 26px 24px;
+  border-image: url(wow/card-bg.webp) 64 52 48 / 32px 26px 24px round;
+  background: url(wow/planks.webp) top left / 100% auto repeat-y; background-origin: padding-box; background-clip: padding-box;
+}
+/* Content keeps clear of the board's iron edges */
+[data-skin=wow] #sidebar > header { height: 40px; padding: 0 2px 0 10px; border-bottom: 1px solid rgb(138 106 58 / .6); }
+[data-skin=wow] .title { font: 700 16px var(--font-title); letter-spacing: .05em; text-transform: none; color: var(--gold); text-shadow: 0 1px 2px #000, 0 0 10px rgb(255 209 0 / .25); }
+/* Each project a hinged iron board (card-bg.webp, the app's own frame, scale 0.34) holding its chats as planks,
+   its title on the kit's gold-filigree bar (accordion-header.webp 2716×406, stretched a little to 34px). */
+[data-skin=wow] .project {
+  margin: 0 2px 10px; padding: 0 2px; border: solid transparent; border-width: 22px 17px 16px;
+  border-image: url(wow/card-bg.webp) 64 52 48 / 22px 17px 16px round; background: rgb(10 7 4 / .7); background-clip: padding-box;
+}
+[data-skin=wow] .project-head {
+  height: 34px; margin: 0; padding: 0 6px 4px;
+  background: url(wow/accordion-header.webp) center bottom / 100% 100%;
+}
+/* The space under the title and below the last chat belongs to the list, so folding rolls it away with the chats
+   (on the board or the header it would vanish in one frame: a snap) */
+[data-skin=wow] .chats > .chat:first-child { margin-top: 5px; }
+[data-skin=wow] .chats > .chat:last-child { margin-bottom: 7px; }
+[data-skin=wow] .project-name { font: 700 13px var(--font-title); letter-spacing: .04em; text-shadow: 0 1px 0 #000, 0 0 3px rgb(0 0 0 / .8); }
+/* The emblem: the project's icon, or a gem (not a checkbox), in a round iron socket with a gold rim */
+[data-skin=wow] .swatch {
+  width: 22px; height: 22px; margin: 0; border-radius: 50%;
+  background: radial-gradient(circle at 50% 30%, #3b2d1d, #0d0906 72%);
+  box-shadow: 0 0 0 1px #000, inset 0 0 0 1.5px #9a7536, inset 0 0 5px #000, 0 0 8px color-mix(in srgb, var(--project) 30%, transparent);
+}
+[data-skin=wow] .glyph { width: 7px; height: 7px; border-radius: 1px; transform: rotate(45deg); box-shadow: 0 0 6px color-mix(in srgb, var(--project) 70%, transparent); }
+[data-skin=wow] .icon > .glyph { width: 13px; height: 13px; border-radius: 0; transform: none; box-shadow: none; }
+[data-skin=wow] .menu-label { font: 700 10px var(--font-ui); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+[data-skin=wow] .menu-icon { border-radius: 0; }
+[data-skin=wow] .menu-icon:hover, [data-skin=wow] .menu-icon:focus-visible { background: rgb(120 53 15 / .3); }
+[data-skin=wow] .menu-icon.current { box-shadow: inset 0 0 0 1px var(--gold); }
+/* Each chat on its own plank: one board of the card (plank.webp, mirrored to tile), under a 45% dark scrim and a hard
+   black text shadow so the name reads over the grain (a 30% scrim isn't enough on textures), with a nail at each end. */
+[data-skin=wow] .chat {
+  width: 100%; min-height: 32px; margin: 0 0 3px; padding-left: 18px; border-radius: 2px;
+  background: linear-gradient(rgb(10 7 4 / .45), rgb(10 7 4 / .45)), url(wow/plank.webp) left center / auto 100% repeat-x;
+  border: 1px solid #0b0805;
+  box-shadow: inset 0 1px 0 rgb(255 220 160 / .08), inset 0 -2px 0 rgb(0 0 0 / .45), 0 1px 2px rgb(0 0 0 / .55);
+  color: var(--text-2); text-shadow: 0 1px 0 #000, 0 0 3px rgb(0 0 0 / .8);
+}
+[data-skin=wow] .chat::after {
+  content: ""; position: absolute; inset: 0 4px; pointer-events: none;
+  background:
+    radial-gradient(circle, #8c7a5e 0 1.3px, #120c07 2px, transparent 2.6px) left center / 6px 6px no-repeat,
+    radial-gradient(circle, #8c7a5e 0 1.3px, #120c07 2px, transparent 2.6px) right center / 6px 6px no-repeat;
+}
+[data-skin=wow] .chat:hover {
+  background-image: linear-gradient(rgb(10 7 4 / .28), rgb(10 7 4 / .28)), url(wow/plank.webp); color: var(--amber-text);
+}
+[data-skin=wow] .chat.active {
+  background-image: linear-gradient(rgb(255 209 0 / .1), rgb(255 209 0 / .1)), linear-gradient(rgb(10 7 4 / .3), rgb(10 7 4 / .3)), url(wow/plank.webp);
+  border-color: rgb(255 209 0 / .6); color: #fbf3dc;
+  box-shadow: 0 0 8px rgb(255 209 0 / .3), inset 0 1px 0 rgb(255 220 160 / .12), inset 0 -2px 0 rgb(0 0 0 / .45);
+}
+[data-skin=wow] .chat.active::before { background: var(--gold); box-shadow: 0 0 6px var(--gold); }
+[data-skin=wow] .chat[data-state=done], [data-skin=wow] .chat[data-state=stopped] { color: var(--muted); }
+/* Needs you: a chunky gold "!" (drawn here, not Blizzard art), black-outlined and glowing, bobbing gently. */
+[data-skin=wow] .need {
+  width: 16px; height: auto; margin-right: 8px; border-radius: 0; color: transparent; text-align: center;
+  background: linear-gradient(#fff7b0, #ffd100 45%, #e07b00); -webkit-background-clip: text; background-clip: text;
+  font: 900 19px/1 var(--font-ui); text-shadow: none; /* "!" and "?" one size, in one 16px box */
+  filter: drop-shadow(0 0 .6px #000) drop-shadow(0 0 .6px #000) drop-shadow(0 1px 0 #000) drop-shadow(0 0 5px rgb(255 170 0 / .75));
+  animation: need-bob 1.6s ease-in-out infinite;
+}
+@keyframes need-bob { 50% { transform: translateY(-2px); } }
+[data-skin=wow] .need.unread { animation: none; } /* "?" waits calmly; only "!" (needs you) bobs */
+/* Working: a pickaxe (drawn here), iron head and wooden handle, swinging from the grip; outlined by its wrapper's filter */
+[data-skin=wow] .need.work { width: 18px; height: 18px; margin-right: 6px; transform-origin: 12% 90%; animation: pick-swing 1.1s ease-in-out infinite;
+  filter: drop-shadow(0 0 .6px #000) drop-shadow(0 0 .6px #000) drop-shadow(0 1px 0 #000) drop-shadow(0 0 4px rgb(255 214 150 / .4)); }
+/* Bright enough to read on dark wood: polished iron, light oak */
+[data-skin=wow] .pick.handle { background: linear-gradient(#d29a58, #8f5d2c); }
+[data-skin=wow] .pick.head { background: linear-gradient(135deg, #fff, #e4ded0 50%, #b5afa2); }
+/* Folded headers: the marks in their two slots, the count in its column */
+[data-skin=wow] .marks .need { margin: 0; }
+[data-skin=wow] .fold { color: rgb(214 170 84 / .85); font-size: 11px; text-shadow: 0 1px 0 #000; }
+[data-skin=wow] .count { font: 600 12px var(--font-ui); color: var(--muted); text-shadow: 0 1px 0 #000; }
+@keyframes pick-swing { 0%, 100% { transform: rotate(-16deg); } 45% { transform: rotate(10deg); } }
+@media (prefers-reduced-motion: reduce) { [data-skin=wow] .need.work { animation: none; } }
+@media (prefers-reduced-motion: reduce) { [data-skin=wow] .need { animation: none; } }
+/* Search: the kit's riveted iron input frame (input-frame.webp 2048×400, border 72, scale 0.125; rivets repeat). */
+[data-skin=wow] .search { padding: 8px 2px 6px 4px; }
+[data-skin=wow] #search {
+  border: 9px solid transparent; border-image: url(wow/input-frame.webp) 72 / 9px round; border-radius: 0;
+  background: rgb(0 0 0 / .55); background-clip: padding-box; padding: 3px 6px; color: var(--amber-text);
+}
+[data-skin=wow] #search:focus { box-shadow: 0 0 10px rgb(255 209 0 / .3); }
+[data-skin=wow] .no-match { color: var(--muted); text-shadow: 0 1px 0 #000; }
+[data-skin=wow] .sidebar-foot { padding: 6px 4px 2px 10px; border-top: 1px solid rgb(138 106 58 / .6); }
+/* Small labels (≤ 13px) in the UI font, uppercase and tracked: Cinzel's hairlines break up at that size. */
+[data-skin=wow] :is(#skin, .pill, #close-view, .preview-name, .notice, .composer-hint .mode-label) {
+  font-family: var(--font-ui); font-weight: 700; text-transform: uppercase; letter-spacing: .08em;
+}
+[data-skin=wow] .md a, [data-skin=wow] .md .path, [data-skin=wow] .tool .path { text-decoration: underline; text-decoration-color: rgb(121 189 255 / .45); text-underline-offset: 2px; }
+[data-skin=wow] .new-chat {
+  margin-left: 4px; width: calc(100% - 8px); background: rgb(0 0 0 / .45);
+  border: 1px solid var(--bronze); border-radius: 2px; color: var(--amber-text);
+}
+
+/* ---- Buttons: the kit's blue button; Send gets the framed one ---- */
+/* button-bg.webp 1552×249: rim 36. Its middle is a plain blue gradient, so stretching it is harmless. */
+[data-skin=wow] .send, [data-skin=wow] .stop, [data-skin=wow] .send-now, [data-skin=wow] .older, [data-skin=wow] #new-chat {
+  border: 5px solid transparent; border-image: url(wow/button-bg.webp) 36 fill / 5px stretch; background: none;
+  border-radius: 0; color: var(--amber-text); font-family: var(--font-title); font-weight: 700; letter-spacing: .04em;
+  text-shadow: 0 1px 2px #000, 0 0 8px rgb(251 191 36 / .35);
+}
+/* Stop, Send, Send now: one button, one size, side by side; Send's text gold, Stop turned red (the kit's destructive) */
+[data-skin=wow] .send, [data-skin=wow] .stop, [data-skin=wow] .send-now { height: 36px; width: 112px; padding: 0; font-size: 13px; }
+[data-skin=wow] .send { color: var(--gold); }
+[data-skin=wow] .send:hover, [data-skin=wow] .send-now:hover, [data-skin=wow] .older:hover, [data-skin=wow] #new-chat:hover { filter: brightness(1.2); }
+[data-skin=wow] .send:disabled, [data-skin=wow] .send-now:disabled { filter: grayscale(1) brightness(.65); opacity: 1; }
+[data-skin=wow] .stop { color: #fff; filter: hue-rotate(150deg) saturate(1.3); }
+[data-skin=wow] .stop:hover { filter: hue-rotate(150deg) saturate(1.3) brightness(1.2); }
+[data-skin=wow] #new-chat { height: 30px; padding: 0 10px; font-size: 13px; }
+[data-skin=wow] .older { height: 30px; padding: 0 16px; font-size: 12px; }
+
+/* ---- The chat area: the same hinged iron board as the chats panel (card-bg.webp, its frame only, scale 0.5);
+   the chat bar is a wooden header inside it, as the panel's "Chats" header is. ---- */
+[data-skin=wow] main {
+  border: solid transparent; border-width: 32px 26px 24px;
+  border-image: url(wow/card-bg.webp) 64 52 48 / 32px 26px 24px round;
+  background: #110c08; background-clip: padding-box;
+}
+[data-skin=wow] #chat-bar {
+  height: 48px; padding: 0 6px 0 12px; border-bottom: 1px solid rgb(138 106 58 / .6);
+  background: linear-gradient(rgb(10 7 4 / .45), rgb(10 7 4 / .55)), url(wow/planks.webp) top left / 100% auto repeat-y;
+}
+[data-skin=wow] #chat-bar .name { font: 700 16px var(--font-title); color: var(--gold); letter-spacing: .03em; text-shadow: 0 1px 2px #000, 0 0 10px rgb(255 209 0 / .2); }
+[data-skin=wow] #close-view { font-family: var(--font-title); border-radius: 2px; color: var(--muted); }
+[data-skin=wow] #close-view:hover { color: var(--amber-text); background: rgb(180 83 9 / .2); }
+/* Status: the kit's badge, a dark plate with a glowing word in the item-quality color */
+[data-skin=wow] .pill {
+  padding: 1px 9px; border-radius: 2px; font-size: 11px;
+  background: rgb(0 0 0 / .5); border: 1px solid color-mix(in srgb, var(--state) 55%, transparent);
+  text-shadow: 0 0 8px color-mix(in srgb, var(--state) 60%, transparent);
+}
+
+/* ---- Chat / Terminal: the kit's tabs ---- */
+[data-skin=wow] .modes { gap: 4px; padding: 0; border: 0; background: none; }
+/* tab-list*.webp 300×100: gold frame with clipped corners, 24. Scale 0.33: any label length keeps the frame thin. */
+[data-skin=wow] .modes button {
+  min-width: 92px; height: 34px; padding: 0 10px; border-radius: 0;
+  border: 8px solid transparent; border-image: url(wow/tab-list.webp) 24 fill / 8px stretch; background: none;
+  font: 700 13px var(--font-title); letter-spacing: .06em; color: rgb(254 243 199 / .78); text-shadow: 0 1px 0 #000, 0 0 3px rgb(0 0 0 / .8);
+}
+[data-skin=wow] .modes button:hover { color: var(--amber-text); filter: brightness(1.15); }
+[data-skin=wow] .modes button[aria-pressed=true] {
+  border-image-source: url(wow/tab-list-active.webp); color: var(--gold); text-shadow: 0 1px 2px #000, 0 0 10px rgb(255 190 60 / .5);
+}
+
+/* ---- Messages ---- */
+[data-skin=wow] .messages { padding: 0 72px; }
+[data-skin=wow] .md h1, [data-skin=wow] .md h2, [data-skin=wow] .md h3, [data-skin=wow] .md h4 {
+  font-family: var(--font-title); color: var(--gold); letter-spacing: .03em; text-shadow: 0 1px 2px #000;
+}
+[data-skin=wow] .md strong { color: #ffe39a; }
+[data-skin=wow] .md code { border-color: #3a2c1a; background: rgb(0 0 0 / .45); }
+[data-skin=wow] :is(.md pre, .code, .diff) { border-color: #3a2c1a; background: rgb(6 4 3 / .82); }
+[data-skin=wow] .md th { color: var(--amber); font-family: var(--font-title); }
+[data-skin=wow] .md blockquote { border-left-color: var(--bronze); }
+[data-skin=wow] .msg.user {
+  position: relative; background: linear-gradient(#18213a, #111829); border: 1px solid #3c4d7c;
+  box-shadow: inset 0 0 0 1px rgb(255 209 0 / .08), 0 3px 10px rgb(0 0 0 / .45);
+}
+/* Portraits: yours beside your messages, Claude's (the orc, the widget's peon) where its reply starts */
+[data-skin=wow] .msg.user::after {
+  content: ""; position: absolute; right: -54px; bottom: -4px; width: 42px; height: 42px;
+  background: url(wow/avatar-you.webp) center / contain no-repeat;
+}
+[data-skin=wow] :is(.msg.user, .msg.event) + .msg.assistant, [data-skin=wow] .messages > .msg.assistant:first-child { position: relative; }
+[data-skin=wow] :is(.msg.user, .msg.event) + .msg.assistant::before, [data-skin=wow] .messages > .msg.assistant:first-child::before {
+  content: ""; position: absolute; left: -56px; top: -6px; width: 42px; height: 42px;
+  background: url(wow/avatar-claude.webp) center / contain no-repeat;
+}
+[data-skin=wow] .tool-name { color: #e9c46a; }
+[data-skin=wow] .tool > summary:hover, [data-skin=wow] .thinking > summary:hover { background: rgb(180 83 9 / .14); }
+[data-skin=wow] .tool-body, [data-skin=wow] .thinking-text { border-left-color: var(--bronze); }
+[data-skin=wow] :is(.inline-image, .previews img, .preview-video, .preview-audio) { border: 2px solid var(--bronze); border-radius: 2px; box-shadow: 0 3px 10px rgb(0 0 0 / .5); }
+[data-skin=wow] .preview-audio { background: rgb(0 0 0 / .5); }
+[data-skin=wow] .preview-name { font-family: var(--font-title); color: var(--gold); }
+
+/* Parchment: the empty screen and "Stopped". scroll-content.webp 300×100: gilded ends 34 kept, the paper between
+   tiles; the rolled handles (scroll-handle.png) cap the big one. */
+[data-skin=wow] :is(.scroll, .notice) {
+  display: inline-flex; align-items: center; border-radius: 0; background: none;
+  border-style: solid; border-color: transparent; border-image: url(wow/scroll-content.webp) 0 34 fill / 0 12px round stretch; /* tiled up and down, two papers' edges crossed the text */
+  color: #2a1a0a; font-family: var(--font-title); font-weight: 700; text-shadow: none;
+}
+[data-skin=wow] .notice { border-width: 0 8px; border-image-width: 0 8px; padding: 3px 10px; font-size: 11px; }
+[data-skin=wow] .scroll { position: relative; border-width: 0 12px; padding: 22px 44px; font-size: 16px; }
+[data-skin=wow] .scroll::before, [data-skin=wow] .scroll::after {
+  content: ""; position: absolute; top: -4px; bottom: -4px; width: 18px; background: url(wow/scroll-handle.png) center / 100% 100%;
+}
+[data-skin=wow] .scroll::before { left: -21px; } /* past the 12 px end, half over it */
+[data-skin=wow] .scroll::after { right: -21px; }
+
+/* ---- The message box: the kit's textarea panel ---- */
+/* textarea-bg.webp 949×494: ornate iron corners 76. Scale 0.18; the wood between tiles instead of squashing 5×. */
+[data-skin=wow] .composer {
+  border: 14px solid transparent; border-image: url(wow/textarea-bg.webp) 76 fill / 14px round; background: none;
+  border-radius: 0; padding: 0 0 0 4px;
+}
+[data-skin=wow] .composer-input { color: var(--amber-text); }
+/* The chat's own color (Claude's /color): its title, and a glow around the message box, as Claude tints its prompt */
+[data-skin=wow] #chat-bar[data-color] .name { color: var(--chat); }
+[data-skin=wow] .chat-view[data-color] .composer { box-shadow: 0 0 18px -6px var(--chat); }
+[data-skin=wow] .composer-hint { color: rgb(166 141 100 / .85); }
+[data-skin=wow] .chip { background: rgb(0 0 0 / .45); border-color: var(--bronze); border-radius: 2px; }
+
+/* ---- Claude's question: the kit's gilded tab panel, a quest dialog ---- */
+/* tab-content.webp 881×500: gold border with corner and mid-edge ornaments, 24. Scale 0.67. */
+[data-skin=wow] .ask {
+  border: 16px solid transparent; border-image: url(wow/tab-content.webp) 24 fill / 16px round; background: none;
+  border-radius: 0; padding: 4px 12px 12px;
+}
+[data-skin=wow] .ask-label { font: 700 16px var(--font-title); letter-spacing: .07em; color: var(--gold); text-shadow: 0 1px 0 #000, 0 0 3px rgb(0 0 0 / .8); }
+[data-skin=wow] .ask-question { font-size: 15px; color: var(--text); text-shadow: 0 1px 1px #000; }
+[data-skin=wow] .ask-option { background: rgb(0 0 0 / .42); border: 1px solid rgb(138 106 58 / .8); border-radius: 2px; color: var(--amber-text); }
+[data-skin=wow] .ask-option:hover:not(:disabled) { border-color: var(--gold); box-shadow: 0 0 0 1px rgb(255 215 120 / .4), 0 0 12px rgb(255 200 100 / .35); }
+[data-skin=wow] .ask-option.selected { border-color: color-mix(in srgb, var(--gold) 75%, transparent); }
+[data-skin=wow] .ask-detail { color: #c9b48a; }
+[data-skin=wow] .ask-terminal { color: #c9b48a; font-family: var(--font-title); }
+
+/* ---- Right-click menu: the kit's dropdown ---- */
+[data-skin=wow] .menu, [data-skin=wow] .slash {
+  padding: 4px 0; border: 12px solid transparent; border-image: url(wow/textarea-bg.webp) 76 fill / 12px round;
+  background: none; border-radius: 0; box-shadow: 0 10px 28px rgb(0 0 0 / .6);
+}
+[data-skin=wow] .slash-item { border-radius: 0; }
+[data-skin=wow] .slash-item.picked, [data-skin=wow] .slash-item:hover { background: rgb(120 53 15 / .35); }
+[data-skin=wow] .slash-name { color: var(--gold); text-shadow: 0 1px 0 #000; }
+[data-skin=wow] .slash-desc { color: var(--muted); }
+[data-skin=wow] .menu-item { padding: 7px 14px; border-radius: 0; font: 600 13px var(--font-ui); color: var(--amber-text); }
+[data-skin=wow] .menu-color { border-radius: 1px; transform: rotate(45deg) scale(.85); }
+[data-skin=wow] .menu-item:hover, [data-skin=wow] .menu-item:focus-visible { background: rgb(120 53 15 / .3); }
+[data-skin=wow] .menu-item.danger { color: #fca5a5; }
+
+/* Settings, WoW: the menus' ornate iron frame, gold Cinzel titles, gilded choices */
+[data-skin=wow] dialog.settings {
+  border: 14px solid transparent; border-image: url(wow/textarea-bg.webp) 76 fill / 14px round; border-radius: 0;
+  background: none; box-shadow: 0 24px 60px rgb(0 0 0 / .7);
+}
+[data-skin=wow] .set-head { border-bottom: 1px solid rgb(138 106 58 / .6); }
+[data-skin=wow] .set-head h2 { font: 700 18px var(--font-title); color: var(--gold); letter-spacing: .05em; text-shadow: 0 1px 2px #000; }
+[data-skin=wow] .set-section h3 { font: 700 11px var(--font-ui); color: var(--gold); letter-spacing: .1em; text-shadow: 0 1px 0 #000; }
+[data-skin=wow] .set-row { border-top-color: rgb(138 106 58 / .3); }
+[data-skin=wow] .set-label { color: var(--amber-text); text-shadow: 0 1px 0 #000; }
+[data-skin=wow] .seg { background: rgb(0 0 0 / .45); border-radius: 2px; box-shadow: inset 0 0 0 1px rgb(138 106 58 / .4); }
+[data-skin=wow] .seg button { border-radius: 1px; color: var(--muted); }
+[data-skin=wow] .seg button[aria-checked=true] { background: linear-gradient(#5b3a12, #3a2408); color: var(--gold); box-shadow: inset 0 0 0 1px rgb(255 209 0 / .5); text-shadow: 0 1px 0 #000; }
+[data-skin=wow] .toggle { border-radius: 2px; background: rgb(0 0 0 / .5); box-shadow: inset 0 0 0 1px rgb(138 106 58 / .5); }
+[data-skin=wow] .toggle::after { border-radius: 1px; background: #6b5a3e; }
+[data-skin=wow] .toggle[aria-checked=true] { background: rgb(120 53 15 / .6); }
+[data-skin=wow] .toggle[aria-checked=true]::after { background: var(--gold); }
+[data-skin=wow] .volume { accent-color: #c98a1c; }
+[data-skin=wow] .settings .small { border-radius: 1px; border-color: rgb(138 106 58 / .6); color: var(--amber-text); }
+[data-skin=wow] .keys dt { color: var(--gold); }
+/* A very narrow chat area: smaller Chat/Terminal tabs */
+@container main (max-width: 440px) {
+  [data-skin=wow] .modes button { min-width: 0; padding: 0 4px; font-size: 11px; letter-spacing: .02em; }
+}
+/* A very narrow chats panel (a small window, zoomed in: its frame leaves ~130px inside): thinner project frames, a
+   tighter header, the title left out so the buttons fit */
+@container sidebar (max-width: 150px) {
+  [data-skin=wow] #sidebar .title { display: none; }
+  [data-skin=wow] .project { border-width: 16px 9px 10px; border-image-width: 16px 9px 10px; margin: 0 0 8px; padding: 0 1px; }
+  [data-skin=wow] .project-head { gap: 4px; padding: 0 3px 4px 2px; }
+  [data-skin=wow] .swatch { width: 18px; height: 18px; }
+  [data-skin=wow] .marks { grid-template-columns: 14px 14px; }
+  [data-skin=wow] .count { min-width: 14px; }
+  [data-skin=wow] .chat { padding-left: 12px; }
+}

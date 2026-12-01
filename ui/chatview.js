@@ -1,0 +1,679 @@
+// A chat drawn from its transcript: messages, tool calls with their results, images. Links open in the browser,
+// paths open on click (folders in Explorer) and show in their folder on right-click. Local images, videos and audio
+// that the text mentions get a preview that plays.
+import { marked } from './vendor/marked.esm.js';
+import DOMPurify from './vendor/purify.es.mjs';
+import { WIN_PATH, protectPaths } from './paths.js';
+
+const { invoke, convertFileSrc } = window.__TAURI__.core;
+
+const TAIL_MS = 1500;
+const MAX_PREVIEWS = 8;
+const IMAGE_PATH = /\.(png|jpe?g|gif|webp|bmp)$/i;
+const VIDEO_PATH = /\.(mp4|webm|mov|m4v)$/i;
+const AUDIO_PATH = /\.(mp3|wav|ogg|m4a|flac)$/i;
+const LINE_SUFFIX = /(:\d+)+$/; // src/main.rs:120:4
+const isMedia = (path) => [IMAGE_PATH, VIDEO_PATH, AUDIO_PATH].some((re) => re.test(path.replace(LINE_SUFFIX, '')));
+
+// A path as Claude writes it, made absolute against the chat's folder (the same rule as open_link in Rust).
+function resolvePath(path, cwd) {
+  const clean = path.trim().replace(LINE_SUFFIX, '');
+  if (/^[A-Za-z]:[\\/]/.test(clean) || clean.startsWith('\\\\') || !cwd) return clean;
+  return `${cwd.replace(/[\\/]+$/, '')}\\${clean.replace(/^\.[\\/]/, '')}`;
+}
+
+// Videos play (muted, looping, like a GIF) only while they're on screen.
+const onScreen = new IntersectionObserver((entries) => {
+  for (const e of entries) {
+    if (e.isIntersecting) e.target.play?.().catch(() => {});
+    else e.target.pause?.();
+  }
+}, { threshold: 0.4 });
+// Inline code that is a whole relative path: src/main.rs, ./art/frame.png, docs\a.md:12
+const REL_PATH = /^(?:\.{1,2}[\\/])?(?:[\w.@-]+[\\/])+[\w.@-]+\.[A-Za-z0-9]{1,8}(?::\d+){0,2}$/;
+const WIN_PATH_WHOLE = /^[A-Za-z]:[\\/][^"<>|*?`]*$/;
+const TRAILING = /[.,;:!?)\]]+$/;
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function code(text) {
+  return el('pre', 'code', text ?? '');
+}
+
+function zoom(src) {
+  const box = el('div', 'lightbox');
+  const img = el('img');
+  img.src = src;
+  img.alt = '';
+  box.append(img);
+  box.onclick = () => box.remove();
+  document.body.append(box);
+}
+
+function image(src) {
+  const img = el('img', 'inline-image');
+  img.src = src;
+  img.alt = 'Image from the chat';
+  img.onclick = () => zoom(img.src);
+  return img;
+}
+
+function pathLink(path, label = path) {
+  const a = el('a', 'path', label);
+  a.dataset.path = path;
+  a.href = '#';
+  a.title = `${path}\nClick: open · Right-click: show in folder`;
+  return a;
+}
+
+// A tool's file as `name.ext  parent\folder`: the name is what you scan for, the full path is on hover.
+function fileLink(path) {
+  const parts = String(path).split(/[\\/]/).filter(Boolean);
+  const box = el('span', 'tool-file');
+  box.append(pathLink(path, parts.pop() ?? path));
+  if (parts.length) box.append(el('span', 'tool-dir', parts.slice(-2).join('\\')));
+  return box;
+}
+
+const fileName = (path) => String(path).split(/[\\/]/).pop();
+
+/**
+ * @param chat { id, sessionId, cwd, state }
+ * @param hooks {
+ *   notify(text, error),
+ *   onTerminal(),                 show Claude's own terminal view
+ *   send(pastes): Promise         paste each text into Claude's prompt, then press Enter
+ *   keys(seqs): Promise           press keys in turn (Claude's Ctrl+X chords)
+ *   suggest(text): Promise        Claude's slash-command suggestions for "/…" ([{ name, desc }]); '' erases (onList(list) is called as the list comes)
+ *   key(seq): Promise             press a key in Claude's view (Esc to stop)
+ *   choose(menu, option): Promise pick an option of the menu on Claude's screen
+ * }
+ */
+export function chatView(chat, hooks) {
+  const root = el('div', 'chat-view');
+  const scroller = el('div', 'chat-scroll');
+  const older = el('button', 'older', 'Show earlier messages');
+  const list = el('div', 'messages');
+  older.hidden = true;
+  scroller.append(older, list);
+
+  // What Claude asks on its screen (a question, a permission): its options as buttons.
+  const ask = el('div', 'ask');
+  ask.hidden = true;
+
+  // The message box. Pasted and dropped files wait as chips and go first, each as its own paste.
+  const composer = el('form', 'composer');
+  const chips = el('div', 'chips');
+  const input = el('textarea', 'composer-input');
+  input.rows = 1;
+  input.setAttribute('aria-label', 'Message to Claude');
+  const stop = el('button', 'stop', 'Stop');
+  stop.type = 'button';
+  stop.title = 'Stop what Claude is doing (Esc in its terminal)';
+  const sendNow = el('button', 'send-now', 'Send now');
+  sendNow.type = 'button';
+  sendNow.title = 'Interrupt Claude and send this now; it carries on from your message (Shift+Enter, or Ctrl+X Ctrl+S)';
+  const send = el('button', 'send', 'Send');
+  send.type = 'submit';
+  const row = el('div', 'composer-row');
+  row.append(input, stop, send, sendNow);
+  const hint = el('div', 'composer-hint');
+  const modeLabel = el('span', 'mode-label'); // Claude's permission mode, read off its screen
+  modeLabel.hidden = true;
+  const hintText = el('span');
+  const fillHint = () => { // follows Settings → Enter
+    const keys = hooks.prefs?.().enterKey === 'newline' ? 'Ctrl+Enter send · Enter new line' : 'Enter send · Ctrl+Enter new line';
+    hintText.textContent = `${keys} · Shift+Enter send now · Shift+Tab mode · paste or drop files`;
+  };
+  fillHint();
+  hint.append(modeLabel, hintText);
+  hint.title = 'Claude Code shortcuts work here: Ctrl+X Ctrl+S send now, Ctrl+X Enter queue, Ctrl+C or Esc stop, Shift+Tab permission mode';
+  composer.append(chips, row, hint);
+  // Slash commands: "/…" in the box lists Claude's own suggestions above it (↑↓ pick, Tab completes, Enter runs).
+  const slash = el('div', 'slash');
+  slash.setAttribute('role', 'listbox');
+  slash.setAttribute('aria-label', 'Slash commands');
+  slash.hidden = true;
+  const dock = el('div', 'dock');
+  dock.append(ask, slash, composer);
+  root.append(scroller, dock);
+
+  let files = []; // paths waiting to go with the next message
+  let menu = null;
+  let state = chat.state;
+
+  const cards = new Map(); // tool call id -> { card, body, media }
+  const pending = new Map(); // results whose tool call isn't on screen yet (it's on an earlier page)
+  let start = 0;
+  let end = 0;
+  let timer = null;
+  let busy = false;
+  let closed = false;
+
+  const open = (target, reveal) =>
+    invoke('open_link', { target, cwd: chat.cwd, reveal }).catch((e) => hooks.notify(String(e), true));
+
+  // A local image (zooms on click), video (plays muted and loops while on screen, with controls) or audio player.
+  function preview(path) {
+    const clean = path.replace(LINE_SUFFIX, '');
+    let media;
+    let node;
+    if (VIDEO_PATH.test(clean)) {
+      node = media = el('video', 'preview-video');
+      media.muted = true; // muted, so it may play by itself
+      Object.assign(media, { loop: true, controls: true, playsInline: true, preload: 'metadata' });
+      onScreen.observe(media);
+    } else if (AUDIO_PATH.test(clean)) {
+      node = el('div', 'preview-audio');
+      media = el('audio');
+      Object.assign(media, { controls: true, preload: 'metadata' });
+      node.append(el('span', 'preview-name', fileName(clean)), media);
+    } else {
+      node = media = el('img', 'preview-image');
+      media.alt = fileName(clean);
+      media.onclick = () => zoom(media.src);
+    }
+    media.src = convertFileSrc(resolvePath(path, chat.cwd));
+    node.title = `${path}\nRight-click: show in folder`;
+    media.onerror = () => node.remove(); // missing, or not a type this app may show
+    node.oncontextmenu = (e) => { e.preventDefault(); open(path, true); };
+    return node;
+  }
+
+  // Paths in plain text, inline code and links become clickable; local media they name get a preview below.
+  function enrich(box) {
+    const media = [];
+    for (const img of [...box.querySelectorAll('img')]) {
+      const src = img.getAttribute('src') ?? '';
+      if (src.startsWith('data:image/')) continue;
+      if (/^https?:/i.test(src)) img.replaceWith(Object.assign(el('a', '', img.alt || src), { href: src }));
+      else { media.push(src); img.remove(); }
+    }
+    for (const a of box.querySelectorAll('a[href]')) {
+      const href = a.getAttribute('href');
+      if (!/^(https?:|#)/i.test(href) && isMedia(href)) media.push(href);
+    }
+    for (const c of box.querySelectorAll('code')) {
+      if (c.closest('pre')) continue;
+      const text = c.textContent.trim();
+      if (WIN_PATH_WHOLE.test(text) || REL_PATH.test(text)) {
+        c.classList.add('path');
+        c.dataset.path = text;
+        c.title = `${text}\nClick: open · Right-click: show in folder`;
+        if (isMedia(text)) media.push(text);
+      }
+    }
+    const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT, {
+      acceptNode: (n) => (n.parentElement.closest('a, code, pre') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+    });
+    const texts = [];
+    while (walker.nextNode()) texts.push(walker.currentNode);
+    for (const node of texts) {
+      const s = node.data;
+      const frag = document.createDocumentFragment();
+      let last = 0;
+      for (const m of s.matchAll(WIN_PATH)) {
+        const path = m[0].replace(TRAILING, '');
+        if (path.length < 4 || m.index < last) continue;
+        frag.append(s.slice(last, m.index), pathLink(path));
+        last = m.index + path.length;
+        if (isMedia(path)) media.push(path);
+      }
+      if (last === 0) continue;
+      frag.append(s.slice(last));
+      node.replaceWith(frag);
+    }
+    if (!media.length) return box;
+    const wrap = el('div');
+    const strip = el('div', 'previews');
+    // Images first, then videos, then audio players: a tidy grid whatever order the text named them in.
+    const rank = (p) => [IMAGE_PATH, VIDEO_PATH, AUDIO_PATH].findIndex((re) => re.test(p.replace(LINE_SUFFIX, '')));
+    strip.append(...[...new Set(media)].sort((a, b) => rank(a) - rank(b)).slice(0, MAX_PREVIEWS).map(preview));
+    wrap.append(box, strip);
+    return wrap;
+  }
+
+  function markdown(text, breaks) {
+    const box = el('div', 'md');
+    box.innerHTML = DOMPurify.sanitize(marked.parse(protectPaths(text), { gfm: true, breaks }), {
+      FORBID_TAGS: ['style', 'form', 'input', 'button', 'textarea', 'select'],
+      FORBID_ATTR: ['style'],
+    });
+    return enrich(box);
+  }
+
+  // What the user typed, or what Claude Code recorded for a slash command or shell output.
+  function userText(text) {
+    const command = /<command-name>([^<]*)<\/command-name>/.exec(text);
+    if (command) {
+      const args = /<command-args>([^<]*)<\/command-args>/.exec(text)?.[1] ?? '';
+      return el('div', 'command', `${command[1]} ${args}`.trim());
+    }
+    const output = /<local-command-stdout>([\s\S]*?)<\/local-command-stdout>/.exec(text);
+    if (output) return output[1].trim() ? el('pre', 'command-output', output[1].trim()) : el('span');
+    if (/^<(task-notification|bash-input|bash-stdout|bash-stderr|local-command)/.test(text)) {
+      return el('pre', 'command-output', text.replace(/<[^>]+>/g, '').trim());
+    }
+    if (/^\[Request interrupted/.test(text)) return el('div', 'notice', 'Stopped');
+    // Claude Code wraps a long paste in <pasted_content id=…> tags: show the text, not the wrapper.
+    return markdown(text.replace(/<\/?pasted_content[^>]*>\n?/g, '').trim(), true);
+  }
+
+  function diff(before, after) {
+    const box = el('div', 'diff');
+    for (const line of String(before ?? '').split('\n')) box.append(el('div', 'del', `- ${line}`));
+    for (const line of String(after ?? '').split('\n')) box.append(el('div', 'add', `+ ${line}`));
+    return box;
+  }
+
+  function todos(items) {
+    const ul = el('ul', 'todos');
+    for (const t of items ?? []) {
+      const mark = t.status === 'completed' ? '☑' : t.status === 'in_progress' ? '◐' : '☐';
+      ul.append(el('li', t.status, `${mark} ${t.content ?? t.activeForm ?? ''}`));
+    }
+    return ul;
+  }
+
+  function subtitle(b) {
+    const i = b.input ?? {};
+    const path = i.file_path ?? i.notebook_path;
+    if (path) return fileLink(path);
+    if (b.name === 'TaskUpdate') return el('span', 'tool-sub', `task ${i.taskId}: ${String(i.status ?? 'updated').replace('_', ' ')}`);
+    const text = i.subject ?? i.description ?? i.command ?? i.pattern ?? i.url ?? i.query ?? i.skill ?? i.prompt
+      ?? i.questions?.[0]?.question ?? i.name ?? '';
+    return text ? el('span', 'tool-sub', String(text).split('\n')[0].slice(0, 240)) : null;
+  }
+
+  function toolBody(b) {
+    const i = b.input ?? {};
+    if (b.name === 'Edit') return diff(i.old_string, i.new_string);
+    if (b.name === 'MultiEdit') {
+      const box = el('div');
+      box.append(...(i.edits ?? []).map((e) => diff(e.old_string, e.new_string)));
+      return box;
+    }
+    if (b.name === 'Write') return code(i.content);
+    if (b.name === 'Bash') return code(i.command);
+    if (b.name === 'TodoWrite') return todos(i.todos);
+    return code(JSON.stringify(i, null, 2));
+  }
+
+  function attachResult(entry, r) {
+    entry.card.classList.add(r.error ? 'failed' : 'ok');
+    if (r.text) entry.body.append(el('div', 'result-label', r.error ? 'Error' : 'Result'), code(r.text));
+    entry.media.append(...(r.images ?? []).map(image)); // images stay visible with the card folded
+  }
+
+  function result(r) {
+    const entry = cards.get(r.id);
+    if (entry) attachResult(entry, r);
+    else pending.set(r.id, r);
+  }
+
+  function toolCard(b) {
+    const wrap = el('div', 'tool-wrap');
+    const card = el('details', 'tool');
+    const head = el('summary');
+    head.append(el('span', 'tool-name', b.name));
+    const sub = subtitle(b);
+    if (sub) head.append(sub);
+    const body = el('div', 'tool-body');
+    body.append(toolBody(b));
+    card.append(head, body);
+    const media = el('div', 'tool-media');
+    wrap.append(card, media);
+    const entry = { card, body, media };
+    cards.set(b.id, entry);
+    if (pending.has(b.id)) {
+      attachResult(entry, pending.get(b.id));
+      pending.delete(b.id);
+    }
+    return wrap;
+  }
+
+  function blockNode(b, role) {
+    if (b.type === 'text') return role === 'user' ? userText(b.text) : markdown(b.text, false);
+    if (b.type === 'tool_use') return toolCard(b);
+    if (b.type === 'image') return image(b.src);
+    if (b.type === 'thinking') {
+      const d = el('details', 'thinking');
+      d.append(el('summary', '', 'Thinking'), el('div', 'thinking-text', b.text));
+      return d;
+    }
+    return el('span');
+  }
+
+  function nodes(entries) {
+    const out = [];
+    for (const e of entries) {
+      const shown = e.blocks.filter((b) => b.type !== 'tool_result');
+      if (shown.length) {
+        const msg = el('div', `msg ${e.role}`);
+        if (e.time) msg.title = new Date(e.time).toLocaleString();
+        for (const b of shown) msg.append(blockNode(b, e.role));
+        // A slash command, its output or "Stopped" is an event in the chat, not something you said.
+        if (e.role === 'user' && [...msg.children].every((c) => c.matches('.notice, .command, .command-output, span:empty'))) {
+          msg.className = 'msg event';
+        }
+        out.push(msg);
+      }
+      for (const b of e.blocks) if (b.type === 'tool_result') result(b);
+    }
+    return out;
+  }
+
+  // Follow the end unless the reader scrolled up; images that load later push the end down, so they follow too.
+  // Only scrolling up leaves the end: a scroll event can land after images grew the list, which isn't the reader.
+  let stick = true;
+  let lastTop = 0;
+  const atBottom = () => scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 80;
+  const toBottom = () => { scroller.scrollTop = scroller.scrollHeight; };
+  scroller.addEventListener('scroll', () => {
+    if (scroller.scrollTop < lastTop - 2) stick = atBottom();
+    else if (atBottom()) stick = true;
+    lastTop = scroller.scrollTop;
+  });
+  // The list grows (new messages, images) and the scroller shrinks (a question card, a taller message box).
+  const keepEnd = new ResizeObserver(() => { if (stick) toBottom(); });
+  keepEnd.observe(list);
+  keepEnd.observe(scroller);
+
+  // Which transcript is shown: the Rust side works out the chat's current one on every read, and says "reload" when
+  // the chat has moved to another (a resume) — or when one appears for a chat that had none.
+  let file = '';
+  const ids = () => ({ chatId: chat.id, sessionId: chat.sessionId ?? '' });
+
+  async function first() {
+    // A long chat can take a moment (and its images longer): say so, rather than show an empty view.
+    list.replaceChildren(el('div', 'note', 'Loading the conversation…'));
+    try {
+      const page = await invoke('chat_history', { ...ids(), before: null });
+      start = page.start;
+      end = page.end;
+      file = page.file;
+      list.replaceChildren(...nodes(page.entries));
+      if (!page.entries.length) list.append(el('div', 'note', 'No messages yet.'));
+      older.hidden = start === 0;
+      toBottom();
+    } catch (e) {
+      file = '';
+      list.replaceChildren(el('div', 'note', String(e)));
+    }
+    timer = setInterval(follow, TAIL_MS);
+  }
+
+  async function follow() {
+    if (busy || closed || root.offsetParent === null) return; // hidden: catch up when shown
+    busy = true;
+    try {
+      const page = await invoke('chat_tail', { ...ids(), from: end, file });
+      end = page.end;
+      if (page.entries.length) {
+        list.querySelector(':scope > .note')?.remove();
+        list.append(...nodes(page.entries));
+        if (stick) toBottom();
+      }
+    } catch (e) {
+      if (String(e) === 'reload') { // another transcript now, or this one rewritten
+        clearInterval(timer);
+        cards.clear();
+        pending.clear();
+        await first();
+      }
+    } finally {
+      busy = false;
+    }
+  }
+
+  older.onclick = async () => {
+    older.disabled = true;
+    try {
+      const page = await invoke('chat_history', { ...ids(), before: start });
+      const height = scroller.scrollHeight;
+      list.prepend(...nodes(page.entries));
+      start = page.start;
+      older.hidden = start === 0;
+      scroller.scrollTop += scroller.scrollHeight - height; // stay on the message you were reading
+    } catch (e) {
+      hooks.notify(String(e), true);
+    } finally {
+      older.disabled = false;
+    }
+  };
+  // ---- The message box ----
+  function placeholder() {
+    input.placeholder = menu ? 'Pick an answer above first' : state === 'blocked' ? 'Claude is waiting for your reply…' : 'Message Claude…';
+    stop.hidden = sendNow.hidden = !(state === 'working' || state === 'running');
+    send.title = stop.hidden ? '' : 'Send when Claude finishes what it is doing (queued)';
+    input.disabled = send.disabled = sendNow.disabled = !!menu;
+  }
+
+  function grow() {
+    input.style.height = 'auto';
+    input.style.height = `${Math.min(input.scrollHeight, 220)}px`;
+  }
+
+  function addFiles(paths) {
+    for (const path of paths) {
+      if (files.includes(path)) continue;
+      files.push(path);
+      const chip = el('span', 'chip');
+      chip.title = path;
+      if (IMAGE_PATH.test(path)) {
+        const img = el('img');
+        img.alt = '';
+        img.src = convertFileSrc(path);
+        img.onerror = () => img.remove();
+        chip.append(img);
+      }
+      const remove = el('button', 'chip-remove', '×');
+      remove.type = 'button';
+      remove.setAttribute('aria-label', `Remove ${fileName(path)}`);
+      remove.onclick = () => { files = files.filter((f) => f !== path); chip.remove(); };
+      chip.append(el('span', 'chip-name', fileName(path)), remove);
+      chips.append(chip);
+    }
+    input.focus();
+  }
+
+  // `now`: Claude's "send now" (Ctrl+X Ctrl+S): the draft and anything queued go at once, steering the running turn.
+  async function submit(now = false) {
+    const text = input.value.trim();
+    if (menu) return;
+    if (!text && !files.length) {
+      if (now) hooks.keys(['\x18', '\x13']).catch((e) => hooks.notify(String(e), true)); // send what's queued
+      return;
+    }
+    send.disabled = sendNow.disabled = true;
+    clearTimeout(slashTimer);
+    slashSeq++; // a list still coming is for text that's gone
+    showPicks([]);
+    mirrored = false; // sending erases it
+    try {
+      // Claude turns each file path into "[Image #1]"-style text: a space keeps the message apart from it.
+      await hooks.send([...files, files.length && text ? ` ${text}` : text].filter(Boolean), now);
+      input.value = '';
+      files = [];
+      chips.replaceChildren();
+      grow();
+      stick = true;
+    } catch (e) {
+      hooks.notify(String(e), true);
+    } finally {
+      placeholder();
+      input.focus();
+    }
+  }
+
+  composer.onsubmit = (e) => { e.preventDefault(); submit(); };
+
+  let picks = [];
+  let picked = 0;
+  let slashTimer = 0;
+  let slashSeq = 0;
+  let mirrored = false; // Claude's prompt holds the "/…" typed for suggestions
+  function showPicks(list) {
+    picks = list;
+    picked = Math.min(picked, Math.max(0, list.length - 1));
+    slash.hidden = !list.length;
+    slash.replaceChildren(...list.map((p, i) => {
+      const b = el('button', i === picked ? 'slash-item picked' : 'slash-item');
+      b.type = 'button';
+      b.setAttribute('role', 'option');
+      b.setAttribute('aria-selected', String(i === picked));
+      b.append(el('span', 'slash-name', p.name), el('span', 'slash-desc', p.desc));
+      b.title = `${p.name}  ${p.desc}`;
+      b.onpointerdown = (e) => e.preventDefault(); // the box keeps the focus
+      b.onclick = () => { picked = i; usePick(true); };
+      return b;
+    }));
+  }
+  function updateSlash() {
+    clearTimeout(slashTimer);
+    const on = hooks.prefs?.().slash !== false; // Settings → Slash suggestions
+    const text = on && /^\/\S*$/.test(input.value) ? input.value : '';
+    if (!text) showPicks([]);
+    if (!text && !mirrored) return;
+    mirrored = !!text;
+    slashTimer = setTimeout(() => {
+      const seq = ++slashSeq;
+      let first = true;
+      hooks.suggest(text, (list) => {
+        if (seq !== slashSeq) return; // for text that has changed since
+        if (first) picked = 0;
+        first = false;
+        showPicks(list);
+      });
+    }, text ? 90 : 0);
+  }
+  function usePick(run) {
+    const p = picks[picked];
+    if (!p) return;
+    input.value = run ? p.name : `${p.name} `; // Tab: the command, then its arguments if it takes any
+    grow();
+    showPicks([]);
+    if (run) submit(); else updateSlash();
+  }
+  // Claude Code's own shortcuts, as in its terminal. Ctrl+X starts a chord (as Claude's does) unless text is selected,
+  // where it cuts as usual; Ctrl+C interrupts only while Claude works (at an idle prompt, twice, Claude would exit).
+  let chord = 0;
+  const pass = (seqs) => hooks.keys(seqs).catch((err) => hooks.notify(String(err), true));
+  const ctrlCode = (key) => (/^[a-z]$/i.test(key) ? String.fromCharCode(key.toLowerCase().charCodeAt(0) - 96) : null);
+  input.addEventListener('keydown', (e) => {
+    if (picks.length && !slash.hidden) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        picked = (picked + (e.key === 'ArrowDown' ? 1 : picks.length - 1)) % picks.length;
+        return showPicks(picks);
+      }
+      if (e.key === 'Tab' && !e.shiftKey) { e.preventDefault(); return usePick(false); }
+      if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.isComposing) { e.preventDefault(); return usePick(true); }
+      if (e.key === 'Escape') { e.preventDefault(); return showPicks([]); }
+    }
+    const ctrl = e.ctrlKey && !e.altKey && !e.metaKey;
+    const selected = input.selectionStart !== input.selectionEnd;
+    if (chord && Date.now() - chord < 3000 && (ctrl || e.key === 'Enter')) {
+      chord = 0;
+      e.preventDefault();
+      if (e.key === 'Enter') return submit(); // Ctrl+X Enter: queue, what Enter does here
+      if (e.key.toLowerCase() === 's') return submit(true); // Ctrl+X Ctrl+S: send now
+      const code = ctrlCode(e.key);
+      if (code && !'eg'.includes(e.key.toLowerCase())) pass(['\x18', code]); // Ctrl+X Ctrl+K, Ctrl+X Ctrl+B…; never the external editor
+      return;
+    }
+    if (!['Control', 'Shift', 'Alt'].includes(e.key)) chord = 0;
+    if (ctrl && e.key.toLowerCase() === 'x' && !selected) { e.preventDefault(); chord = Date.now(); return; }
+    const enterSends = hooks.prefs?.().enterKey !== 'newline'; // Settings → Enter; Ctrl+Enter does the other
+    const newLine = () => { input.setRangeText('\n', input.selectionStart, input.selectionEnd, 'end'); grow(); };
+    if (ctrl && e.key === 'Enter') {
+      e.preventDefault();
+      return enterSends ? newLine() : submit();
+    }
+    if (e.shiftKey && !e.ctrlKey && !e.altKey && e.key === 'Enter' && !e.isComposing) { e.preventDefault(); return submit(true); }
+    if (ctrl && e.key.toLowerCase() === 'c' && !selected && (state === 'working' || state === 'running')) { e.preventDefault(); return pass(['\x03']); }
+    if (e.shiftKey && e.key === 'Tab') { e.preventDefault(); return pass(['\x1b[Z']); }
+    if (e.key === 'Escape' && (menu || state === 'working' || state === 'running')) { e.preventDefault(); return pass(['\x1b']); }
+    if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.isComposing) { e.preventDefault(); return enterSends ? submit() : newLine(); }
+  });
+  input.addEventListener('input', () => { grow(); updateSlash(); });
+  input.addEventListener('paste', (e) => {
+    const images = [...(e.clipboardData?.items ?? [])].filter((i) => i.type.startsWith('image/')).map((i) => i.getAsFile());
+    if (!images.length) return; // text pastes as usual
+    e.preventDefault();
+    for (const file of images) {
+      const reader = new FileReader();
+      reader.onload = () => invoke('save_image', { dataUrl: reader.result }).then((path) => addFiles([path])).catch((err) => hooks.notify(String(err), true));
+      reader.readAsDataURL(file);
+    }
+  });
+  stop.onclick = () => hooks.key('\x1b').catch((e) => hooks.notify(String(e), true));
+  sendNow.onclick = () => submit(true);
+
+  function showMenu(next) {
+    menu = next;
+    ask.hidden = !menu;
+    placeholder();
+    if (!menu) return ask.replaceChildren();
+    const buttons = el('div', 'ask-options');
+    for (const option of menu.options) {
+      const b = el('button', option.n === menu.selected ? 'ask-option selected' : 'ask-option', `${option.n}. ${option.label}`);
+      if (option.detail) b.append(el('span', 'ask-detail', option.detail));
+      b.type = 'button';
+      b.onclick = async () => {
+        buttons.querySelectorAll('button').forEach((x) => { x.disabled = true; });
+        try { await hooks.choose(menu, option); } catch (e) { hooks.notify(String(e), true); }
+      };
+      buttons.append(b);
+    }
+    const other = el('button', 'ask-terminal', 'Answer in the terminal');
+    other.type = 'button';
+    other.onclick = () => hooks.onTerminal();
+    ask.replaceChildren(el('div', 'ask-label', 'Claude asks'), el('div', 'ask-question', menu.question || 'Pick one:'), buttons, other);
+  }
+
+  root.addEventListener('click', (e) => {
+    const link = e.target.closest('a, .path');
+    if (!link) return;
+    e.preventDefault(); // also keeps a path in a tool card's title from folding the card
+    const target = link.dataset.path ?? link.getAttribute('href');
+    if (target && target !== '#') open(target, false);
+  });
+  root.addEventListener('contextmenu', (e) => {
+    const link = e.target.closest('.path');
+    if (!link) return;
+    e.preventDefault();
+    open(link.dataset.path, true);
+  });
+
+  first();
+  placeholder();
+  return {
+    el: root,
+    refreshHint: fillHint,
+    setState(next) {
+      state = next;
+      root.dataset.state = next ?? ''; // a tool call spins only while the chat works
+      placeholder();
+    },
+    setColor(hex) {
+      root.toggleAttribute('data-color', !!hex);
+      if (hex) root.style.setProperty('--chat', hex);
+    },
+    setMode(mode) {
+      modeLabel.hidden = !mode;
+      modeLabel.textContent = mode;
+    },
+    setMenu(next) {
+      if (JSON.stringify(next) !== JSON.stringify(menu)) showMenu(next);
+    },
+    addFiles,
+    focus() { if (!input.disabled) input.focus(); },
+    close() { closed = true; clearInterval(timer); },
+  };
+}

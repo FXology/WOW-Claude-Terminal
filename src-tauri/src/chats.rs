@@ -1,0 +1,233 @@
+// Background Claude Code chats, through the CLI's scripting output (`claude agents --json --all`).
+use std::os::windows::process::CommandExt;
+use std::path::Path;
+use std::process::Command;
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+/// The colors Claude Code's /color takes.
+pub const COLORS: [&str; 8] = ["red", "orange", "yellow", "green", "cyan", "blue", "purple", "pink"];
+
+#[derive(Serialize, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Chat {
+    pub id: String,
+    pub name: String,
+    pub state: String,
+    pub cwd: String,
+    /// The conversation's id as `claude agents` reports it (the transcript may have moved on: see transcript::resolve).
+    pub session_id: String,
+    /// The chat's /color, if it has one.
+    pub color: Option<String>,
+    /// When a finished chat finished (its job file's updatedAt; still while it sits idle, even attached). Empty unless
+    /// done, so a working chat's ticking clock doesn't redraw the list. Unread = finished after you last looked.
+    pub done_at: String,
+}
+
+/// A background chat's job file. shortcut: ~/.claude/jobs/<id>/state.json is internal to Claude Code (not a stable
+/// interface); without it a chat just has no color and its reported conversation is used. Switch if
+/// `claude agents --json` reports the current conversation and the color.
+pub fn job_state(config: &Path, chat_id: &str) -> Option<Value> {
+    if !plain(chat_id) {
+        return None;
+    }
+    let text = std::fs::read_to_string(config.join("jobs").join(chat_id).join("state.json")).ok()?;
+    serde_json::from_str(&text).ok()
+}
+
+fn color_of(state: &Value) -> Option<String> {
+    state["color"].as_str().filter(|c| COLORS.contains(c)).map(String::from)
+}
+
+fn done_at(state: &Value) -> String {
+    if state["state"] != "done" {
+        return String::new();
+    }
+    state["updatedAt"].as_str().unwrap_or_default().to_string()
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Raw {
+    id: Option<String>,
+    kind: Option<String>,
+    name: Option<String>,
+    state: Option<String>,
+    cwd: Option<String>,
+    session_id: Option<String>,
+}
+
+/// The id goes on a command line (`claude attach <id>`), so only plain ones pass.
+pub fn plain(id: &str) -> bool {
+    !id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric())
+}
+
+/// Runs the CLI hidden. Its error is its last line (a sign-in warning can come first).
+fn claude(cwd: Option<&str>, args: &[&str]) -> Result<String, String> {
+    let mut c = Command::new("claude");
+    c.args(args).creation_flags(CREATE_NO_WINDOW);
+    if let Some(dir) = cwd {
+        c.current_dir(dir);
+    }
+    let out = c.output().map_err(|e| format!("claude didn't run: {e}"))?;
+    if out.status.success() {
+        return Ok(String::from_utf8_lossy(&out.stdout).into_owned());
+    }
+    let err = String::from_utf8_lossy(&out.stderr);
+    Err(err.lines().map(str::trim).filter(|l| !l.is_empty()).last().unwrap_or("claude failed").to_string())
+}
+
+/// An unnamed chat is named after its first prompt, which can be a whole pasted log.
+fn short_name(name: &str) -> String {
+    let line = name.lines().next().unwrap_or("").trim();
+    match line.char_indices().nth(120) {
+        Some((i, _)) => format!("{}…", &line[..i]),
+        None => line.to_string(),
+    }
+}
+
+fn parse(json: &str) -> Result<Vec<Chat>, String> {
+    let raw: Vec<Raw> = serde_json::from_str(json).map_err(|e| format!("unexpected `claude agents` output: {e}"))?;
+    Ok(raw
+        .into_iter()
+        .filter(|r| r.kind.as_deref() == Some("background"))
+        .filter_map(|r| {
+            let id = r.id.filter(|id| plain(id))?;
+            Some(Chat {
+                name: short_name(r.name.as_deref().unwrap_or("")),
+                state: r.state.unwrap_or_default(),
+                cwd: r.cwd.unwrap_or_default(),
+                session_id: r.session_id.unwrap_or_default(),
+                color: None,
+                done_at: String::new(),
+                id,
+            })
+        })
+        .collect())
+}
+
+#[tauri::command]
+pub async fn list_chats() -> Result<Vec<Chat>, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let mut chats = parse(&claude(None, &["agents", "--json", "--all"])?)?;
+        if let Some(config) = crate::transcript::config_dir() {
+            for chat in &mut chats {
+                if let Some(state) = job_state(&config, &chat.id) {
+                    chat.color = color_of(&state);
+                    chat.done_at = done_at(&state);
+                }
+            }
+        }
+        Ok(chats)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Starts a background chat in `cwd` with its first prompt.
+#[tauri::command]
+pub async fn new_chat(cwd: String, prompt: String) -> Result<(), String> {
+    if !std::path::Path::new(&cwd).is_dir() {
+        return Err(format!("no such folder: {cwd}"));
+    }
+    if prompt.trim().is_empty() {
+        return Err("type what the chat should do".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || claude(Some(&cwd), &["--bg", &prompt]))
+        .await
+        .map_err(|e| e.to_string())?
+        .map(|_| ())
+}
+
+/// Stops a background chat (its conversation is kept) or removes it from the list (`claude rm`, only if safe).
+#[tauri::command]
+pub async fn chat_action(id: String, action: String) -> Result<(), String> {
+    if !plain(&id) {
+        return Err(format!("not a chat id: {id}"));
+    }
+    let verb = match action.as_str() {
+        "stop" => "stop",
+        "remove" => "rm",
+        _ => return Err(format!("unknown action: {action}")),
+    };
+    tauri::async_runtime::spawn_blocking(move || claude(None, &[verb, &id]))
+        .await
+        .map_err(|e| e.to_string())?
+        .map(|_| ())
+}
+
+/// The chat id in `wow-claude-terminal --chat <id>`.
+pub fn chat_arg(args: &[String]) -> Option<String> {
+    let i = args.iter().position(|a| a == "--chat")?;
+    args.get(i + 1).filter(|id| plain(id)).cloned()
+}
+
+/// `wow-claude-terminal --chat <id>` opens that chat on start.
+#[tauri::command]
+pub fn startup_chat() -> Option<String> {
+    chat_arg(&std::env::args().collect::<Vec<_>>())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn keeps_plain_background_chats() {
+        let json = r#"[
+            {"id":"98326817","cwd":"D:\\FAB","kind":"background","name":"Niagara\nmore","state":"done","sessionId":"68331bae-d2f5"},
+            {"id":"bad id","kind":"background"},
+            {"id":"abc","kind":"interactive"},
+            {"id":"c9e7f539","kind":"background","extra":1}
+        ]"#;
+        let chats = parse(json).unwrap();
+        assert_eq!(chats.len(), 2);
+        assert_eq!(
+            chats[0],
+            Chat {
+                id: "98326817".into(),
+                name: "Niagara".into(),
+                state: "done".into(),
+                cwd: "D:\\FAB".into(),
+                session_id: "68331bae-d2f5".into(),
+                color: None,
+                done_at: String::new()
+            }
+        );
+        assert_eq!(chats[1].name, "");
+        assert!(parse("not json").is_err());
+    }
+
+    #[test]
+    fn reads_a_job_file_and_only_known_colors() {
+        let config = std::env::temp_dir().join(format!("wow-jobs-{}", std::process::id()));
+        std::fs::create_dir_all(config.join("jobs").join("abc123")).unwrap();
+        std::fs::write(config.join("jobs/abc123/state.json"), r#"{"color":"blue","resumeSessionId":"r-1"}"#).unwrap();
+        let state = job_state(&config, "abc123").unwrap();
+        assert_eq!(color_of(&state).as_deref(), Some("blue"));
+        assert_eq!(color_of(&serde_json::json!({"color":"url(x)"})), None);
+        assert_eq!(done_at(&serde_json::json!({"state":"done","updatedAt":"2026-12-01T00:09:14.437Z"})), "2026-12-01T00:09:14.437Z");
+        assert_eq!(done_at(&serde_json::json!({"state":"working","updatedAt":"2026-12-01T00:09:14.437Z"})), "", "only finished chats");
+        assert!(job_state(&config, "../abc123").is_none(), "a chat id never walks out of the jobs folder");
+        assert!(job_state(&config, "missing").is_none());
+        std::fs::remove_dir_all(&config).unwrap();
+    }
+
+    #[test]
+    fn reads_the_chat_argument() {
+        let args = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(chat_arg(&args(&["x.exe", "--chat", "98326817"])), Some("98326817".into()));
+        assert_eq!(chat_arg(&args(&["x.exe", "--chat", "a b"])), None);
+        assert_eq!(chat_arg(&args(&["x.exe", "--chat"])), None);
+    }
+
+    #[test]
+    fn shortens_long_names_on_a_char_boundary() {
+        let long = "é".repeat(200);
+        assert_eq!(short_name(&long).chars().count(), 121);
+        assert_eq!(short_name("short"), "short");
+    }
+}
