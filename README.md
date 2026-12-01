@@ -42,6 +42,11 @@ the WoW look.
   usage widget opens its chats here.
 - **Clipboard like PowerShell** in the Terminal tab: Ctrl+C copies a selection (without one it goes to Claude),
   Ctrl+V pastes, right-click copies the selection or pastes.
+- **Game sounds (WoW look), as the Claude usage widget plays them:** the quest log when a chat opens, the character
+  sheet when a project unrolls or rolls up and a chat closes, menu open/close, the options tick for a pick, your
+  bags for Open folder, the peon for a new chat ("I can do that.") and a removed one. None ship with the app (they're
+  Blizzard's): it plays the `.wav` files in its `sounds` folder, named like the widget's, which
+  `install.ps1 -Sounds <folder>` copies in (e.g. the widget's `sounds`). ♪ in the footer turns them off.
 - **⚔ WoW look.** The switch at the bottom of the sidebar, styled after the [warcraftcn/ui](https://warcraftcn.com)
   kit: the chats panel and the chat area on hinged iron-framed boards, each chat on its own plank, gilded tabs for Chat/Terminal, Claude's
   questions in a gilded quest panel, iron-framed message box and menus, Warcraft III buttons, portraits (Claude's orc,
@@ -78,6 +83,7 @@ powershell -ExecutionPolicy Bypass -File scripts\install.ps1
 ```
 
 The install puts the app in `%LOCALAPPDATA%\Programs\WOW Claude Terminal` with a Start menu and a desktop shortcut.
+Add `-Sounds <folder>` to copy game sounds (`.wav`, named like the Claude usage widget's) into its `sounds` folder.
 The page in `ui/` is built into the exe: no Node, no bundler (Node only runs the menu test).
 
 ## Third-party

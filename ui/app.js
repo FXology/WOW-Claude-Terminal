@@ -7,7 +7,7 @@ import { WebglAddon } from './vendor/addon-webgl.mjs';
 import { chatView } from './chatview.js';
 import { readMenu, readMode, readSlash } from './menu.js';
 
-const { invoke, Channel } = window.__TAURI__.core;
+const { invoke, Channel, convertFileSrc } = window.__TAURI__.core;
 
 // Per skin: the terminal's colors and the project colors.
 const TERMINAL_THEMES = {
@@ -128,6 +128,54 @@ const order = stored('order', { projects: [], chats: [] });
 const rank = (list, key) => list.indexOf(key);
 let skin = document.documentElement.dataset.skin === 'wow' ? 'wow' : 'default'; // set by skin.js before the first paint
 
+// Game sounds in the WoW look, as the Claude usage widget plays them: WoW interface sounds where they fit, a Warcraft III
+// orc line where one is missing ([own, stand-ins]). None ship with the app (they're Blizzard's): it plays the .wav files
+// in its sounds folder (install.ps1 -Sounds copies them in). Needs-you and failed alerts are left to the widget, which
+// already plays them for the same chats.
+const SOUNDS = {
+  openChat: [['QuestLogOpen'], ['PeonWhat1', 'PeonWhat3']], // the quest log / "Yes?", "What you want?"
+  closeChat: [['CardHide']],
+  unfold: [['CardShow']], // a project's chats unrolling: the character sheet opening
+  fold: [['CardHide']],
+  menuOpen: [['MenuOpen']],
+  menuClose: [['MenuClose']],
+  tick: [['OptionTick']], // an options checkbox: picking a menu item
+  openFolder: [['BackpackOpen'], ['PeonYes4']], // your bags / "Okie dokie."
+  newChat: [['PeonYes1']], // "I can do that."
+  removed: [['PeonDeath']],
+};
+let soundFiles = {}; // name → path, from the app's sounds folder
+let muted = stored('muted', false);
+invoke('sounds').then((found) => {
+  soundFiles = found;
+  $('sound').hidden = !Object.keys(found).length; // no sounds: no switch
+}).catch(() => {});
+$('sound').setAttribute('aria-pressed', String(!muted));
+$('sound').onclick = () => {
+  muted = !muted;
+  store('muted', muted);
+  $('sound').setAttribute('aria-pressed', String(!muted));
+  play('tick');
+};
+const players = new Map();
+let lastLine = -10_000;
+function play(event) {
+  if (skin !== 'wow' || muted) return;
+  const have = (names = []) => names.filter((n) => soundFiles[n]);
+  const [own, standIns] = SOUNDS[event];
+  const names = have(own).length ? have(own) : have(standIns);
+  if (!names.length) return;
+  const name = names[Math.floor(Math.random() * names.length)];
+  const spoken = /^(Peon|Grunt)/.test(name); // spoken lines one at a time, like the game; clicks at once
+  if (spoken && performance.now() - lastLine < 1500) return;
+  if (spoken) lastLine = performance.now();
+  if (!players.has(name)) players.set(name, new Audio(convertFileSrc(soundFiles[name])));
+  const audio = players.get(name);
+  audio.volume = 0.7;
+  audio.currentTime = 0;
+  audio.play().catch(() => {});
+}
+
 const folderKey = (cwd) => cwd.toLowerCase();
 // C:\Users\<name> reads as "Home", not as the user's name.
 const folderName = (cwd) =>
@@ -232,6 +280,7 @@ function toggleFold(key) {
   const list = () => [...document.querySelectorAll('#projects > .project')].find((s) => s.dataset.key === key)?.querySelector(':scope > .chats');
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const fold = () => { collapsed.add(key); store('collapsed', [...collapsed]); render(true); };
+  play(collapsed.has(key) ? 'unfold' : 'fold');
   if (collapsed.has(key)) {
     collapsed.delete(key);
     store('collapsed', [...collapsed]);
@@ -342,7 +391,7 @@ function chatRow(c) {
   const kind = c.state === 'blocked' ? '!' : c.state === 'working' || c.state === 'running' ? 'work' : unread(c) ? '?' : '';
   if (kind) row.append(mark(kind));
   if (kind === '?') row.title += '\nfinished, not read yet';
-  row.onclick = () => show(c);
+  row.onclick = () => { if (c.id !== current) play('openChat'); show(c); };
   row.oncontextmenu = (e) => { e.preventDefault(); chatMenu(c, e.clientX, e.clientY); };
   return row;
 }
@@ -352,12 +401,12 @@ function popup(x, y, fill) {
   document.querySelector('.menu')?.remove();
   const menu = el('div', 'menu');
   menu.setAttribute('role', 'menu');
-  const outside = (e) => { if (!menu.contains(e.target)) close(); };
+  const outside = (e) => { if (!menu.contains(e.target)) { play('menuClose'); close(); } };
   const close = () => { menu.remove(); removeEventListener('pointerdown', outside, true); };
-  const item = (label, action, danger) => {
+  const item = (label, action, danger, sound = 'tick') => {
     const b = el('button', danger ? 'menu-item danger' : 'menu-item', label);
     b.setAttribute('role', 'menuitem');
-    b.onclick = action;
+    b.onclick = (e) => { play(sound); action(e); };
     menu.append(b);
     return b;
   };
@@ -367,14 +416,15 @@ function popup(x, y, fill) {
   menu.style.left = `${Math.min(x, innerWidth - r.width - 8)}px`;
   menu.style.top = `${Math.min(y, innerHeight - r.height - 8)}px`;
   menu.querySelector('button').focus();
+  play('menuOpen');
   setTimeout(() => addEventListener('pointerdown', outside, true));
-  menu.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+  menu.addEventListener('keydown', (e) => { if (e.key === 'Escape') { play('menuClose'); close(); } });
 }
 
 // Right-click on a project: open its folder, its color (from this look's palette) and its icon.
 function projectMenu(key, cwd, x, y) {
   popup(x, y, (menu, item, close) => {
-    item('Open folder', () => { close(); invoke('open_link', { target: cwd, cwd: '', reveal: false }).catch((e) => say(String(e), true)); });
+    item('Open folder', () => { close(); invoke('open_link', { target: cwd, cwd: '', reveal: false }).catch((e) => say(String(e), true)); }, false, 'openFolder');
     const swatches = el('div', 'menu-colors');
     swatches.setAttribute('role', 'group');
     swatches.setAttribute('aria-label', 'Project color');
@@ -382,7 +432,7 @@ function projectMenu(key, cwd, x, y) {
       const s = el('button', hex === projectColor(cwd) ? 'menu-color current' : 'menu-color');
       s.style.setProperty('--chat', hex);
       s.title = s.ariaLabel = `Color ${hex}`;
-      s.onclick = () => { close(); colors[colorKey(cwd)] = hex; store('projectColors', colors); render(true); };
+      s.onclick = () => { play('tick'); close(); colors[colorKey(cwd)] = hex; store('projectColors', colors); render(true); };
       swatches.append(s);
     }
     const grid = el('div', 'menu-icons');
@@ -396,6 +446,7 @@ function projectMenu(key, cwd, x, y) {
         b.title = b.ariaLabel = `${set}: ${name}`;
         b.append(glyph(name));
         b.onclick = () => {
+          play('tick');
           close();
           if (name in ICONS) icons[key] = name; else delete icons[key];
           store('projectIcons', icons);
@@ -411,7 +462,7 @@ function projectMenu(key, cwd, x, y) {
 // Right-click on a chat: its folder, stop it, remove it from the list (the conversation is kept either way).
 function chatMenu(c, x, y) {
   popup(x, y, (menu, item, close) => {
-  item('Open folder',() => { close(); invoke('open_link', { target: c.cwd, cwd: '', reveal: false }).catch((e) => say(String(e), true)); });
+  item('Open folder', () => { close(); invoke('open_link', { target: c.cwd, cwd: '', reveal: false }).catch((e) => say(String(e), true)); }, false, 'openFolder');
   // The chat's color is Claude's own (/color): set it there, so Claude's terminal and this app agree.
   const swatches = el('div', 'menu-colors');
   swatches.setAttribute('role', 'group');
@@ -420,7 +471,7 @@ function chatMenu(c, x, y) {
     const s = el('button', name === c.color ? 'menu-color current' : 'menu-color');
     s.style.setProperty('--chat', hex);
     s.title = s.ariaLabel = `Color: ${name}`;
-    s.onclick = () => { close(); setChatColor(c, name).catch((e) => say(String(e), true)); };
+    s.onclick = () => { play('tick'); close(); setChatColor(c, name).catch((e) => say(String(e), true)); };
     swatches.append(s);
   }
   menu.append(swatches);
@@ -429,7 +480,7 @@ function chatMenu(c, x, y) {
     say(`${doing} ${chatName(c)}…`);
     try {
       await invoke('chat_action', { id: c.id, action });
-      if (action === 'remove') closeView(c.id);
+      if (action === 'remove') { closeView(c.id); play('removed'); }
       await inflight;
       await refresh();
     } catch (e) {
@@ -439,7 +490,7 @@ function chatMenu(c, x, y) {
   if (unread(c)) item('Mark as read', () => { close(); markSeen(c); render(true); });
   else item('Mark as unread', () => { close(); marked.add(c.id); store('markedUnread', [...marked]); render(true); });
   // Open here: close its view (and hidden terminal), as "Close view" does; the chat itself keeps going.
-  if (views.has(c.id)) item('Close chat', () => { close(); closeView(c.id); });
+  if (views.has(c.id)) item('Close chat', () => { close(); closeView(c.id); }, false, 'closeChat');
   if (c.state === 'working' || c.state === 'running' || c.state === 'blocked') item('Stop chat', () => act('stop', 'Stopping'));
   const remove = item('Remove from list…', () => {
     if (remove.dataset.armed) return act('remove', 'Removing');
@@ -500,6 +551,7 @@ async function startChat(cwd, prompt) {
   await inflight; // a list read before the chat existed doesn't count
   await refresh();
   const fresh = chats.find((c) => !before.has(c.id) && folderKey(c.cwd) === folderKey(cwd));
+  play('newChat');
   if (fresh) show(fresh);
 }
 
@@ -801,7 +853,7 @@ $('refresh').onclick = () => refresh();
 $('skin').setAttribute('aria-pressed', String(skin === 'wow'));
 $('skin').onclick = () => applySkin(skin === 'wow' ? 'default' : 'wow');
 $('new-chat').onclick = () => newChatAnywhere().catch((e) => say(String(e), true));
-$('close-view').onclick = () => closeView();
+$('close-view').onclick = () => { play('closeChat'); closeView(); };
 $('mode-chat').onclick = () => setMode('chat');
 $('mode-terminal').onclick = () => setMode('terminal');
 

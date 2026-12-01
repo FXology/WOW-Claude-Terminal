@@ -51,6 +51,7 @@ fn main() {
             transcript::chat_tail,
             links::open_link,
             links::save_image,
+            links::sounds,
             links::pick_folder,
         ])
         .run(tauri::generate_context!())

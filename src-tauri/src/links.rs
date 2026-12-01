@@ -89,9 +89,42 @@ pub async fn pick_folder(app: tauri::AppHandle) -> Option<String> {
         .map(|p| p.display().to_string())
 }
 
+/// The game sounds in the app's `sounds` folder, by name (the file name without .wav). None ship with the app (they're
+/// Blizzard's): `scripts\install.ps1 -Sounds <folder>` copies them in, e.g. from the Claude usage widget's.
+#[tauri::command]
+pub fn sounds() -> std::collections::HashMap<String, String> {
+    let dir = std::env::current_exe().ok().and_then(|exe| exe.parent().map(|d| d.join("sounds")));
+    sounds_in(dir.as_deref())
+}
+
+fn sounds_in(dir: Option<&Path>) -> std::collections::HashMap<String, String> {
+    dir.and_then(|d| std::fs::read_dir(d).ok())
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|p| p.extension().is_some_and(|x| x.eq_ignore_ascii_case("wav")))
+        .filter_map(|p| Some((p.file_stem()?.to_str()?.to_string(), p.to_str()?.to_string())))
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn lists_only_the_wav_sounds() {
+        let dir = std::env::temp_dir().join(format!("wow-sounds-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for f in ["MenuOpen.wav", "PeonYes1.WAV", "notes.txt"] {
+            std::fs::write(dir.join(f), b"x").unwrap();
+        }
+        let found = sounds_in(Some(&dir));
+        assert_eq!(found.len(), 2);
+        assert!(found["MenuOpen"].ends_with("MenuOpen.wav") && found.contains_key("PeonYes1"));
+        assert!(sounds_in(Some(&dir.join("missing"))).is_empty(), "no folder: no sounds");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn resolves_paths_as_claude_writes_them() {
