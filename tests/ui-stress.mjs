@@ -380,6 +380,48 @@ try {
     return bad;
   });
 
+  await test("Claude's status strip: working line, tip, dial, ponytail, status line; its buttons work (both looks)", async () => {
+    const bad = [];
+    await app.eval('localStorage.clear()');
+    await app.reload();
+    await app.click(`[...document.querySelectorAll('.chat')].find((c) => c.textContent.includes('Spell cooldown'))`);
+    await sleep(1800);
+    const S = `document.querySelector('.view:not([hidden]) .claude-status')`;
+    const has = (sel) => app.eval(`!!${S}.querySelector(${JSON.stringify(sel)})`);
+    const text = (sel) => app.eval(`${S}.querySelector(${JSON.stringify(sel)})?.textContent ?? null`);
+    if ((await text('.st-verb')) !== 'Befuddling…') bad.push(`working line: ${await text('.st-verb')}`);
+    if (!(await has('.st-tip'))) bad.push('no tip');
+    if ((await text('.st-value')) !== '70% terse') bad.push(`dial: ${await text('.st-value')}`);
+    if ((await app.eval(`${S}.querySelectorAll('.st-seg.on').length`)) !== 7) bad.push('dial bar not at 7 of 10');
+    if (!(await text('.st-ponytail'))?.includes('$1.24')) bad.push(`ponytail: ${await text('.st-ponytail')}`);
+    if ((await app.eval(`[...${S}.querySelectorAll('.st-chip')].map((c) => c.textContent).join('|')`)) !== 'Opus 5.5|ctx 18%') bad.push('status line chips');
+    const btn = (label) => `[...${S}.querySelectorAll('button')].find((b) => b.textContent === ${JSON.stringify(label)})`;
+    await app.click(btn('+'));
+    await sleep(900);
+    if ((await text('.st-value')) !== '80% caveman') bad.push(`after +: ${await text('.st-value')}`);
+    await app.click(`${S}.querySelectorAll('.st-seg')[2]`); // 30%: five clicks on −
+    await sleep(2200);
+    if ((await text('.st-value')) !== '30% terse') bad.push(`after the 3rd segment: ${await text('.st-value')}`);
+    await app.click(btn('Details'));
+    await sleep(900);
+    if (!(await has('.st-card'))) bad.push('Details did not open the metrics');
+    if ((await text('.st-card-value')) !== '$1.24') bad.push(`metrics: ${await text('.st-card-value')}`);
+    await app.click(btn('lite'));
+    await sleep(900);
+    if ((await text('.st-level.on')) !== 'lite') bad.push(`level after lite: ${await text('.st-level.on')}`);
+    // Someone else's mod nobody special-cased: shown as its words, its button clickable.
+    const generic = await app.eval(`[...${S}.querySelectorAll('.st-generic .st-word')].map((b) => b.textContent).join(' ')`);
+    if (generic !== 'Pomodoro ⏱ 18:42 left [ pause ] [ skip ]') bad.push(`the unknown mod's row: ${JSON.stringify(generic)}`);
+    await app.click(btn('[ pause ]'));
+    await sleep(900);
+    if (!(await app.eval(`!!${btn('[ resume ]')}`))) bad.push("the unknown mod's button didn't click through");
+    for (const look of ['wow', 'default']) { await setLook(look); await sleep(300); bad.push(...(await fits()).map((p) => `${look}: ${p}`)); }
+    await app.click(btn('Compact'));
+    await sleep(900);
+    if (await has('.st-card')) bad.push('Compact did not close the metrics');
+    return bad;
+  });
+
   await test('middle-click on a chat or a project opens its folder', async () => {
     const bad = [];
     const opened = () => app.eval(`window.__fake.log.filter((l) => l[0] === 'open_link' && l[1]).map((l) => l[1])`);

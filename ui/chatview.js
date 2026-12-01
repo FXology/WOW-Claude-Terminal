@@ -90,6 +90,7 @@ const fileName = (path) => String(path).split(/[\\/]/).pop();
  *   send(pastes): Promise         paste each text into Claude's prompt, then press Enter
  *   keys(seqs): Promise           press keys in turn (Claude's Ctrl+X chords)
  *   suggest(text): Promise        Claude's slash-command suggestions for "/…" ([{ name, desc }]); '' erases (onList(list) is called as the list comes)
+ *   click(at, times): Promise     a mouse click on Claude's screen at [column, row] (its own and mods' buttons)
  *   key(seq): Promise             press a key in Claude's view (Esc to stop)
  *   choose(menu, option): Promise pick an option of the menu on Claude's screen
  * }
@@ -139,8 +140,12 @@ export function chatView(chat, hooks) {
   slash.setAttribute('role', 'listbox');
   slash.setAttribute('aria-label', 'Slash commands');
   slash.hidden = true;
+  // Claude's status as its console shows it around the prompt (read off its screen by the app): the working line, a tip,
+  // the mods' rows (the caveman dial, ponytail's band) and the status line. Their buttons click Claude's own.
+  const status = el('div', 'claude-status');
+  status.hidden = true;
   const dock = el('div', 'dock');
-  dock.append(ask, slash, composer);
+  dock.append(ask, slash, status, composer);
   root.append(scroller, dock);
 
   let files = []; // paths waiting to go with the next message
@@ -470,6 +475,81 @@ export function chatView(chat, hooks) {
       older.disabled = false;
     }
   };
+
+  // ---- Claude's status strip (readStatus in menu.js says what's on its screen) ----
+  let statusSig = '';
+  const click = (at, times = 1) => hooks.click?.(at, times).catch((e) => hooks.notify(String(e), true));
+  // The strip is redrawn as often as Claude's screen changes (many times a second while it works), so a button can be
+  // replaced between press and release and its click lost: these act on the press; Enter/Space still click them.
+  const button = (cls, label, title, onClick) => {
+    const b = el('button', cls, label);
+    b.type = 'button';
+    if (title) b.title = title;
+    b.onpointerdown = (e) => { if (e.button === 0) { e.preventDefault(); onClick(); } };
+    b.onclick = (e) => { if (e.detail === 0) onClick(); }; // the keyboard's click (a mouse's was handled on the press)
+    return b;
+  };
+  const strip = (cls, ...parts) => { const r = el('div', `st-row ${cls}`); r.append(...parts); return r; };
+  // The caveman dial: − and + click its own; a segment steps there (one click per 10%).
+  function dial(c) {
+    const box = el('span', 'st-group st-dial');
+    const bar = el('span', 'st-bar');
+    for (let i = 1; i <= 10; i++) {
+      const seg = button(i * 10 <= (c.level ?? -1) ? 'st-seg on' : 'st-seg', '', `${i * 10}%`, () => {
+        const steps = (i * 10 - (c.level ?? 0)) / 10;
+        if (steps) click(steps > 0 ? c.more : c.less, Math.abs(steps));
+      });
+      seg.setAttribute('aria-label', `Caveman talk ${i * 10}%`);
+      bar.append(seg);
+    }
+    box.append(el('span', 'st-name', 'Caveman'),
+      button('st-btn st-step', '−', 'Talk longer (−10%)', () => click(c.less)), bar,
+      el('span', 'st-value', c.level == null ? 'off' : `${c.level}% ${c.band}`),
+      button('st-btn st-step', '+', 'Talk shorter (+10%)', () => click(c.more)));
+    return box;
+  }
+  // ponytail's band: its level, the numbers, its buttons; opened, the four levels and the metrics as cards.
+  function ponytail(p) {
+    const box = el('span', 'st-group st-ponytail');
+    box.append(el('span', 'st-name', 'ponytail'));
+    if (p.opened) {
+      const levels = el('span', 'st-levels');
+      for (const l of p.levels) levels.append(button(l.current ? 'st-btn st-level on' : 'st-btn st-level', l.label, `ponytail ${l.label}`, () => click(l.at)));
+      box.append(levels);
+    } else {
+      box.append(button('st-btn st-level on', `● ${p.level}`, 'Change ponytail\'s level', () => click(p.levelAt)));
+      for (const s of p.stats) box.append(el('span', 'st-stat', s));
+    }
+    for (const b of p.buttons) box.append(button('st-btn', b.label, b.label === 'Hide' ? 'Hide ponytail\'s band' : `ponytail: ${b.label}`, () => click(b.at)));
+    return box;
+  }
+  function showStatus(s) {
+    const sig = JSON.stringify(s);
+    if (sig === statusSig) return;
+    statusSig = sig;
+    const rows = [];
+    if (s?.working) rows.push(strip('st-working', el('span', 'st-spin'), el('b', 'st-verb', s.working.verb), el('span', 'st-detail', s.working.detail), el('span', 'st-hint', 'Esc stops')));
+    if (s?.tip) rows.push(strip('st-tip', el('span', 'st-tag', 'Tip'), el('span', '', s.tip)));
+    const mods = [s?.caveman && dial(s.caveman), s?.ponytail && ponytail(s.ponytail)].filter(Boolean);
+    if (mods.length) rows.push(strip('st-mods', ...mods));
+    // Anyone's other mods: their row as words, each clickable where it is on Claude's screen ("[ x ]" drawn as keys).
+    for (const row of s?.rows ?? []) {
+      const group = el('span', 'st-group st-generic');
+      for (const t of row) group.append(button(`st-word${t.gap ? ' gap' : ''}${/^\[.*\]$/.test(t.text) ? ' key' : ''}`, t.text, null, () => click(t.at)));
+      rows.push(strip('st-mods', group));
+    }
+    if (s?.ponytail?.opened && s.ponytail.metrics.length) {
+      rows.push(strip('st-metrics', ...s.ponytail.metrics.map((m) => {
+        const card = el('span', 'st-card');
+        card.append(el('span', 'st-card-label', m.label), el('b', 'st-card-value', m.value), el('span', 'st-card-sub', m.sub));
+        return card;
+      })));
+    }
+    if (s?.status?.length) rows.push(strip('st-line', ...s.status.map((t) => el('span', 'st-chip', t))));
+    status.replaceChildren(...rows);
+    status.hidden = !rows.length;
+  }
+
   // ---- The message box ----
   function placeholder() {
     input.placeholder = menu ? 'Pick an answer above first' : state === 'blocked' ? 'Claude is waiting for your reply…' : 'Message Claude…';
@@ -702,6 +782,7 @@ export function chatView(chat, hooks) {
       modeLabel.hidden = !mode;
       modeLabel.textContent = mode;
     },
+    setStatus(next) { showStatus(next); },
     setMenu(next) {
       if (JSON.stringify(next) !== JSON.stringify(menu)) showMenu(next);
     },

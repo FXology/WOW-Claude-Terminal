@@ -5,7 +5,7 @@ import { FitAddon } from './vendor/addon-fit.mjs';
 import { Unicode11Addon } from './vendor/addon-unicode11.mjs';
 import { WebglAddon } from './vendor/addon-webgl.mjs';
 import { chatView } from './chatview.js';
-import { readMenu, readMode, readSlash } from './menu.js';
+import { readMenu, readMode, readSlash, readStatus } from './menu.js';
 import { settings, openSettings } from './settings.js';
 
 const { invoke, Channel, convertFileSrc } = window.__TAURI__.core;
@@ -676,6 +676,7 @@ function show(c) {
       keys: (seqs) => keys(v, seqs),
       prefs: () => settings,
       suggest: (text, onList) => suggestFor(v, text, onList),
+      click: (at, times) => clickAt(v, at, times),
       choose: (menu, option) => choose(v, menu, option),
     });
     box.append(v.chat.el);
@@ -806,6 +807,8 @@ function grayCell(cell) {
 // Diagnostics: the open chat's hidden terminal screen as text, and what counts as typed in its prompt (read-only).
 window.wowScreen = () => { const t = views.get(current)?.term?.term; return t ? screenLines(t) : []; };
 window.wowPrompt = () => { const t = views.get(current)?.term?.term; return t ? typedPrompt(t) : ''; };
+Object.defineProperty(window, '__wowTerm', { get: () => views.get(current)?.term?.term }); // tests: the open chat's hidden terminal
+window.wowKeys = (seqs) => { const v = views.get(current); return v ? keys(v, seqs) : null; }; // tests: raw keys to it
 
 async function keys(v, seqs) {
   const t = v.term?.open ? v.term : reattach(v);
@@ -813,6 +816,19 @@ async function keys(v, seqs) {
   for (const seq of seqs) {
     await write(t, seq);
     await sleep(60);
+  }
+}
+
+// A click on Claude's screen at [column, row] (from 1), as a mouse in its console sends it: "focused" first (Claude
+// asks for focus reports and ignores the mouse until it has taken one in, as a terminal sends when clicked into: a
+// moment, so it goes 300 ms ahead), the pointer moving there, then a press and a release (SGR mouse reports, which its
+// buttons and mods' buttons answer). times: that many, a beat apart.
+async function clickAt(v, [x, y], times = 1) {
+  await keys(v, ['\x1b[I']);
+  await sleep(300);
+  for (let i = 0; i < times; i++) {
+    await keys(v, [`\x1b[<35;${x};${y}M`, `\x1b[<0;${x};${y}M`, `\x1b[<0;${x};${y}m`]);
+    await sleep(140);
   }
 }
 
@@ -890,6 +906,7 @@ function attach(c, v) {
           const lines = screenLines(term);
           v.chat.setMenu(readMenu(lines));
           v.chat.setMode(readMode(lines));
+          v.chat.setStatus(readStatus(lines));
         }, 200);
       });
     }

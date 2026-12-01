@@ -336,3 +336,18 @@
 [data-skin=wow] .chat-project .glyph { width: 6px; height: 6px; }
 [data-skin=wow] .chat-project.icon > .glyph { width: 11px; height: 11px; }
 [data-skin=wow] .list-view button { font-size: 11px; }
+/* Claude's status strip, WoW: dark iron-edged groups, gold names, a gold-filled dial */
+[data-skin=wow] .claude-status { text-shadow: 0 1px 0 #000; }
+[data-skin=wow] .st-group, [data-skin=wow] .st-card, [data-skin=wow] .st-chip { border-radius: 2px; border-color: rgb(138 106 58 / .55); background: rgb(0 0 0 / .5); }
+[data-skin=wow] .st-name { font: 700 12px var(--font-title); letter-spacing: .04em; color: var(--gold); }
+[data-skin=wow] .st-btn { border-radius: 1px; color: var(--amber-text); }
+[data-skin=wow] .st-btn:hover { background: rgb(120 53 15 / .35); }
+[data-skin=wow] .st-step { border-color: rgb(138 106 58 / .6); }
+[data-skin=wow] .st-level.on, [data-skin=wow] .st-working .st-verb, [data-skin=wow] .st-card-value { color: var(--gold); }
+[data-skin=wow] .st-working .st-verb { font-family: var(--font-title); }
+[data-skin=wow] .st-seg { border-radius: 1px; background: rgb(255 255 255 / .1); box-shadow: inset 0 0 0 1px rgb(0 0 0 / .6); }
+[data-skin=wow] .st-seg.on { background: linear-gradient(#ffd36b, #c98a1c); }
+[data-skin=wow] .st-spin { border-color: var(--gold); border-right-color: transparent; }
+[data-skin=wow] .st-word { border-radius: 1px; color: var(--amber-text); }
+[data-skin=wow] .st-word:hover { background: rgb(120 53 15 / .35); }
+[data-skin=wow] .st-word.key { border-color: rgb(138 106 58 / .6); color: var(--gold); }

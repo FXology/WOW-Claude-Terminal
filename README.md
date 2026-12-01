@@ -71,6 +71,20 @@ with the message.
 
 <sub>▶ [HD](docs/media/sendnow.mp4)</sub>
 
+### Claude's status, around the prompt
+
+What Claude's console shows around its prompt is above the message box too, as controls instead of text: the working
+line (with a spinner, the time, tokens and effort), its tip, the rows mods draw there, and your status line. Every
+button in them clicks Claude's own, the way a mouse click in its console would, so mods work from here. Any mod's row
+shows (its words, each clickable, `[ x ]` buttons drawn as keys); two get a richer look: the caveman dial (a slider:
+−, +, or click a segment) and ponytail's band (its level, cost, time and reuse, and its metrics as cards when opened).
+
+| The WoW look | The default look, ponytail opened |
+|---|---|
+| ![The status strip in the WoW look](docs/media/status-wow.png) | ![The status strip in the default look](docs/media/status-default.png) |
+
+<sub>"Pomodoro" here stands for anyone's mod: nothing in the app knows it, and its buttons still work.</sub>
+
 ### Slash commands
 
 Type `/` and Claude's own suggestions appear above the box (its commands, your skills and plugins), as in its

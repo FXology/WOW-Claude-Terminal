@@ -35,6 +35,105 @@ export function readSlash(lines) {
   return out;
 }
 
+// What Claude shows around its prompt besides the prompt: the working line ("✻ Befuddling… (21s · ↓ 1.7k tokens …)"),
+// a tip, mods' rows above it, and the status line under it. Any mod's row comes back as words with their cells
+// (rows), so anyone's setup shows and its buttons can be clicked; two get a richer reading: the caveman dial and
+// ponytail's band (compact or opened). Cells are [column, row] counted from 1, for a mouse click there.
+// shortcut: read off the screen like the menus; what it can't place is still in the Terminal tab.
+const SPIN = /^\s*[✻✶✳✢·*✽✱⏺]\s+([A-Z][\w'-]*…)\s*(?:\((.*)\))?\s*$/;
+const TIP = /^\s*[└⎿]\s+Tip:\s*(.+?)\s*$/;
+const words = (line, y) => [...line.matchAll(/\S+(?: \S+)*/g)].map((m) => ({ text: m[0], at: [m.index + 1, y + 1], w: m[0].length }));
+const center = (t) => [t.at[0] + Math.floor(t.w / 2), t.at[1]];
+// A row as words ("[ x ]" kept whole, as buttons are drawn), each with the cell to click it and whether a gap leads it.
+const rowOf = (line, y) => [...line.matchAll(/\[[^\]]{0,16}\]|\S+/g)].map((m, i, all) => ({
+  text: m[0],
+  at: [m.index + 1 + Math.floor(m[0].length / 2), y + 1],
+  gap: i > 0 && m.index - (all[i - 1].index + all[i - 1][0].length) >= 2,
+}));
+
+export function readStatus(lines) {
+  const p = lines.findLastIndex((l) => /^❯/.test(l));
+  if (p < 1) return null;
+  // The region around the prompt: up from the prompt box's top edge until the conversation (a message of Claude's,
+  // what you said, a tool's output, a finished turn's line), two blank lines in a row, or the working line, its top.
+  const above = [];
+  let blanks = 0;
+  for (let y = p - 2; y >= 0 && y >= p - 30; y--) {
+    const line = lines[y];
+    if (!line.trim()) { if (++blanks >= 2) break; continue; }
+    blanks = 0;
+    if (!TIP.test(line)) {
+      if (/^\s*(❯|⎿|└)/.test(line)) break;
+      if (/^\s*[●⏺]\s/.test(line) && !/^\s*●\s+(off|lite|full|ultra)\b/.test(line) && !/\S {3,}\S/.test(line)) break;
+      if (/^\s*[✻✶✳✢·*✽✱]\s/.test(line) && !SPIN.test(line)) break;
+    }
+    above.push([y, line]);
+    if (SPIN.test(line)) break;
+  }
+  const used = new Set();
+  const out = { working: null, tip: null, caveman: null, ponytail: null, rows: [], status: [] };
+  for (const [y, line] of above) {
+    const m = SPIN.exec(line);
+    if (m && !out.working) { out.working = { verb: m[1], detail: (m[2] ?? '').trim() }; used.add(y); }
+    const tip = TIP.exec(line);
+    if (tip && !out.tip) { out.tip = tip[1]; used.add(y); }
+  }
+  for (const [y, line] of above) {
+    const less = line.search(/\[\s*[−-]\s*\]/);
+    const more = line.search(/\[\s*\+\s*\]/);
+    if (/^\s*Caveman\b/.test(line) && less >= 0 && more > less && !out.caveman) {
+      const pct = /(\d{1,3})%\s+(\S+)/.exec(line.slice(less, more));
+      out.caveman = { level: pct ? Number(pct[1]) : null, band: pct ? pct[2] : 'off', less: [less + 3, y + 1], more: [more + 3, y + 1] };
+      used.add(y);
+    }
+  }
+  // ponytail's band: "● full  $0.17  last $0.17  3s … Review  Audit  Board  Details [-]", or opened: a row of levels and
+  // buttons, then cost / tokens / agent time (/ reuse) under their labels.
+  const BUTTON = /^(?:Copy|Review|Audit|Board|Details|Compact|\[-\])$/;
+  for (const [y, line] of above) {
+    if (out.ponytail) break;
+    const compact = /^\s*●\s+(off|lite|full|ultra)\b/.exec(line);
+    const opened = /^\s*(?:\[ )?off(?: \])?\s+(?:\[ )?lite\b.*\bultra\b/.test(line);
+    if (!compact && !opened) continue;
+    // Runs of single-spaced words split into buttons only when every word is one ("Details [-]"); "last $0.17" stays.
+    const parts = words(line, y).flatMap((t) => {
+      const each = [...t.text.matchAll(/\S+/g)].map((m) => ({ text: m[0], at: [t.at[0] + m.index, t.at[1]], w: m[0].length }));
+      return each.every((s) => BUTTON.test(s.text)) ? each : [t];
+    });
+    const buttons = parts.filter((t) => BUTTON.test(t.text)).map((t) => ({ label: t.text === '[-]' ? 'Hide' : t.text, at: center(t) }));
+    used.add(y);
+    if (compact) {
+      const level = parts.find((t) => t.text.startsWith('●'));
+      out.ponytail = { level: compact[1], levelAt: level && center(level), stats: parts.filter((t) => t !== level && !BUTTON.test(t.text)).map((t) => t.text), buttons, opened: false };
+    } else {
+      const levels = [...line.matchAll(/(\[ )?\b(off|lite|full|ultra)\b( \])?/g)]
+        .filter((m) => m.index < (parts.find((t) => BUTTON.test(t.text))?.at[0] ?? Infinity))
+        .map((m) => ({ label: m[2], current: !!m[1], at: [m.index + (m[1] ? 2 : 0) + 1 + Math.floor(m[2].length / 2), y + 1] }));
+      // Metrics: a row of labels, the values under them, then their details; columns where the labels start.
+      const head = above.find(([hy, l]) => hy > y && /\bcost\b/.test(l) && /\btokens\b/.test(l));
+      const metrics = [];
+      if (head) {
+        const cols = words(head[1], head[0]);
+        const at = (row) => cols.map((c, i) => (row ?? '').slice(c.at[0] - 1, cols[i + 1] ? cols[i + 1].at[0] - 1 : undefined).trim());
+        const values = at(lines[head[0] + 1]);
+        const subs = at(lines[head[0] + 2]);
+        cols.forEach((c, i) => metrics.push({ label: c.text, value: values[i], sub: subs[i] }));
+        for (const k of [0, 1, 2]) used.add(head[0] + k);
+      }
+      out.ponytail = { level: levels.find((l) => l.current)?.label ?? '', levels, buttons, metrics, opened: true };
+    }
+  }
+  // Every other row there (anyone's mods), top to bottom; rules drawn inside a band are left out.
+  out.rows = above.filter(([y, l]) => !used.has(y) && !/^[\s─━═—-]+$/.test(l)).reverse().map(([y, l]) => rowOf(l, y));
+  // The status line under the prompt box (not the mode line, Claude's own).
+  for (let y = p + 2; y < lines.length; y++) {
+    const l = lines[y].trim();
+    if (!l || /shift\+tab to cycle|\? for shortcuts/.test(l)) continue;
+    out.status.push(...l.split(/\s+·\s+/));
+  }
+  return out;
+}
+
 export function readMenu(lines) {
   const options = [];
   lines.forEach((line, i) => {
