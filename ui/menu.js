@@ -14,6 +14,27 @@ export function readMode(lines) {
   return '';
 }
 
+// The slash-command suggestions Claude lists above its prompt while "/…" is typed there: "  ❯ /name   description"
+// (its highlighted one) or "    /name   description", a long description wrapping onto deeply indented lines.
+// [{ name, desc }], nearest the prompt last as on screen; [] when there are none.
+export function readSlash(lines) {
+  const prompt = lines.findLastIndex((l) => /^❯\s\//.test(l)); // \s: Claude puts a no-break space after its ❯
+  if (prompt < 0) return [];
+  const item = /^ {2}(?:❯\s| {2})(\/\S+)\s{2,}(\S.*?)\s*$/;
+  const more = /^ {20,}\S/;
+  let end = prompt - 1;
+  while (end >= 0 && end > prompt - 6 && !item.test(lines[end]) && !more.test(lines[end])) end--;
+  let start = end;
+  while (start > 0 && (item.test(lines[start - 1]) || more.test(lines[start - 1]))) start--;
+  const out = [];
+  for (let i = start; i <= end && i >= 0; i++) {
+    const m = item.exec(lines[i]);
+    if (m) out.push({ name: m[1], desc: m[2] });
+    else if (out.length && more.test(lines[i])) out.at(-1).desc += ` ${lines[i].trim()}`;
+  }
+  return out;
+}
+
 export function readMenu(lines) {
   const options = [];
   lines.forEach((line, i) => {

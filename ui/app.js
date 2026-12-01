@@ -5,7 +5,7 @@ import { FitAddon } from './vendor/addon-fit.mjs';
 import { Unicode11Addon } from './vendor/addon-unicode11.mjs';
 import { WebglAddon } from './vendor/addon-webgl.mjs';
 import { chatView } from './chatview.js';
-import { readMenu, readMode } from './menu.js';
+import { readMenu, readMode, readSlash } from './menu.js';
 
 const { invoke, Channel } = window.__TAURI__.core;
 
@@ -55,6 +55,62 @@ function store(name, value) {
 }
 const colors = stored('projectColors', {});
 const collapsed = new Set(stored('collapsed', []));
+// Project icons: 16×16 silhouettes drawn here, used as a mask so they take the project's color. Same in both looks.
+const svg = (d, rule = 'nonzero') =>
+  `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path fill-rule='${rule}' d='${d}'/></svg>`)}")`;
+const ICON_SETS = {
+  Shapes: {
+    circle: svg('M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2Z'),
+    square: svg('M2.5 2.5h11v11h-11Z'),
+    triangle: svg('M8 1.5 15 14H1Z'),
+    star: svg('M8 1l2.1 4.5 4.9.6-3.6 3.4.9 4.9L8 12l-4.3 2.4.9-4.9L1 6.1l4.9-.6Z'),
+    heart: svg('M8 14.5S1.5 10.4 1.5 5.6A3.3 3.3 0 0 1 8 4.2a3.3 3.3 0 0 1 6.5 1.4c0 4.8-6.5 8.9-6.5 8.9Z'),
+  },
+  Arms: {
+    sword: svg('M8 .5 9.5 2.5V10h-3V2.5ZM3.5 10h9v1.6h-9ZM7.1 11.6h1.8v2.2H7.1ZM8 13.4a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6Z'),
+    shield: svg('M8 1 14 3v4.5c0 3.7-2.6 6.3-6 7.5-3.4-1.2-6-3.8-6-7.5V3Z'),
+    axe: svg('M7.1 1h1.8v14H7.1ZM8.9 2.2c3.4.2 5.2 2.4 5.2 5.3-1.9 0-3.6-.6-5.2-1.7ZM7.1 2.2C3.7 2.4 1.9 4.6 1.9 7.5c1.9 0 3.6-.6 5.2-1.7Z'),
+    hammer: svg('M2 2h10l2 2.2-2 2.3H2ZM6.1 6.5h2.2V15H6.1Z'),
+    potion: svg('M6 1h4v1.2H9.3v3.3l4 6.2a2.2 2.2 0 0 1-1.9 3.3H4.6a2.2 2.2 0 0 1-1.9-3.3l4-6.2V2.2H6Z'),
+    book: svg('M2 2.5c2-.7 4-.5 6 1 2-1.5 4-1.7 6-1V13c-2-.7-4-.5-6 1-2-1.5-4-1.7-6-1ZM7.6 4.2h.8v9h-.8Z', 'evenodd'),
+  },
+  Elements: {
+    flame: svg('M8 15c-3 0-5-2-5-4.8C3 7 6 5.5 6 2.5c2.5 1.5 3 3.5 2.6 5.1.9-.6 1.5-1.6 1.7-2.6 1.7 1.3 2.7 3.2 2.7 5.2C13 13 11 15 8 15Z'),
+    drop: svg('M8 1.5S3 7.2 3 10.2a5 5 0 0 0 10 0C13 7.2 8 1.5 8 1.5Z'),
+    bolt: svg('M9.5 1 3 9h4.2L6.5 15 13 7H8.8Z'),
+    frost: svg('M7.2 1h1.6v14H7.2ZM3.81 2.34 5.19 1.54l7 12.12-1.38.8ZM5.19 14.46l-1.38-.8 7-12.12 1.38.8Z'),
+    leaf: svg('M14 2C6 2 2 6 2.5 13.5 9 14 14 10 14 2ZM3.6 12.9 11 5.5l.6.6-7.4 7.4Z', 'evenodd'),
+    moon: svg('M10.5 1.5a6.5 6.5 0 1 0 4 9.5 5.2 5.2 0 0 1-4-9.5Z'),
+  },
+  Lore: {
+    skull: svg('M8 1.5C4.4 1.5 2 3.9 2 7c0 2 1 3.3 2.3 4v3h7.4v-3c1.3-.7 2.3-2 2.3-4 0-3.1-2.4-5.5-6-5.5ZM5.8 6.2a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8ZM10.2 6.2a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8ZM6.6 11.6h.8V14h-.8ZM8.6 11.6h.8V14h-.8Z', 'evenodd'),
+    crown: svg('M1.5 4.5 5 8l3-5.5L11 8l3.5-3.5-1.5 8H3ZM3 13.3h10V15H3Z'),
+    gem: svg('M4 2h8l3 4-7 9-7-9Z'),
+    eye: svg('M8 3.5C4 3.5 1.5 8 1.5 8S4 12.5 8 12.5 14.5 8 14.5 8 12 3.5 8 3.5ZM8 5.6a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8ZM8 7a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z', 'evenodd'),
+    key: svg('M4.5 4a4 4 0 1 0 3.7 5.5H10V11h1.5V9.5H13v2h1.5v-5H8.2A4 4 0 0 0 4.5 4ZM4.5 6.3a1.7 1.7 0 1 0 0 3.4 1.7 1.7 0 0 0 0-3.4Z', 'evenodd'),
+    tower: svg('M2 15V4h2.4v2h2V4h3.2v2h2V4H14v11H9.5v-3a1.5 1.5 0 0 0-3 0v3Z'),
+  },
+};
+const ICONS = Object.assign({}, ...Object.values(ICON_SETS));
+// A chat's mark at the end of its row: "!" needs you, "?" finished unread, "work" a pickaxe swinging while Claude works.
+// The pickaxe in two parts, so the WoW look can give the head iron and the handle wood.
+const PICKAXE = { handle: svg('M1.23 14.03 9.63 5.63l1.13 1.13-8.4 8.4Z'), head: svg('M1.5 3.5Q15 .5 12.5 14.5 12 3.5 1.5 3.5Z') };
+function mark(kind) {
+  const m = el('span', kind === 'work' ? 'need work' : kind === '?' ? 'need unread' : 'need', kind === 'work' ? '' : kind);
+  for (const [part, icon] of kind === 'work' ? Object.entries(PICKAXE) : []) {
+    const p = el('span', `pick ${part}`);
+    p.style.setProperty('--icon', icon);
+    m.append(p);
+  }
+  m.setAttribute('aria-hidden', 'true'); // the row's title says it
+  return m;
+}
+const icons = stored('projectIcons', {}); // folder key → icon name; none: the look's own square or gem
+function glyph(name) {
+  const g = el('span', 'glyph');
+  if (ICONS[name]) g.style.setProperty('--icon', ICONS[name]);
+  return g;
+}
 // Unread: a chat that finished after you last looked gets a "?" (a quest to turn in). `seen`: per chat, the finish
 // (doneAt) you last saw; null until the first list, which counts as all seen. `marked`: "Mark as unread".
 let seen = stored('seen', null);
@@ -175,7 +231,9 @@ function project(key, group) {
   section.classList.toggle('collapsed', collapsed.has(key));
 
   const swatch = el('button', 'swatch');
-  swatch.title = 'Change color';
+  swatch.classList.toggle('icon', !!ICONS[icons[key]]);
+  swatch.append(glyph(icons[key]));
+  swatch.title = 'Change color (right-click: color and icon)';
   swatch.setAttribute('aria-label', `Change the color of ${folderName(group.cwd)}`);
   swatch.onclick = () => {
     colors[colorKey(group.cwd)] = palette()[(palette().indexOf(projectColor(group.cwd)) + 1) % palette().length];
@@ -198,7 +256,16 @@ function project(key, group) {
     render(true);
   };
   const head = el('div', 'project-head');
-  head.append(swatch, name, el('span', 'count', String(group.chats.length)), add);
+  head.oncontextmenu = (e) => { e.preventDefault(); projectMenu(key, group.cwd, e.clientX, e.clientY); };
+  // Folded: its chats' marks show on the header instead: "!" one needs you, "?" one finished unread, pickaxe one works.
+  const marks = [];
+  if (collapsed.has(key) && !query) {
+    const working = (c) => c.state === 'working' || c.state === 'running';
+    if (group.chats.some((c) => c.state === 'blocked')) marks.push(mark('!'));
+    if (group.chats.some((c) => c.state !== 'blocked' && !working(c) && unread(c))) marks.push(mark('?'));
+    if (group.chats.some(working)) marks.push(mark('work'));
+  }
+  head.append(swatch, name, el('span', 'count', String(group.chats.length)), ...marks, add);
   section.append(head);
 
   if (draft && folderKey(draft.cwd) === key) section.append(newChatBox());
@@ -227,21 +294,17 @@ function chatRow(c) {
   row.classList.toggle('open', views.has(c.id));
   row.title = `${chatName(c)}\n${LABEL[c.state] ?? c.state}\n${c.cwd}`;
   row.append(el('span', 'dot'), el('span', 'chat-name', chatName(c)));
-  // Claude waits for you: a "!" at the row's end, like a quest giver's; finished and not seen yet: a "?".
-  const mark = c.state === 'blocked' ? '!' : unread(c) ? '?' : '';
-  if (mark) {
-    const need = el('span', mark === '!' ? 'need' : 'need unread', mark);
-    need.setAttribute('aria-hidden', 'true'); // the row's title says it
-    row.append(need);
-    if (mark === '?') row.title += '\nfinished, not read yet';
-  }
+  // Claude waits for you: a "!" at the row's end, like a quest giver's; finished and not seen yet: a "?"; working: a pickaxe.
+  const kind = c.state === 'blocked' ? '!' : c.state === 'working' || c.state === 'running' ? 'work' : unread(c) ? '?' : '';
+  if (kind) row.append(mark(kind));
+  if (kind === '?') row.title += '\nfinished, not read yet';
   row.onclick = () => show(c);
   row.oncontextmenu = (e) => { e.preventDefault(); chatMenu(c, e.clientX, e.clientY); };
   return row;
 }
 
-// Right-click on a chat: its folder, stop it, remove it from the list (the conversation is kept either way).
-function chatMenu(c, x, y) {
+// A right-click menu at (x, y); fill(menu, item, close) puts in what it offers.
+function popup(x, y, fill) {
   document.querySelector('.menu')?.remove();
   const menu = el('div', 'menu');
   menu.setAttribute('role', 'menu');
@@ -254,6 +317,56 @@ function chatMenu(c, x, y) {
     menu.append(b);
     return b;
   };
+  fill(menu, item, close);
+  document.body.append(menu);
+  const r = menu.getBoundingClientRect();
+  menu.style.left = `${Math.min(x, innerWidth - r.width - 8)}px`;
+  menu.style.top = `${Math.min(y, innerHeight - r.height - 8)}px`;
+  menu.querySelector('button').focus();
+  setTimeout(() => addEventListener('pointerdown', outside, true));
+  menu.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+}
+
+// Right-click on a project: open its folder, its color (from this look's palette) and its icon.
+function projectMenu(key, cwd, x, y) {
+  popup(x, y, (menu, item, close) => {
+    item('Open folder', () => { close(); invoke('open_link', { target: cwd, cwd: '', reveal: false }).catch((e) => say(String(e), true)); });
+    const swatches = el('div', 'menu-colors');
+    swatches.setAttribute('role', 'group');
+    swatches.setAttribute('aria-label', 'Project color');
+    for (const hex of palette()) {
+      const s = el('button', hex === projectColor(cwd) ? 'menu-color current' : 'menu-color');
+      s.style.setProperty('--chat', hex);
+      s.title = s.ariaLabel = `Color ${hex}`;
+      s.onclick = () => { close(); colors[colorKey(cwd)] = hex; store('projectColors', colors); render(true); };
+      swatches.append(s);
+    }
+    const grid = el('div', 'menu-icons');
+    grid.setAttribute('role', 'group');
+    grid.setAttribute('aria-label', 'Project icon');
+    grid.style.setProperty('--project', projectColor(cwd));
+    for (const [set, list] of Object.entries(ICON_SETS)) {
+      for (const name of set === 'Shapes' ? ['default', ...Object.keys(list)] : Object.keys(list)) {
+        const b = el('button', (icons[key] ?? 'default') === name ? 'menu-icon current' : 'menu-icon');
+        b.classList.toggle('icon', name in ICONS);
+        b.title = b.ariaLabel = `${set}: ${name}`;
+        b.append(glyph(name));
+        b.onclick = () => {
+          close();
+          if (name in ICONS) icons[key] = name; else delete icons[key];
+          store('projectIcons', icons);
+          render(true);
+        };
+        grid.append(b);
+      }
+    }
+    menu.append(el('div', 'menu-label', 'Color'), swatches, el('div', 'menu-label', 'Icon'), grid);
+  });
+}
+
+// Right-click on a chat: its folder, stop it, remove it from the list (the conversation is kept either way).
+function chatMenu(c, x, y) {
+  popup(x, y, (menu, item, close) => {
   item('Open folder',() => { close(); invoke('open_link', { target: c.cwd, cwd: '', reveal: false }).catch((e) => say(String(e), true)); });
   // The chat's color is Claude's own (/color): set it there, so Claude's terminal and this app agree.
   const swatches = el('div', 'menu-colors');
@@ -287,13 +400,7 @@ function chatMenu(c, x, y) {
     remove.dataset.armed = '1';
     remove.textContent = 'Click again to remove';
   }, true);
-  document.body.append(menu);
-  const r = menu.getBoundingClientRect();
-  menu.style.left = `${Math.min(x, innerWidth - r.width - 8)}px`;
-  menu.style.top = `${Math.min(y, innerHeight - r.height - 8)}px`;
-  menu.querySelector('button').focus();
-  setTimeout(() => addEventListener('pointerdown', outside, true));
-  menu.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+  });
 }
 
 // Types /color <name> into the chat (opening it if it isn't): Claude records it, the list picks it up.
@@ -381,6 +488,7 @@ function show(c) {
       send: (pastes, now) => sendTo(v, pastes, now),
       key: (seq) => keys(v, [seq]),
       keys: (seqs) => keys(v, seqs),
+      suggest: (text, onList) => suggestFor(v, text, onList),
       choose: (menu, option) => choose(v, menu, option),
     });
     box.append(v.chat.el);
@@ -422,9 +530,42 @@ async function write(t, data) {
 
 // Each text goes in as one bracketed paste (its new lines stay new lines), then Enter sends the message — or, `now`,
 // Claude's send-now chord (Ctrl+X Ctrl+S), which steers the running turn instead of queueing.
+// Slash suggestions as Claude lists them: while the message box holds "/…", the same is typed into Claude's own
+// prompt (v.mirror, kept in step by backspacing only what changed) and its list is read back off the screen.
+// Typing is one at a time (v.mirroring), so fast typing can't interleave; anything sent first erases the mirror.
+// The list is read three times (Claude fills it in over about a second), each only if the prompt still holds this text.
+function suggestFor(v, text, onList) {
+  const typed = v.mirroring = (v.mirroring ?? Promise.resolve()).then(async () => {
+    const t = v.term?.open ? v.term : reattach(v);
+    await t.ready;
+    const prev = v.mirror ?? '';
+    if (!prev && text) await clearPrompt(t, v);
+    let same = 0;
+    while (same < prev.length && same < text.length && prev[same] === text[same]) same++;
+    if (prev.length > same || text.length > same) await write(t, '\x7f'.repeat(prev.length - same) + text.slice(same));
+    v.mirror = text;
+  }).catch(() => {});
+  if (text) {
+    typed.then(async () => {
+      for (const ms of [150, 300, 700]) {
+        await sleep(ms);
+        if (v.mirror !== text) return;
+        onList(readSlash(screenLines(v.term.term)));
+      }
+    });
+  }
+  return typed;
+}
+
 async function sendTo(v, pastes, now = false) {
   const t = v.term?.open ? v.term : reattach(v);
   await t.ready;
+  await v.mirroring;
+  if (v.mirror) { // the "/…" typed for suggestions: gone before the message goes
+    await write(t, '\x7f'.repeat(v.mirror.length));
+    v.mirror = '';
+    await sleep(80);
+  }
   await clearPrompt(t, v);
   for (const text of pastes) {
     await write(t, `\x1b[200~${text.replace(/\r?\n/g, '\r')}\x1b[201~`);

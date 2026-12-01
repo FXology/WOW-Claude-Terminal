@@ -88,6 +88,8 @@ const fileName = (path) => String(path).split(/[\\/]/).pop();
  *   notify(text, error),
  *   onTerminal(),                 show Claude's own terminal view
  *   send(pastes): Promise         paste each text into Claude's prompt, then press Enter
+ *   keys(seqs): Promise           press keys in turn (Claude's Ctrl+X chords)
+ *   suggest(text): Promise        Claude's slash-command suggestions for "/…" ([{ name, desc }]); '' erases (onList(list) is called as the list comes)
  *   key(seq): Promise             press a key in Claude's view (Esc to stop)
  *   choose(menu, option): Promise pick an option of the menu on Claude's screen
  * }
@@ -115,19 +117,24 @@ export function chatView(chat, hooks) {
   stop.title = 'Stop what Claude is doing (Esc in its terminal)';
   const sendNow = el('button', 'send-now', 'Send now');
   sendNow.type = 'button';
-  sendNow.title = 'Interrupt Claude and send this now; it carries on from your message (Ctrl+Enter, or Ctrl+X Ctrl+S)';
+  sendNow.title = 'Interrupt Claude and send this now; it carries on from your message (Shift+Enter, or Ctrl+X Ctrl+S)';
   const send = el('button', 'send', 'Send');
   send.type = 'submit';
   const row = el('div', 'composer-row');
-  row.append(input, stop, sendNow, send);
+  row.append(input, stop, send, sendNow);
   const hint = el('div', 'composer-hint');
   const modeLabel = el('span', 'mode-label'); // Claude's permission mode, read off its screen
   modeLabel.hidden = true;
-  hint.append(modeLabel, el('span', '', 'Enter send · Shift+Enter new line · Ctrl+Enter send now · Shift+Tab mode · paste or drop files'));
+  hint.append(modeLabel, el('span', '', 'Enter send · Shift+Enter send now · Ctrl+Enter new line · Shift+Tab mode · paste or drop files'));
   hint.title = 'Claude Code shortcuts work here: Ctrl+X Ctrl+S send now, Ctrl+X Enter queue, Ctrl+C or Esc stop, Shift+Tab permission mode';
   composer.append(chips, row, hint);
+  // Slash commands: "/…" in the box lists Claude's own suggestions above it (↑↓ pick, Tab completes, Enter runs).
+  const slash = el('div', 'slash');
+  slash.setAttribute('role', 'listbox');
+  slash.setAttribute('aria-label', 'Slash commands');
+  slash.hidden = true;
   const dock = el('div', 'dock');
-  dock.append(ask, composer);
+  dock.append(ask, slash, composer);
   root.append(scroller, dock);
 
   let files = []; // paths waiting to go with the next message
@@ -247,7 +254,8 @@ export function chatView(chat, hooks) {
       return el('pre', 'command-output', text.replace(/<[^>]+>/g, '').trim());
     }
     if (/^\[Request interrupted/.test(text)) return el('div', 'notice', 'Stopped');
-    return markdown(text, true);
+    // Claude Code wraps a long paste in <pasted_content id=…> tags: show the text, not the wrapper.
+    return markdown(text.replace(/<\/?pasted_content[^>]*>\n?/g, '').trim(), true);
   }
 
   function diff(before, after) {
@@ -477,6 +485,10 @@ export function chatView(chat, hooks) {
       return;
     }
     send.disabled = sendNow.disabled = true;
+    clearTimeout(slashTimer);
+    slashSeq++; // a list still coming is for text that's gone
+    showPicks([]);
+    mirrored = false; // sending erases it
     try {
       // Claude turns each file path into "[Image #1]"-style text: a space keeps the message apart from it.
       await hooks.send([...files, files.length && text ? ` ${text}` : text].filter(Boolean), now);
@@ -494,12 +506,69 @@ export function chatView(chat, hooks) {
   }
 
   composer.onsubmit = (e) => { e.preventDefault(); submit(); };
+
+  let picks = [];
+  let picked = 0;
+  let slashTimer = 0;
+  let slashSeq = 0;
+  let mirrored = false; // Claude's prompt holds the "/…" typed for suggestions
+  function showPicks(list) {
+    picks = list;
+    picked = Math.min(picked, Math.max(0, list.length - 1));
+    slash.hidden = !list.length;
+    slash.replaceChildren(...list.map((p, i) => {
+      const b = el('button', i === picked ? 'slash-item picked' : 'slash-item');
+      b.type = 'button';
+      b.setAttribute('role', 'option');
+      b.setAttribute('aria-selected', String(i === picked));
+      b.append(el('span', 'slash-name', p.name), el('span', 'slash-desc', p.desc));
+      b.title = `${p.name}  ${p.desc}`;
+      b.onpointerdown = (e) => e.preventDefault(); // the box keeps the focus
+      b.onclick = () => { picked = i; usePick(true); };
+      return b;
+    }));
+  }
+  function updateSlash() {
+    clearTimeout(slashTimer);
+    const text = /^\/\S*$/.test(input.value) ? input.value : '';
+    if (!text) showPicks([]);
+    if (!text && !mirrored) return;
+    mirrored = !!text;
+    slashTimer = setTimeout(() => {
+      const seq = ++slashSeq;
+      let first = true;
+      hooks.suggest(text, (list) => {
+        if (seq !== slashSeq) return; // for text that has changed since
+        if (first) picked = 0;
+        first = false;
+        showPicks(list);
+      });
+    }, text ? 90 : 0);
+  }
+  function usePick(run) {
+    const p = picks[picked];
+    if (!p) return;
+    input.value = run ? p.name : `${p.name} `; // Tab: the command, then its arguments if it takes any
+    grow();
+    showPicks([]);
+    if (run) submit(); else updateSlash();
+  }
   // Claude Code's own shortcuts, as in its terminal. Ctrl+X starts a chord (as Claude's does) unless text is selected,
   // where it cuts as usual; Ctrl+C interrupts only while Claude works (at an idle prompt, twice, Claude would exit).
   let chord = 0;
   const pass = (seqs) => hooks.keys(seqs).catch((err) => hooks.notify(String(err), true));
   const ctrlCode = (key) => (/^[a-z]$/i.test(key) ? String.fromCharCode(key.toLowerCase().charCodeAt(0) - 96) : null);
   input.addEventListener('keydown', (e) => {
+    if (picks.length && !slash.hidden) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        picked = (picked + (e.key === 'ArrowDown' ? 1 : picks.length - 1)) % picks.length;
+        return showPicks(picks);
+      }
+      if (e.key === 'Tab' && !e.shiftKey) { e.preventDefault(); return usePick(false); }
+      if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.isComposing) { e.preventDefault(); return usePick(true); }
+      if (e.key === 'Escape') { e.preventDefault(); return showPicks([]); }
+    }
     const ctrl = e.ctrlKey && !e.altKey && !e.metaKey;
     const selected = input.selectionStart !== input.selectionEnd;
     if (chord && Date.now() - chord < 3000 && (ctrl || e.key === 'Enter')) {
@@ -513,13 +582,18 @@ export function chatView(chat, hooks) {
     }
     if (!['Control', 'Shift', 'Alt'].includes(e.key)) chord = 0;
     if (ctrl && e.key.toLowerCase() === 'x' && !selected) { e.preventDefault(); chord = Date.now(); return; }
-    if (ctrl && e.key === 'Enter') { e.preventDefault(); return submit(true); }
+    if (ctrl && e.key === 'Enter') { // new line (Shift+Enter is send now)
+      e.preventDefault();
+      input.setRangeText('\n', input.selectionStart, input.selectionEnd, 'end');
+      return grow();
+    }
+    if (e.shiftKey && !e.ctrlKey && !e.altKey && e.key === 'Enter' && !e.isComposing) { e.preventDefault(); return submit(true); }
     if (ctrl && e.key.toLowerCase() === 'c' && !selected && (state === 'working' || state === 'running')) { e.preventDefault(); return pass(['\x03']); }
     if (e.shiftKey && e.key === 'Tab') { e.preventDefault(); return pass(['\x1b[Z']); }
     if (e.key === 'Escape' && (menu || state === 'working' || state === 'running')) { e.preventDefault(); return pass(['\x1b']); }
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); submit(); }
   });
-  input.addEventListener('input', grow);
+  input.addEventListener('input', () => { grow(); updateSlash(); });
   input.addEventListener('paste', (e) => {
     const images = [...(e.clipboardData?.items ?? [])].filter((i) => i.type.startsWith('image/')).map((i) => i.getAsFile());
     if (!images.length) return; // text pastes as usual

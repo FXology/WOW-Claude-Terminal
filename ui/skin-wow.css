@@ -62,10 +62,25 @@
 /* Content keeps clear of the board's iron edges */
 [data-skin=wow] #sidebar > header { height: 40px; padding: 0 2px 0 10px; border-bottom: 1px solid rgb(138 106 58 / .6); }
 [data-skin=wow] .title { font: 700 16px var(--font-title); letter-spacing: .05em; text-transform: none; color: var(--gold); text-shadow: 0 1px 2px #000, 0 0 10px rgb(255 209 0 / .25); }
-[data-skin=wow] .project-head { padding: 0 4px 0 10px; }
+/* A project's title panel: a dark band under a gold rule that fades out, its emblem in an iron socket */
+[data-skin=wow] .project-head {
+  height: 32px; margin: 0 2px 4px; padding: 0 4px 0 6px;
+  background: linear-gradient(90deg, rgb(0 0 0 / .5), rgb(0 0 0 / .15) 80%, transparent);
+  border-bottom: 1px solid; border-image: linear-gradient(90deg, rgb(214 170 84 / .75), transparent 92%) 1;
+}
 [data-skin=wow] .project-name { font: 700 14px var(--font-title); letter-spacing: .05em; text-shadow: 0 1px 0 #000, 0 0 3px rgb(0 0 0 / .8); }
-/* A gem, not a checkbox */
-[data-skin=wow] .swatch { width: 8px; height: 8px; margin: 0 1px; border-radius: 1px; transform: rotate(45deg); box-shadow: 0 0 0 1px #000, 0 0 6px color-mix(in srgb, var(--project) 55%, transparent); }
+/* The emblem: the project's icon, or a gem (not a checkbox), in a round iron socket with a gold rim */
+[data-skin=wow] .swatch {
+  width: 22px; height: 22px; margin: 0; border-radius: 50%;
+  background: radial-gradient(circle at 50% 30%, #3b2d1d, #0d0906 72%);
+  box-shadow: 0 0 0 1px #000, inset 0 0 0 1.5px #9a7536, inset 0 0 5px #000, 0 0 8px color-mix(in srgb, var(--project) 30%, transparent);
+}
+[data-skin=wow] .glyph { width: 7px; height: 7px; border-radius: 1px; transform: rotate(45deg); box-shadow: 0 0 6px color-mix(in srgb, var(--project) 70%, transparent); }
+[data-skin=wow] .icon > .glyph { width: 13px; height: 13px; border-radius: 0; transform: none; box-shadow: none; }
+[data-skin=wow] .menu-label { font: 700 10px var(--font-ui); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+[data-skin=wow] .menu-icon { border-radius: 0; }
+[data-skin=wow] .menu-icon:hover, [data-skin=wow] .menu-icon:focus-visible { background: rgb(120 53 15 / .3); }
+[data-skin=wow] .menu-icon.current { box-shadow: inset 0 0 0 1px var(--gold); }
 /* Each chat on its own plank: one board of the card (plank.webp, mirrored to tile), under a 45% dark scrim and a hard
    black text shadow so the name reads over the grain (a 30% scrim isn't enough on textures), with a nail at each end. */
 [data-skin=wow] .chat {
@@ -101,6 +116,13 @@
 }
 @keyframes need-bob { 50% { transform: translateY(-2px); } }
 [data-skin=wow] .need.unread { animation: none; } /* "?" waits calmly; only "!" (needs you) bobs */
+/* Working: a pickaxe (drawn here), iron head and wooden handle, swinging from the grip; outlined by its wrapper's filter */
+[data-skin=wow] .need.work { width: 18px; height: 18px; margin-right: 6px; transform-origin: 12% 90%; animation: pick-swing 1.1s ease-in-out infinite;
+  filter: drop-shadow(0 0 .6px #000) drop-shadow(0 0 .6px #000) drop-shadow(0 1px 0 #000); }
+[data-skin=wow] .pick.handle { background: linear-gradient(#a0703c, #6b4320); }
+[data-skin=wow] .pick.head { background: linear-gradient(135deg, #fbf6e8, #b9b2a3 60%, #8d877c); }
+@keyframes pick-swing { 0%, 100% { transform: rotate(-16deg); } 45% { transform: rotate(10deg); } }
+@media (prefers-reduced-motion: reduce) { [data-skin=wow] .need.work { animation: none; } }
 @media (prefers-reduced-motion: reduce) { [data-skin=wow] .need { animation: none; } }
 /* Search: the kit's riveted iron input frame (input-frame.webp 2048×400, border 72, scale 0.125; rivets repeat). */
 [data-skin=wow] .search { padding: 8px 2px 6px 4px; }
@@ -128,19 +150,13 @@
   border-radius: 0; color: var(--amber-text); font-family: var(--font-title); font-weight: 700; letter-spacing: .04em;
   text-shadow: 0 1px 2px #000, 0 0 8px rgb(251 191 36 / .35);
 }
-/* button-bg-with-frame.webp 2048×512: iron end caps 140 wide, rims 70 (with the image's clear margin). Scale 0.08. */
-[data-skin=wow] .send {
-  height: 42px; padding: 0 20px; border-style: solid; border-color: transparent; border-width: 6px 11px;
-  border-image: url(wow/button-bg-with-frame.webp) 70 140 fill / 6px 11px stretch; color: var(--gold);
-}
-[data-skin=wow] .send:hover, [data-skin=wow] .older:hover, [data-skin=wow] #new-chat:hover { filter: brightness(1.2); }
-[data-skin=wow] .send:disabled { filter: grayscale(1) brightness(.65); opacity: 1; }
-/* Stop: the same button turned red, as the kit's destructive badge does */
-[data-skin=wow] .stop { height: 40px; padding: 0 16px; color: #fff; filter: hue-rotate(150deg) saturate(1.3); }
+/* Stop, Send, Send now: one button, one size, side by side; Send's text gold, Stop turned red (the kit's destructive) */
+[data-skin=wow] .send, [data-skin=wow] .stop, [data-skin=wow] .send-now { height: 36px; width: 112px; padding: 0; font-size: 13px; }
+[data-skin=wow] .send { color: var(--gold); }
+[data-skin=wow] .send:hover, [data-skin=wow] .send-now:hover, [data-skin=wow] .older:hover, [data-skin=wow] #new-chat:hover { filter: brightness(1.2); }
+[data-skin=wow] .send:disabled, [data-skin=wow] .send-now:disabled { filter: grayscale(1) brightness(.65); opacity: 1; }
+[data-skin=wow] .stop { color: #fff; filter: hue-rotate(150deg) saturate(1.3); }
 [data-skin=wow] .stop:hover { filter: hue-rotate(150deg) saturate(1.3) brightness(1.2); }
-/* Send now: the plain blue button, between red Stop and the framed Send */
-[data-skin=wow] .send-now { height: 40px; padding: 0 16px; }
-[data-skin=wow] .send-now:hover { filter: brightness(1.2); }
 [data-skin=wow] #new-chat { height: 30px; padding: 0 10px; font-size: 13px; }
 [data-skin=wow] .older { height: 30px; padding: 0 16px; font-size: 12px; }
 
@@ -252,10 +268,14 @@
 [data-skin=wow] .ask-terminal { color: #c9b48a; font-family: var(--font-title); }
 
 /* ---- Right-click menu: the kit's dropdown ---- */
-[data-skin=wow] .menu {
+[data-skin=wow] .menu, [data-skin=wow] .slash {
   padding: 4px 0; border: 12px solid transparent; border-image: url(wow/textarea-bg.webp) 76 fill / 12px round;
   background: none; border-radius: 0; box-shadow: 0 10px 28px rgb(0 0 0 / .6);
 }
+[data-skin=wow] .slash-item { border-radius: 0; }
+[data-skin=wow] .slash-item.picked, [data-skin=wow] .slash-item:hover { background: rgb(120 53 15 / .35); }
+[data-skin=wow] .slash-name { color: var(--gold); text-shadow: 0 1px 0 #000; }
+[data-skin=wow] .slash-desc { color: var(--muted); }
 [data-skin=wow] .menu-item { padding: 7px 14px; border-radius: 0; font: 600 13px var(--font-ui); color: var(--amber-text); }
 [data-skin=wow] .menu-color { border-radius: 1px; transform: rotate(45deg) scale(.85); }
 [data-skin=wow] .menu-item:hover, [data-skin=wow] .menu-item:focus-visible { background: rgb(120 53 15 / .3); }
