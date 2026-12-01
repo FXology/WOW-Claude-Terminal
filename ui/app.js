@@ -273,8 +273,9 @@ function matches(c) {
   return query.toLowerCase().split(/\s+/).filter(Boolean).every((w) => hay.includes(w));
 }
 
-// Folding rolls a project's chats up like a heavy sheet: a small tug, then up, faster and faster. Opening unrolls them:
-// slow, then falling, a thud and a small rebound. The WoW look draws the roll's rod at the moving edge (.rolling).
+// Folding rolls a project's chats up like a heavy sheet, opening unrolls them: one smooth glide, slow to start and
+// slow to land, never reversing (a rebound read as jitter). The roll's rod rides the moving edge (.rolling): it comes
+// in with the sheet and fades as the sheet lands (--rod, animated with the height).
 function toggleFold(key) {
   if (rolling) return;
   const list = () => [...document.querySelectorAll('#projects > .project')].find((s) => s.dataset.key === key)?.querySelector(':scope > .chats');
@@ -289,20 +290,19 @@ function toggleFold(key) {
     if (!box || still) return;
     const h = box.offsetHeight;
     roll(box, [
-      { height: '0px', easing: 'cubic-bezier(.5, 0, .9, .6)' },
-      { height: `${h}px`, offset: 0.82, easing: 'ease-out' },
-      { height: `${Math.max(0, h - 7)}px`, offset: 0.91, easing: 'ease-in' },
-      { height: `${h}px` },
-    ], Math.min(1000, 420 + h * 0.8)).then(() => render());
+      { height: '0px', '--rod': 1, easing: 'cubic-bezier(.45, 0, .25, 1)' },
+      { height: `${h}px`, '--rod': 1, offset: 0.86, easing: 'ease-out' },
+      { height: `${h}px`, '--rod': 0 },
+    ], Math.min(1150, 480 + h * 0.75)).then(() => render());
   } else {
     const box = list();
     if (!box || still) return fold();
     const h = box.offsetHeight;
     roll(box, [
-      { height: `${h}px`, easing: 'ease-out' },
-      { height: `${h + 4}px`, offset: 0.12, easing: 'cubic-bezier(.55, 0, .85, .4)' },
-      { height: '0px' },
-    ], Math.min(750, 300 + h * 0.6), 'forwards').then(fold);
+      { height: `${h}px`, '--rod': 0, easing: 'cubic-bezier(.55, 0, .45, 1)' },
+      { '--rod': 1, offset: 0.14 },
+      { height: '0px', '--rod': 1 },
+    ], Math.min(850, 360 + h * 0.55), 'forwards').then(fold);
   }
 }
 
