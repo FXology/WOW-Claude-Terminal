@@ -6,7 +6,7 @@ import { Unicode11Addon } from './vendor/addon-unicode11.mjs';
 import { WebglAddon } from './vendor/addon-webgl.mjs';
 import { chatView } from './chatview.js';
 import { readMenu, readMode, readSlash, readStatus } from './menu.js';
-import { settings, openSettings } from './settings.js';
+import { settings, openSettings, save as saveSettings } from './settings.js';
 
 const { invoke, Channel, convertFileSrc } = window.__TAURI__.core;
 
@@ -675,6 +675,7 @@ function show(c) {
       key: (seq) => keys(v, [seq]),
       keys: (seqs) => keys(v, seqs),
       prefs: () => settings,
+      setPref: (key, value) => { settings[key] = value; saveSettings(); applySettings(); },
       suggest: (text, onList) => suggestFor(v, text, onList),
       click: (at, times) => clickAt(v, at, times),
       choose: (menu, option) => choose(v, menu, option),

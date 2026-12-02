@@ -422,6 +422,33 @@ try {
     return bad;
   });
 
+  await test("Hide extras: only the working line stays, remembered after a restart, Show brings them back", async () => {
+    const bad = [];
+    const S = `document.querySelector('.view:not([hidden]) .claude-status')`;
+    const T = `document.querySelector('.view:not([hidden]) .extras-toggle')`;
+    const shown = () => app.eval(`[...${S}.querySelectorAll('.st-row')].map((r) => r.classList[1]).join(' ')`);
+    const open = async () => {
+      await app.click(`[...document.querySelectorAll('.chat')].find((c) => c.textContent.includes('Spell cooldown'))`);
+      await sleep(1800);
+    };
+    await app.eval('localStorage.clear()');
+    await app.reload();
+    await open();
+    if ((await app.eval(`${T}.textContent`)) !== 'Hide extras') bad.push(`toggle reads ${await app.eval(`${T}.textContent`)}`);
+    await app.click(T);
+    await sleep(400);
+    if ((await shown()) !== 'st-working') bad.push(`hidden, still shows: ${await shown()}`);
+    if (!/^Show extras \(\d+\)$/.test(await app.eval(`${T}.textContent`))) bad.push(`toggle reads ${await app.eval(`${T}.textContent`)}`);
+    if ((await app.eval(`JSON.parse(localStorage.getItem('settings')).extras`)) !== false) bad.push('not saved');
+    await app.reload();
+    await open();
+    if ((await shown()) !== 'st-working') bad.push(`after a restart: ${await shown()}`);
+    await app.click(T);
+    await sleep(400);
+    if (!(await shown()).includes('st-tip') || !(await shown()).includes('st-line')) bad.push(`shown again: ${await shown()}`);
+    return bad;
+  });
+
   await test('middle-click on a chat or a project opens its folder', async () => {
     const bad = [];
     const opened = () => app.eval(`window.__fake.log.filter((l) => l[0] === 'open_link' && l[1]).map((l) => l[1])`);

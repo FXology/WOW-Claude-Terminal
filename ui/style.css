@@ -358,6 +358,8 @@ main { display: flex; flex-direction: column; min-width: 0; container: main / in
 .stop:hover { background: color-mix(in srgb, var(--failed) 32%, transparent); }
 .composer-hint { display: flex; gap: 8px; align-items: center; margin-top: 4px; font-size: 11px; color: var(--muted); }
 .composer-hint > span:last-child { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.extras-toggle { flex: none; margin-left: auto; padding: 0 6px; border-radius: 4px; font-size: 11px; color: var(--muted); }
+.extras-toggle:hover { color: var(--text); background: var(--panel-hover); }
 .mode-label { flex: none; padding: 0 6px; border-radius: 4px; color: var(--needs); background: color-mix(in srgb, var(--needs) 14%, transparent); }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chips:not(:empty) { margin-bottom: 6px; }

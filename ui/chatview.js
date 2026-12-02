@@ -132,7 +132,12 @@ export function chatView(chat, hooks) {
     hintText.textContent = `${keys} · Shift+Enter send now · Shift+Tab mode · paste or drop files`;
   };
   fillHint();
-  hint.append(modeLabel, hintText);
+  // Hides or shows Claude's extras (tip, mods' rows, status line); there only while Claude's screen has some.
+  const extrasToggle = el('button', 'extras-toggle');
+  extrasToggle.type = 'button';
+  extrasToggle.hidden = true;
+  extrasToggle.onclick = () => hooks.setPref?.('extras', !extrasOn());
+  hint.append(modeLabel, hintText, extrasToggle);
   hint.title = 'Claude Code shortcuts work here: Ctrl+X Ctrl+S send now, Ctrl+X Enter queue, Ctrl+C or Esc stop, Shift+Tab permission mode';
   composer.append(chips, row, hint);
   // Slash commands: "/…" in the box lists Claude's own suggestions above it (↑↓ pick, Tab completes, Enter runs).
@@ -478,6 +483,8 @@ export function chatView(chat, hooks) {
 
   // ---- Claude's status strip (readStatus in menu.js says what's on its screen) ----
   let statusSig = '';
+  let lastStatus = null;
+  const extrasOn = () => hooks.prefs?.().extras !== false;
   const click = (at, times = 1) => hooks.click?.(at, times).catch((e) => hooks.notify(String(e), true));
   // The strip is redrawn as often as Claude's screen changes (many times a second while it works), so a button can be
   // replaced between press and release and its click lost: these act on the press; Enter/Space still click them.
@@ -524,9 +531,17 @@ export function chatView(chat, hooks) {
     return box;
   }
   function showStatus(s) {
-    const sig = JSON.stringify(s);
+    const on = extrasOn();
+    const sig = JSON.stringify([s, on]);
     if (sig === statusSig) return;
     statusSig = sig;
+    lastStatus = s;
+    // All but the working line is extra: counted for the toggle, drawn only while it's on.
+    const extras = (s?.tip ? 1 : 0) + (s?.caveman ? 1 : 0) + (s?.ponytail ? 1 : 0) + (s?.rows?.length ?? 0) + (s?.status?.length ? 1 : 0);
+    extrasToggle.hidden = !extras;
+    extrasToggle.textContent = on ? 'Hide extras' : 'Show extras (' + extras + ')';
+    extrasToggle.title = on ? 'Hide the tip, mods\' rows and status line (also in Settings → Message box)' : 'Show Claude\'s tip, mods\' rows and status line';
+    if (!on) s = s && { working: s.working };
     const rows = [];
     if (s?.working) rows.push(strip('st-working', el('span', 'st-spin'), el('b', 'st-verb', s.working.verb), el('span', 'st-detail', s.working.detail), el('span', 'st-hint', 'Esc stops')));
     if (s?.tip) rows.push(strip('st-tip', el('span', 'st-tag', 'Tip'), el('span', '', s.tip)));
@@ -764,7 +779,7 @@ export function chatView(chat, hooks) {
   placeholder();
   return {
     el: root,
-    refreshHint: fillHint,
+    refreshHint() { fillHint(); showStatus(lastStatus); }, // after a settings change
     setState(next) {
       state = next;
       root.dataset.state = next ?? ''; // a tool call spins only while the chat works
