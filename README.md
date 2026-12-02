@@ -73,11 +73,15 @@ with the message.
 
 ### Claude's status, around the prompt
 
-What Claude's console shows around its prompt is above the message box too, as controls instead of text: the working
-line (with a spinner, the time, tokens and effort), its tip, the rows mods draw there, and your status line. Every
-button in them clicks Claude's own, the way a mouse click in its console would, so mods work from here. Any mod's row
-shows (its words, each clickable, `[ x ]` buttons drawn as keys); two get a richer look: the caveman dial (a slider:
-−, +, or click a segment) and ponytail's band (its level, cost, time and reuse, and its metrics as cards when opened).
+What Claude's console shows around its prompt is here too, placed the way the Claude desktop app's Code tab places it:
+the working line last in the conversation (the verb shimmering, then the time, tokens and "Thinking"; the whole line on
+hover), the rows mods draw as bands stacked on the message box, and under the box the permission mode as a button
+(a click is Shift+Tab) with your status line on the right (a percentage gets a small ring). Claude's tips are left out,
+as the desktop app leaves them out. Every button in the bands clicks Claude's own, the way a mouse click in its console
+would, so mods work from here. Any mod's row shows (its words, each clickable, `[ x ]` buttons drawn as keys); two get a
+richer look: the caveman dial (a slider: −, +, or click a segment) and ponytail's band (its level, cost, time and reuse,
+and its metrics as cards when opened). **Hide extras** under the box (or Settings → Message box) keeps only the working
+line.
 
 | The WoW look | The default look, ponytail opened |
 |---|---|
@@ -127,6 +131,7 @@ Esc clears it.
 | Sounds folder | Where the app looks for them, how many it found, and a button to open it |
 | Enter | Sends (Ctrl+Enter: new line), or new line (Ctrl+Enter sends). Shift+Enter always sends now |
 | Slash suggestions | On or off (to read them the app types the `/…` into Claude's prompt) |
+| Claude's extras | Mods' bands and the status line, on or off (the working line always shows); also **Hide extras** under the box |
 | Refresh every | How often the chat list is read: 2, 4, 10 or 30 s |
 | Layout → Reset | Forgets the order, folds, project colors and icons |
 

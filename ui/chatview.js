@@ -82,6 +82,9 @@ function fileLink(path) {
 
 const fileName = (path) => String(path).split(/[\\/]/).pop();
 
+// Claude's mode line ("auto mode on"; "manual" when it shows none), named as the desktop app's mode button names it.
+const MODES = { manual: 'Manual', 'auto mode on': 'Auto mode', 'accept edits on': 'Accept edits', 'plan mode on': 'Plan mode', 'bypass permissions on': 'Bypass permissions' };
+
 /**
  * @param chat { id, sessionId, cwd, state }
  * @param hooks {
@@ -102,6 +105,9 @@ export function chatView(chat, hooks) {
   const list = el('div', 'messages');
   older.hidden = true;
   scroller.append(older, list);
+  // Claude's working line, kept last in the conversation (before anything queued), as the desktop app draws it.
+  const working = el('div', 'working-line');
+  working.hidden = true;
 
   // What Claude asks on its screen (a question, a permission): its options as buttons.
   const ask = el('div', 'ask');
@@ -124,20 +130,27 @@ export function chatView(chat, hooks) {
   const row = el('div', 'composer-row');
   row.append(input, stop, send, sendNow);
   const hint = el('div', 'composer-hint');
-  const modeLabel = el('span', 'mode-label'); // Claude's permission mode, read off its screen
-  modeLabel.hidden = true;
-  const hintText = el('span');
+  // Claude's permission mode, read off its screen, as a button under the box like the desktop app's (a click = Shift+Tab).
+  const modeBtn = el('button', 'mode-btn');
+  modeBtn.type = 'button';
+  modeBtn.hidden = true;
+  modeBtn.title = 'Permission mode: click (or Shift+Tab) for the next one';
+  modeBtn.onclick = () => hooks.key?.('\x1b[Z')?.catch((e) => hooks.notify(String(e), true));
+  const hintText = el('span', 'hint-keys');
+  // Claude's status line (model, context…), at the right of the row as the desktop app shows the model and usage.
+  const statusLine = el('span', 'status-line');
+  statusLine.hidden = true;
   const fillHint = () => { // follows Settings → Enter
     const keys = hooks.prefs?.().enterKey === 'newline' ? 'Ctrl+Enter send · Enter new line' : 'Enter send · Ctrl+Enter new line';
     hintText.textContent = `${keys} · Shift+Enter send now · Shift+Tab mode · paste or drop files`;
   };
   fillHint();
-  // Hides or shows Claude's extras (tip, mods' rows, status line); there only while Claude's screen has some.
+  // Hides or shows Claude's extras (mods' bands, status line); there only while Claude's screen has some.
   const extrasToggle = el('button', 'extras-toggle');
   extrasToggle.type = 'button';
   extrasToggle.hidden = true;
   extrasToggle.onclick = () => hooks.setPref?.('extras', !extrasOn());
-  hint.append(modeLabel, hintText, extrasToggle);
+  hint.append(modeBtn, hintText, statusLine, extrasToggle);
   hint.title = 'Claude Code shortcuts work here: Ctrl+X Ctrl+S send now, Ctrl+X Enter queue, Ctrl+C or Esc stop, Shift+Tab permission mode';
   composer.append(chips, row, hint);
   // Slash commands: "/…" in the box lists Claude's own suggestions above it (↑↓ pick, Tab completes, Enter runs).
@@ -145,8 +158,8 @@ export function chatView(chat, hooks) {
   slash.setAttribute('role', 'listbox');
   slash.setAttribute('aria-label', 'Slash commands');
   slash.hidden = true;
-  // Claude's status as its console shows it around the prompt (read off its screen by the app): the working line, a tip,
-  // the mods' rows (the caveman dial, ponytail's band) and the status line. Their buttons click Claude's own.
+  // The mods' rows Claude's console shows above its prompt (read off its screen by the app), as bands stacked on the
+  // message box like the desktop app's: the caveman dial, ponytail's band, anyone's others. Their buttons click Claude's.
   const status = el('div', 'claude-status');
   status.hidden = true;
   const dock = el('div', 'dock');
@@ -418,7 +431,7 @@ export function chatView(chat, hooks) {
       const said = squash(e.blocks.filter((b) => b.type === 'text').map((b) => b.text).join(' '));
       for (const p of [...outbox]) if (p.text && said.includes(p.text.slice(0, 300))) dropOutbox(p);
     }
-    list.append(...outbox.map((p) => p.node));
+    list.append(working, ...outbox.map((p) => p.node)); // the working line, then the queue, stay last
   }
 
   async function first() {
@@ -496,10 +509,10 @@ export function chatView(chat, hooks) {
     b.onclick = (e) => { if (e.detail === 0) onClick(); }; // the keyboard's click (a mouse's was handled on the press)
     return b;
   };
-  const strip = (cls, ...parts) => { const r = el('div', `st-row ${cls}`); r.append(...parts); return r; };
+  const band = (cls, ...parts) => { const b = el('div', `band ${cls}`); b.append(...parts); return b; };
   // The caveman dial: − and + click its own; a segment steps there (one click per 10%).
   function dial(c) {
-    const box = el('span', 'st-group st-dial');
+    const box = band('st-dial');
     const bar = el('span', 'st-bar');
     for (let i = 1; i <= 10; i++) {
       const seg = button(i * 10 <= (c.level ?? -1) ? 'st-seg on' : 'st-seg', '', `${i * 10}%`, () => {
@@ -517,8 +530,7 @@ export function chatView(chat, hooks) {
   }
   // ponytail's band: its level, the numbers, its buttons; opened, the four levels and the metrics as cards.
   function ponytail(p) {
-    const box = el('span', 'st-group st-ponytail');
-    box.append(el('span', 'st-name', 'ponytail'));
+    const box = band('st-ponytail', el('span', 'st-name', 'ponytail'));
     if (p.opened) {
       const levels = el('span', 'st-levels');
       for (const l of p.levels) levels.append(button(l.current ? 'st-btn st-level on' : 'st-btn st-level', l.label, `ponytail ${l.label}`, () => click(l.at)));
@@ -528,7 +540,44 @@ export function chatView(chat, hooks) {
       for (const s of p.stats) box.append(el('span', 'st-stat', s));
     }
     for (const b of p.buttons) box.append(button('st-btn', b.label, b.label === 'Hide' ? 'Hide ponytail\'s band' : `ponytail: ${b.label}`, () => click(b.at)));
+    if (p.opened && p.metrics.length) { // its numbers under their labels, as cards on a line of their own
+      const cards = el('div', 'st-metrics');
+      cards.append(...p.metrics.map((m) => {
+        const card = el('span', 'st-card');
+        card.append(el('span', 'st-card-label', m.label), el('b', 'st-card-value', m.value), el('span', 'st-card-sub', m.sub));
+        return card;
+      }));
+      box.append(cards);
+    }
     return box;
+  }
+  // Anyone's other mod: its row as words, each clickable where it is on Claude's screen ("[ x ]" drawn as keys).
+  const generic = (row) => band('st-generic', ...row.map((t) =>
+    button(`st-word${t.gap ? ' gap' : ''}${/^\[.*\]$/.test(t.text) ? ' key' : ''}`, t.text, null, () => click(t.at))));
+  // A status line item; one ending in a percentage ("ctx 18%") gets a small ring, like the desktop app's usage ring.
+  function statusItem(text) {
+    const chip = el('span', 'st-chip');
+    chip.title = text;
+    const pct = /(\d{1,3})%\s*$/.exec(text);
+    if (pct) {
+      const ring = el('span', Number(pct[1]) >= 80 ? 'st-ring high' : 'st-ring');
+      ring.style.setProperty('--p', Math.min(100, Number(pct[1])));
+      chip.append(ring);
+    }
+    chip.append(text);
+    return chip;
+  }
+  // The working line: the verb shimmering, then its numbers between dots (time, tokens, "Thinking"); the whole of
+  // Claude's line on hover. Esc stops it here too, and so does the Stop button.
+  function showWorking(w) {
+    working.hidden = !w;
+    if (!w) return;
+    const items = w.detail.split(/\s+·\s+/).filter(Boolean).map((t) => (/thinking/i.test(t) ? 'Thinking' : t.replace(/^[↓↑]\s*/, '')));
+    const parts = [el('span', 'wl-mark', '✻'), el('span', 'wl-verb', w.verb)];
+    for (const t of items) parts.push(el('span', 'wl-dot', '·'), el('span', 'wl-item', t));
+    working.replaceChildren(...parts);
+    working.title = `${w.verb}${w.detail ? ` (${w.detail})` : ''} · Esc or Stop interrupts`;
+    if (stick) toBottom();
   }
   function showStatus(s) {
     const on = extrasOn();
@@ -536,33 +585,19 @@ export function chatView(chat, hooks) {
     if (sig === statusSig) return;
     statusSig = sig;
     lastStatus = s;
-    // All but the working line is extra: counted for the toggle, drawn only while it's on.
-    const extras = (s?.tip ? 1 : 0) + (s?.caveman ? 1 : 0) + (s?.ponytail ? 1 : 0) + (s?.rows?.length ?? 0) + (s?.status?.length ? 1 : 0);
+    showWorking(s?.working);
+    // The extras: the mods' bands above the box and the status line under it, counted for the toggle and drawn while
+    // it's on. Claude's tips aren't shown: the desktop app shows none either.
+    const bands = [s?.caveman && dial(s.caveman), s?.ponytail && ponytail(s.ponytail), ...(s?.rows ?? []).map(generic)].filter(Boolean);
+    const line = s?.status ?? [];
+    const extras = bands.length + (line.length ? 1 : 0);
     extrasToggle.hidden = !extras;
-    extrasToggle.textContent = on ? 'Hide extras' : 'Show extras (' + extras + ')';
-    extrasToggle.title = on ? 'Hide the tip, mods\' rows and status line (also in Settings → Message box)' : 'Show Claude\'s tip, mods\' rows and status line';
-    if (!on) s = s && { working: s.working };
-    const rows = [];
-    if (s?.working) rows.push(strip('st-working', el('span', 'st-spin'), el('b', 'st-verb', s.working.verb), el('span', 'st-detail', s.working.detail), el('span', 'st-hint', 'Esc stops')));
-    if (s?.tip) rows.push(strip('st-tip', el('span', 'st-tag', 'Tip'), el('span', '', s.tip)));
-    const mods = [s?.caveman && dial(s.caveman), s?.ponytail && ponytail(s.ponytail)].filter(Boolean);
-    if (mods.length) rows.push(strip('st-mods', ...mods));
-    // Anyone's other mods: their row as words, each clickable where it is on Claude's screen ("[ x ]" drawn as keys).
-    for (const row of s?.rows ?? []) {
-      const group = el('span', 'st-group st-generic');
-      for (const t of row) group.append(button(`st-word${t.gap ? ' gap' : ''}${/^\[.*\]$/.test(t.text) ? ' key' : ''}`, t.text, null, () => click(t.at)));
-      rows.push(strip('st-mods', group));
-    }
-    if (s?.ponytail?.opened && s.ponytail.metrics.length) {
-      rows.push(strip('st-metrics', ...s.ponytail.metrics.map((m) => {
-        const card = el('span', 'st-card');
-        card.append(el('span', 'st-card-label', m.label), el('b', 'st-card-value', m.value), el('span', 'st-card-sub', m.sub));
-        return card;
-      })));
-    }
-    if (s?.status?.length) rows.push(strip('st-line', ...s.status.map((t) => el('span', 'st-chip', t))));
-    status.replaceChildren(...rows);
-    status.hidden = !rows.length;
+    extrasToggle.textContent = on ? 'Hide extras' : `Show extras (${extras})`;
+    extrasToggle.title = on ? 'Hide the mods\' bands and the status line (also in Settings → Message box)' : 'Show the mods\' bands and Claude\'s status line';
+    status.replaceChildren(...(on ? bands : []));
+    status.hidden = !on || !bands.length;
+    statusLine.replaceChildren(...(on ? line.map(statusItem) : []));
+    statusLine.hidden = !on || !line.length;
   }
 
   // ---- The message box ----
@@ -794,8 +829,11 @@ export function chatView(chat, hooks) {
       if (hex) root.style.setProperty('--chat', hex);
     },
     setMode(mode) {
-      modeLabel.hidden = !mode;
-      modeLabel.textContent = mode;
+      if (mode == null) return; // not on Claude's screen just now: keep the last one
+      const key = mode.toLowerCase();
+      modeBtn.textContent = MODES[key] ?? mode.replace(/\s+on$/i, '').replace(/^./, (c) => c.toUpperCase());
+      modeBtn.hidden = !mode;
+      modeBtn.classList.toggle('risky', /auto|bypass|dangerous/.test(key)); // warning-coloured, as the desktop app does
     },
     setStatus(next) { showStatus(next); },
     setMenu(next) {

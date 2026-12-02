@@ -380,21 +380,34 @@ try {
     return bad;
   });
 
-  await test("Claude's status strip: working line, tip, dial, ponytail, status line; its buttons work (both looks)", async () => {
+  await test("Claude's extras as the desktop app shows them: working line in the chat, mods' bands, status line and mode under the box; buttons work (both looks)", async () => {
     const bad = [];
     await app.eval('localStorage.clear()');
     await app.reload();
     await app.click(`[...document.querySelectorAll('.chat')].find((c) => c.textContent.includes('Spell cooldown'))`);
     await sleep(1800);
-    const S = `document.querySelector('.view:not([hidden]) .claude-status')`;
+    const V = `document.querySelector('.view:not([hidden])')`;
+    const S = `${V}.querySelector('.claude-status')`;
     const has = (sel) => app.eval(`!!${S}.querySelector(${JSON.stringify(sel)})`);
     const text = (sel) => app.eval(`${S}.querySelector(${JSON.stringify(sel)})?.textContent ?? null`);
-    if ((await text('.st-verb')) !== 'Befuddling…') bad.push(`working line: ${await text('.st-verb')}`);
-    if (!(await has('.st-tip'))) bad.push('no tip');
+    // The working line: last in the conversation (before the queue), its numbers between dots, no tip anywhere.
+    const wl = await app.eval(`(() => { const w = ${V}.querySelector('.messages > .working-line'); return w && !w.hidden ? [...w.children].map((c) => c.textContent).join('|') : null; })()`);
+    if (!/^✻\|Befuddling…\|·\|\d+s\|·\|[\d.]+k tokens\|·\|Thinking$/.test(wl ?? '')) bad.push(`working line: ${wl}`);
+    if (await app.eval(`/Tip/.test(${V}.querySelector('.chat-view').textContent)`)) bad.push('a tip shows');
+    if ((await app.eval(`${S}.querySelectorAll(':scope > .band').length`)) !== 3) bad.push(`bands: ${await app.eval(`${S}.children.length`)}`);
     if ((await text('.st-value')) !== '70% terse') bad.push(`dial: ${await text('.st-value')}`);
     if ((await app.eval(`${S}.querySelectorAll('.st-seg.on').length`)) !== 7) bad.push('dial bar not at 7 of 10');
     if (!(await text('.st-ponytail'))?.includes('$1.24')) bad.push(`ponytail: ${await text('.st-ponytail')}`);
-    if ((await app.eval(`[...${S}.querySelectorAll('.st-chip')].map((c) => c.textContent).join('|')`)) !== 'Opus 5.5|ctx 18%') bad.push('status line chips');
+    // The status line under the box, right; a percentage gets a ring.
+    if ((await app.eval(`[...${V}.querySelectorAll('.composer-hint .st-chip')].map((c) => c.textContent).join('|')`)) !== 'Opus 5.5|ctx 18%') bad.push('status line items');
+    if ((await app.eval(`${V}.querySelectorAll('.composer-hint .st-ring').length`)) !== 1) bad.push('no ring on ctx 18%');
+    // The mode button: Claude's mode by the desktop app's name; a click is Shift+Tab, round to Manual.
+    const mode = () => app.eval(`${V}.querySelector('.mode-btn').textContent`);
+    if ((await mode()) !== 'Auto mode') bad.push(`mode: ${await mode()}`);
+    if (!(await app.eval(`${V}.querySelector('.mode-btn').classList.contains('risky')`))) bad.push('auto mode not warning-coloured');
+    const seen = [];
+    for (let i = 0; i < 4; i++) { await app.click(`${V}.querySelector('.mode-btn')`); await sleep(700); seen.push(await mode()); }
+    if (seen.join(',') !== 'Accept edits,Plan mode,Manual,Auto mode') bad.push(`mode clicks: ${seen.join(',')}`);
     const btn = (label) => `[...${S}.querySelectorAll('button')].find((b) => b.textContent === ${JSON.stringify(label)})`;
     await app.click(btn('+'));
     await sleep(900);
@@ -404,7 +417,7 @@ try {
     if ((await text('.st-value')) !== '30% terse') bad.push(`after the 3rd segment: ${await text('.st-value')}`);
     await app.click(btn('Details'));
     await sleep(900);
-    if (!(await has('.st-card'))) bad.push('Details did not open the metrics');
+    if (!(await has('.st-ponytail .st-card'))) bad.push('Details did not open the metrics in its band');
     if ((await text('.st-card-value')) !== '$1.24') bad.push(`metrics: ${await text('.st-card-value')}`);
     await app.click(btn('lite'));
     await sleep(900);
@@ -424,9 +437,9 @@ try {
 
   await test("Hide extras: only the working line stays, remembered after a restart, Show brings them back", async () => {
     const bad = [];
-    const S = `document.querySelector('.view:not([hidden]) .claude-status')`;
-    const T = `document.querySelector('.view:not([hidden]) .extras-toggle')`;
-    const shown = () => app.eval(`[...${S}.querySelectorAll('.st-row')].map((r) => r.classList[1]).join(' ')`);
+    const V = `document.querySelector('.view:not([hidden])')`;
+    const T = `${V}.querySelector('.extras-toggle')`;
+    const shown = () => app.eval(`[${V}.querySelector('.working-line').hidden ? '' : 'working', ${V}.querySelectorAll('.claude-status > .band').length ? 'bands' : '', ${V}.querySelector('.status-line').hidden ? '' : 'line'].filter(Boolean).join(' ')`);
     const open = async () => {
       await app.click(`[...document.querySelectorAll('.chat')].find((c) => c.textContent.includes('Spell cooldown'))`);
       await sleep(1800);
@@ -434,18 +447,19 @@ try {
     await app.eval('localStorage.clear()');
     await app.reload();
     await open();
+    if ((await shown()) !== 'working bands line') bad.push(`at first: ${await shown()}`);
     if ((await app.eval(`${T}.textContent`)) !== 'Hide extras') bad.push(`toggle reads ${await app.eval(`${T}.textContent`)}`);
     await app.click(T);
     await sleep(400);
-    if ((await shown()) !== 'st-working') bad.push(`hidden, still shows: ${await shown()}`);
-    if (!/^Show extras \(\d+\)$/.test(await app.eval(`${T}.textContent`))) bad.push(`toggle reads ${await app.eval(`${T}.textContent`)}`);
+    if ((await shown()) !== 'working') bad.push(`hidden, still shows: ${await shown()}`);
+    if ((await app.eval(`${T}.textContent`)) !== 'Show extras (4)') bad.push(`toggle reads ${await app.eval(`${T}.textContent`)}`);
     if ((await app.eval(`JSON.parse(localStorage.getItem('settings')).extras`)) !== false) bad.push('not saved');
     await app.reload();
     await open();
-    if ((await shown()) !== 'st-working') bad.push(`after a restart: ${await shown()}`);
+    if ((await shown()) !== 'working') bad.push(`after a restart: ${await shown()}`);
     await app.click(T);
     await sleep(400);
-    if (!(await shown()).includes('st-tip') || !(await shown()).includes('st-line')) bad.push(`shown again: ${await shown()}`);
+    if ((await shown()) !== 'working bands line') bad.push(`shown again: ${await shown()}`);
     return bad;
   });
 

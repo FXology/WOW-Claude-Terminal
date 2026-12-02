@@ -155,7 +155,7 @@ export function openSettings(ctx) {
       row('Slash suggestions', toggle(settings.slash, 'Slash suggestions', (on) => { settings.slash = on; changed(); }),
         'Typing / lists Claude\'s commands (types into its prompt to read them)'),
       row('Claude\'s extras', toggle(settings.extras, 'Claude\'s extras', (on) => { settings.extras = on; changed(); }),
-        'The tip, mods\' rows and status line above the message box; the working line always shows')),
+        'Mods\' bands on the message box and Claude\'s status line under it; the working line always shows')),
     section('Chats list',
       row('Refresh every', seg(CHOICES.poll.map((s) => [s, `${s} s`]), settings.poll, 'Refresh every', (v) => { settings.poll = v; changed(); })),
       row('Layout', reset, 'Order, folds, project colors and icons back to the start')),

@@ -906,7 +906,8 @@ function attach(c, v) {
         scan = setTimeout(() => {
           const lines = screenLines(term);
           v.chat.setMenu(readMenu(lines));
-          v.chat.setMode(readMode(lines));
+          // No mode line but "? for shortcuts": the default mode; neither (a dialog, a busy screen): unknown, keep the last.
+          v.chat.setMode(readMode(lines) || (lines.some((l) => /\?\s+for shortcuts/.test(l)) ? 'manual' : null));
           v.chat.setStatus(readStatus(lines));
         }, 200);
       });
