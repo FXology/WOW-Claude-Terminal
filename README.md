@@ -4,10 +4,12 @@ A Windows app for Claude Code background chats: every chat in one window, groupe
 readable chat you can talk to, with Claude's own terminal view one click away. Two looks: a clean default one, and
 the WoW look.
 
-![A tour: chats by project, a chat opened, Claude's question answered with a click](docs/media/tour.gif)
+[![The video tutorial: click for it in HD with sound](docs/media/tutorial.gif)](https://cdn.jsdelivr.net/gh/FXology/WOW-Claude-Terminal@main/docs/media/tutorial.mp4)
 
-<sub>▶ [The same in HD (MP4)](docs/media/tour.mp4). All recordings here use made-up demo chats (see
-[Development](#development-and-tests)), and have no sound.</sub>
+*A two-minute tutorial, chapter by chapter. Click it for [the video in HD with sound](https://cdn.jsdelivr.net/gh/FXology/WOW-Claude-Terminal@main/docs/media/tutorial.mp4).
+The chats in it are made up (see [Development](#development-and-tests)); the shorter clips further down have no
+sound. Its game sounds are © Blizzard Entertainment, used under the
+[Blizzard Video Policy](https://www.blizzard.com/en-us/legal/dd76b654-f2c4-4aaa-ba49-ca3122de2376/blizzard-video-policy).*
 
 | The WoW look | The default look |
 |---|---|
@@ -242,7 +244,9 @@ node tests/ui-stress.mjs                                          # or: node tes
 ```
 
 **These recordings.** `node tests/record-media.mjs` replays each clip on the demo chats with a drawn pointer and
-captions, and writes `docs/media` (needs ffmpeg).
+captions, and writes `docs/media` (needs ffmpeg). The tutorial is made on its own, with the game sounds the app plays
+along the way mixed in where they play: `$env:WOW_SOUNDS = "<an installed copy>\sounds"; node tests/record-media.mjs tutorial`
+(the sounds are only borrowed for the recording; they're never in the repository).
 
 ## Third-party
 
