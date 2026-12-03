@@ -137,7 +137,7 @@ Esc clears it.
 
 | Setting | What it does |
 |---|---|
-| Look | WoW or default |
+| Look | WoW or default; the window and taskbar icon follow it |
 | Zoom | 80–150 % of normal size (Ctrl+wheel zooms for now; this one is kept) |
 | Animations | Like Windows (its *Animation effects*), or off: folding, the marks, the pickaxe |
 | Game sounds, Volume | The WoW look's sounds on or off, and how loud |
@@ -224,6 +224,10 @@ node tests/menu.test.mjs
 node tests/paths.test.mjs
 node tests/changes.test.mjs
 ```
+
+**Icons.** `ui/icons/wow.svg` and `default.svg` are the two looks' icons; the window and taskbar show the current
+look's. The exe's own icon (`src-tauri/icons/icon.ico`, the WoW one) is made from the SVG with
+`node scripts/make-icon.mjs` (after `scripts\build-test.ps1`).
 
 **UI stress tests.** `tests/ui-stress.mjs` drives a test build of the app through the Chrome DevTools Protocol, on a
 stand-in backend (`tests/harness/fake-backend.js`: made-up chats and transcripts, and a pretend Claude terminal that

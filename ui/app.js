@@ -137,6 +137,7 @@ const order = stored('order', { projects: [], chats: [] });
 for (const k of ['projects', 'chats']) order[k] = Array.isArray(order[k]) ? order[k].filter((x) => typeof x === 'string') : [];
 const rank = (list, key) => list.indexOf(key);
 let skin = document.documentElement.dataset.skin === 'wow' ? 'wow' : 'default'; // set by skin.js before the first paint
+if (skin !== 'wow') windowIcon(skin); // the exe's icon is the WoW one
 
 // Game sounds in the WoW look, as the Claude usage widget plays them: WoW interface sounds where they fit, a Warcraft III
 // orc line where one is missing ([own, stand-ins]). None ship with the app (they're Blizzard's): it plays the .wav files
@@ -205,10 +206,26 @@ function projectColor(cwd) {
   return palette()[h % palette().length];
 }
 
+// The window's icon (title bar and taskbar button) follows the look: the look's SVG drawn at 64 px, handed over as pixels.
+// The exe's own icon (Explorer, the Start menu, notifications) stays the WoW one: it's fixed when the app is built.
+async function windowIcon(look) {
+  try {
+    const img = new Image();
+    img.src = `icons/${look}.svg`;
+    await img.decode();
+    const g = Object.assign(document.createElement('canvas'), { width: 64, height: 64 }).getContext('2d');
+    g.drawImage(img, 0, 0, 64, 64);
+    const rgba = new Uint8Array(g.getImageData(0, 0, 64, 64).data.buffer);
+    await window.__TAURI__.window.getCurrentWindow().setIcon(await window.__TAURI__.image.Image.new(rgba, 64, 64)); // title bar
+    await invoke('set_taskbar_icon', { rgba: [...rgba], size: 64 }); // taskbar button
+  } catch { /* the exe's icon stays */ }
+}
+
 function applySkin(next) {
   skin = next;
   store('skin', skin);
   document.documentElement.dataset.skin = skin;
+  windowIcon(skin);
   $('skin').setAttribute('aria-pressed', String(skin === 'wow'));
   for (const v of views.values()) if (v.term) v.term.term.options.theme = TERMINAL_THEMES[skin];
   render(true);

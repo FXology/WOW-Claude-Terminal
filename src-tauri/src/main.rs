@@ -33,6 +33,28 @@ fn show_chat(app: &tauri::AppHandle, chat: Option<String>) {
     }
 }
 
+/// The taskbar button's icon, Windows' "big" window icon, from square RGBA pixels: the page's setIcon only sets the
+/// title bar's small one. The look's icon goes to both (app.js windowIcon).
+#[tauri::command]
+fn set_taskbar_icon(window: tauri::WebviewWindow, rgba: Vec<u8>, size: i32) -> Result<(), String> {
+    use windows::Win32::Foundation::{LPARAM, WPARAM};
+    use windows::Win32::UI::WindowsAndMessaging::{CreateIcon, DestroyIcon, SendMessageW, HICON, ICON_BIG, WM_SETICON};
+    if size <= 0 || rgba.len() != (size * size * 4) as usize {
+        return Err("not a square RGBA image".into());
+    }
+    let bgra: Vec<u8> = rgba.chunks(4).flat_map(|p| [p[2], p[1], p[0], p[3]]).collect();
+    let mask = vec![0u8; (size * size / 8) as usize]; // alpha decides; nothing masked out
+    let hwnd = window.hwnd().map_err(|e| e.to_string())?;
+    unsafe {
+        let icon = CreateIcon(None, size, size, 1, 32, mask.as_ptr(), bgra.as_ptr()).map_err(|e| e.to_string())?;
+        let old = SendMessageW(hwnd, WM_SETICON, Some(WPARAM(ICON_BIG as usize)), Some(LPARAM(icon.0 as isize)));
+        if old.0 != 0 {
+            let _ = DestroyIcon(HICON(old.0 as *mut _));
+        }
+    }
+    Ok(())
+}
+
 fn main() {
     for var in PARENT_SESSION_VARS {
         std::env::remove_var(var);
@@ -69,6 +91,7 @@ fn main() {
             links::sounds,
             links::pick_folder,
             changes::git_changes,
+            set_taskbar_icon,
         ])
         .run(tauri::generate_context!())
         .expect("couldn't start the window");
