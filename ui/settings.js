@@ -7,7 +7,7 @@ export const CHOICES = {
   enterKey: ['send', 'newline'], // what Enter does in the message box (Ctrl+Enter does the other)
   poll: [2, 4, 10, 30], // seconds between reads of the chat list
 };
-const DEFAULTS = { zoom: 100, motion: 'system', enterKey: 'send', poll: 4, volume: 70, slash: true };
+const DEFAULTS = { zoom: 100, motion: 'system', enterKey: 'send', poll: 4, volume: 70, slash: true, extras: true };
 
 function read() {
   try { return JSON.parse(localStorage.getItem('settings')) ?? {}; } catch { return {}; }
@@ -18,7 +18,7 @@ export function clean(raw) {
   const s = { ...DEFAULTS };
   for (const [key, options] of Object.entries(CHOICES)) if (options.includes(raw?.[key])) s[key] = raw[key];
   if (Number.isFinite(raw?.volume)) s.volume = Math.round(Math.min(100, Math.max(0, raw.volume)));
-  if (typeof raw?.slash === 'boolean') s.slash = raw.slash;
+  for (const key of ['slash', 'extras']) if (typeof raw?.[key] === 'boolean') s[key] = raw[key];
   return s;
 }
 
@@ -126,6 +126,7 @@ export function openSettings(ctx) {
     ['Ctrl+F', 'search chats'],
     ['Ctrl+,', 'settings'],
     ['F5', 'refresh the list'],
+    ['Middle-click', 'a chat or project: open its folder'],
     ['Ctrl+wheel', 'zoom for now (Settings keeps one)'],
   ].flatMap(([k, what]) => [el('dt', '', k), el('dd', '', what)]));
   fillKeys();
@@ -152,7 +153,9 @@ export function openSettings(ctx) {
       row('Enter', seg([['send', 'Sends'], ['newline', 'New line']], settings.enterKey, 'Enter', (v) => { settings.enterKey = v; changed(); fillKeys(); }),
         'Ctrl+Enter does the other; Shift+Enter always sends now'),
       row('Slash suggestions', toggle(settings.slash, 'Slash suggestions', (on) => { settings.slash = on; changed(); }),
-        'Typing / lists Claude\'s commands (types into its prompt to read them)')),
+        'Typing / lists Claude\'s commands (types into its prompt to read them)'),
+      row('Claude\'s extras', toggle(settings.extras, 'Claude\'s extras', (on) => { settings.extras = on; changed(); }),
+        'Mods\' bands on the message box and Claude\'s status line under it; the working line always shows')),
     section('Chats list',
       row('Refresh every', seg(CHOICES.poll.map((s) => [s, `${s} s`]), settings.poll, 'Refresh every', (v) => { settings.poll = v; changed(); })),
       row('Layout', reset, 'Order, folds, project colors and icons back to the start')),

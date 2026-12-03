@@ -47,16 +47,47 @@ edge to resize it. All of it is remembered.
 
 <sub>▶ [HD](docs/media/folding.mp4)</sub>
 
+### By project, or by state
+
+One click on **Projects / State** beside the search: by state, the chats sit in **Waiting for you**, **Working**,
+**Active** (finished, ready for more) and **Closed**, and each keeps its project's color (an edge on the row and a tag
+with the project's icon), so you still see where it belongs. Groups fold like projects; the choice is remembered.
+Middle-click a chat or a project to open its folder.
+
+![Switching between the project view and the state view](docs/media/views.gif)
+
+<sub>▶ [HD](docs/media/views.mp4)</sub>
+
 ### Talking to Claude
 
-Type in the box and press **Enter**. While Claude works, **Send** queues your message for when it's done, **Send now**
-(Shift+Enter) interrupts and Claude carries on from your message, and **Stop** (Esc) just interrupts. When Claude
+Type in the box and press **Enter**. While Claude works, **Send** queues your message for when it's done (it shows
+grey at the end of the chat, as Claude's console shows its queue, until Claude takes it); **Send now** (Shift+Enter)
+interrupts and Claude carries on from your message, and with an empty box it sends everything queued at once;
+**Stop** (Esc) just interrupts. When Claude
 asks something, its options show as buttons above the box. Paste an image or drop files on the window and they go
 with the message.
 
-![Steering a working chat with Send now](docs/media/sendnow.gif)
+![A queued message in grey, then Send now](docs/media/sendnow.gif)
 
 <sub>▶ [HD](docs/media/sendnow.mp4)</sub>
+
+### Claude's status, around the prompt
+
+What Claude's console shows around its prompt is here too, placed the way the Claude desktop app's Code tab places it:
+the working line last in the conversation (the verb shimmering, then the time, tokens and "Thinking"; the whole line on
+hover), the rows mods draw as bands stacked on the message box, and under the box the permission mode as a button
+(a click is Shift+Tab) with your status line on the right (a percentage gets a small ring). Claude's tips are left out,
+as the desktop app leaves them out. Every button in the bands clicks Claude's own, the way a mouse click in its console
+would, so mods work from here. Any mod's row shows (its words, each clickable, `[ x ]` buttons drawn as keys); two get a
+richer look: the caveman dial (a slider: −, +, or click a segment) and ponytail's band (its level, cost, time and reuse,
+and its metrics as cards when opened). **Hide extras** under the box (or Settings → Message box) keeps only the working
+line.
+
+| The WoW look | The default look, ponytail opened |
+|---|---|
+| ![The status strip in the WoW look](docs/media/status-wow.png) | ![The status strip in the default look](docs/media/status-default.png) |
+
+<sub>"Pomodoro" here stands for anyone's mod: nothing in the app knows it, and its buttons still work.</sub>
 
 ### Slash commands
 
@@ -100,6 +131,7 @@ Esc clears it.
 | Sounds folder | Where the app looks for them, how many it found, and a button to open it |
 | Enter | Sends (Ctrl+Enter: new line), or new line (Ctrl+Enter sends). Shift+Enter always sends now |
 | Slash suggestions | On or off (to read them the app types the `/…` into Claude's prompt) |
+| Claude's extras | Mods' bands and the status line, on or off (the working line always shows); also **Hide extras** under the box |
 | Refresh every | How often the chat list is read: 2, 4, 10 or 30 s |
 | Layout → Reset | Forgets the order, folds, project colors and icons |
 
@@ -120,6 +152,7 @@ Esc clears it.
 | Ctrl+F | search chats |
 | Ctrl+, | settings |
 | F5 | read the chat list now |
+| Middle-click a chat or project | open its folder |
 | Ctrl+wheel, Ctrl+= / Ctrl+- | zoom |
 
 In the Terminal tab: Ctrl+C copies a selection (without one it goes to Claude), Ctrl+V pastes, right-click copies the
@@ -134,6 +167,7 @@ selection or pastes.
   (folders in Explorer) and show in their folder on right-click. A program is never run from a click.
 - **The Terminal tab** is `claude attach` in true color, as in Windows Terminal, for anything the chat view doesn't do.
 - **Chat colors.** A chat's `/color` shows on its name, title and message box; set it from the right-click menu.
+- **Middle-click** a chat or a project to open its folder in Explorer.
 - **Right-click a chat** to open its folder, set its color, mark it unread or read, close it here, stop it, or remove
   it from the list (two clicks; the conversation is kept).
 - **New chats.** **+ New chat** picks any folder; `+` on a project starts one there. (Claude only starts chats in

@@ -125,7 +125,20 @@
       q.options.forEach((o, i) => lines.push(`${i + 1 === t.pick ? ' ❯ ' : '   '}${i + 1}. ${o}`));
       lines.push('');
     } else {
-      if (c?.state === 'working') lines.push('✻ Working… (esc to interrupt)', '');
+      if (c?.state === 'working') {
+        const secs = Math.max(1, Math.round((Date.now() - (c.since ?? Date.now())) / 1000));
+        lines.push(`✻ Befuddling… (${secs}s · ↓ ${(0.4 + secs * 0.07).toFixed(1)}k tokens · thinking with high effort)`, '  ⎿  Tip: Use /theme to change the color theme');
+      }
+      // The mods' rows above the prompt, as the real ones draw them: the caveman dial and ponytail's band.
+      lines.push(`Caveman [ − ] ${t.dial === null ? 'off' : `${'▰'.repeat(t.dial / 10)}${'▱'.repeat(10 - t.dial / 10)} ${t.dial}% ${t.dial >= 100 ? 'neanderthal' : t.dial > 70 ? 'caveman' : 'terse'}`} [ + ]`);
+      lines.push(`Pomodoro  ⏱ 18:42 left   [ ${t.paused ? 'resume' : 'pause'} ]  [ skip ]`);
+      const right = (left, rest) => left + ' '.repeat(Math.max(2, w - left.length - rest.length - 1)) + rest;
+      if (!t.ponyOpen) lines.push(right(`● ${t.pony}  $1.24  last $0.31  4m 12s  12% reuse`, 'Review  Audit  Board  Details [-]'));
+      else {
+        lines.push(right(['off', 'lite', 'full', 'ultra'].map((l) => (l === t.pony ? `[ ${l} ]` : l)).join(' '), 'Copy Review Audit Board Compact [-]'),
+          '', '─'.repeat(w - 4), '', 'cost'.padEnd(25) + 'tokens'.padEnd(25) + 'agent time',
+          '$1.24'.padEnd(25) + '84.1k'.padEnd(25) + '4m 12s', 'last $0.31 · ⌀ $0.25'.padEnd(25) + '2.9k out · 5 turns'.padEnd(25) + '⌀ 50s / turn', '');
+      }
       if (t.prompt.startsWith('/') && !/\s/.test(t.prompt)) {
         const q = t.prompt.slice(1).toLowerCase();
         const fits = (name) => { let i = 0; for (const ch of name.slice(1)) if (ch === q[i]) i++; return i === q.length; };
@@ -135,7 +148,23 @@
       lines.push(rule, `❯\u00a0${t.prompt}`, rule);
     }
     lines.push('  Opus 5.5 · ctx 18%', MODES[t.mode] ? `  ⏵⏵ ${MODES[t.mode]} (shift+tab to cycle)` : '  ? for shortcuts');
+    t.lines = lines; // where things are, for mouse clicks
     return lines;
+  }
+  // A mouse click at [column, row] (from 1): what's under it on the last screen, as the mods' buttons answer.
+  function clickAt(t, x, y) {
+    const line = t.lines?.[y - 1] ?? '';
+    const on = (text) => { const i = line.indexOf(text); return i >= 0 && x - 1 >= i && x - 1 < i + text.length; };
+    if (line.startsWith('Caveman')) {
+      if (on('[ − ]')) t.dial = t.dial === null || t.dial === 0 ? null : t.dial - 10;
+      if (on('[ + ]')) t.dial = Math.min(100, (t.dial ?? 0) + 10);
+    } else if (line.startsWith('Pomodoro')) {
+      if (on('[ pause ]') || on('[ resume ]')) t.paused = !t.paused;
+    } else if (on('Details')) t.ponyOpen = true;
+    else if (on('Compact')) t.ponyOpen = false;
+    else if (on(`● ${t.pony}`)) t.ponyOpen = true; // the level opens the four levels
+    else for (const l of ['off', 'lite', 'full', 'ultra']) if (t.ponyOpen && on(l)) t.pony = l;
+    fake.log.push(['click', x, y, line.slice(0, 20)]);
   }
   const draw = (t) => t.out.onmessage?.({ kind: 'data', data: `\x1b[2J\x1b[H${screen(t).join('\r\n')}` });
   const drawChat = (id) => { for (const t of terms.values()) if (t.chatId === id) draw(t); };
@@ -146,6 +175,7 @@
     if (!c) return;
     clearTimeout(c.timer);
     c.state = 'working';
+    c.since = Date.now();
     drawChat(id);
     c.timer = setTimeout(() => {
       const reply = prompt.length > 70 ? `${prompt.slice(0, 67)}…` : prompt;
@@ -163,6 +193,12 @@
     const c = chatOf(t.chatId);
     const text = t.prompt.trim();
     t.prompt = '';
+    if (c && !text && now && c.queued) { // send now with nothing typed: the queue goes at once, the work stops
+      const q = c.queued;
+      c.queued = '';
+      transcript(c.id).push(you(q));
+      return work(c.id, q);
+    }
     if (!c || !text) return draw(t);
     if (text.startsWith('/')) {
       const [cmd, ...rest] = text.split(/\s+/);
@@ -195,21 +231,25 @@
     const asking = c?.state === 'blocked' && c.question;
     let rest = data;
     while (rest) {
+      const mouse = /^\x1b\[<(\d+);(\d+);(\d+)([Mm])/.exec(rest); // SGR mouse: act on the press
+      if (mouse) { if (mouse[4] === 'M' && mouse[1] === '0') clickAt(t, Number(mouse[2]), Number(mouse[3])); rest = rest.slice(mouse[0].length); continue; } // a left press; moves (35) don't click
       const paste = /^\x1b\[200~([\s\S]*?)\x1b\[201~/.exec(rest);
       if (paste) { t.prompt += paste[1].replace(/\r/g, '\n'); rest = rest.slice(paste[0].length); continue; }
-      const seq = ['\x1b[A', '\x1b[B', '\x1b[Z', '\x18\x13'].find((s) => rest.startsWith(s)) ?? rest[0];
+      const seq = ['\x1b[A', '\x1b[B', '\x1b[Z', '\x18\x13', '\x1b[I', '\x1b[O'].find((s) => rest.startsWith(s)) ?? rest[0];
       rest = rest.slice(seq.length);
+      if (seq === '\x1b[I' || seq === '\x1b[O') continue; // focus reports
       if (asking && (seq === '\x1b[A' || seq === '\x1b[B')) t.pick = Math.min(c.question.options.length, Math.max(1, t.pick + (seq === '\x1b[B' ? 1 : -1)));
       else if (asking && seq === '\r') answer(t);
       else if (asking && seq === '\x1b') { c.question = null; c.state = 'done'; }
       else if (seq === '\x1b[Z') t.mode = (t.mode + 1) % MODES.length;
-      else if (seq === '\x18\x13') submit(t, true);
+      else if (seq === '\x18\x13' || (seq === '\x13' && t.chord)) submit(t, true); // the chord, whole or in two writes
       else if (seq === '\r') submit(t, false);
       else if (seq === '\x7f') t.prompt = t.prompt.slice(0, -1);
       else if (seq === '\x03') { if (c?.state === 'working') interrupt(t); else t.prompt = ''; }
       else if (seq === '\x1b') interrupt(t);
       else if (seq === '\x18' || seq === '\x13') { /* half a chord */ }
       else if (seq >= ' ') t.prompt += seq;
+      t.chord = seq === '\x18'; // Ctrl+X starts a chord; the next key ends it
     }
     draw(t);
   }
@@ -231,7 +271,7 @@
     chat_tail: ({ chatId, from }) => pageOf(chatId, from),
     startup_chat: () => null,
     pty_open: ({ key, chatId, cols, rows, out }) => {
-      const t = { key, chatId, cols, rows, out, prompt: '', pick: 1, mode: 0 };
+      const t = { key, chatId, cols, rows, out, prompt: '', pick: 1, mode: 0, dial: 70, pony: 'full', ponyOpen: false };
       terms.set(key, t);
       setTimeout(() => draw(t), 120);
     },

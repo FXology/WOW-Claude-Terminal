@@ -5,8 +5,8 @@ import { FitAddon } from './vendor/addon-fit.mjs';
 import { Unicode11Addon } from './vendor/addon-unicode11.mjs';
 import { WebglAddon } from './vendor/addon-webgl.mjs';
 import { chatView } from './chatview.js';
-import { readMenu, readMode, readSlash } from './menu.js';
-import { settings, openSettings } from './settings.js';
+import { readMenu, readMode, readSlash, readStatus } from './menu.js';
+import { settings, openSettings, save as saveSettings } from './settings.js';
 
 const { invoke, Channel, convertFileSrc } = window.__TAURI__.core;
 
@@ -44,6 +44,7 @@ let inflight = null;
 let draft = null; // { cwd, text } while a new-chat box is open
 let seq = 0;
 let query = ''; // the search box: words every shown chat must match
+let listView = stored('listView', 'project') === 'state' ? 'state' : 'project'; // grouped by project, or by state (the switch above the list)
 let drag = null; // { item, y, moved } while a chat or project is held to reorder
 let rolling = null; // a project's chats rolling up or down (toggleFold)
 
@@ -254,7 +255,7 @@ function refresh() {
 
 function render(force = false) {
   if (drag?.moved || rolling) return; // mid-drag or mid-roll: the rows stay put; the drop or landing redraws
-  const sig = JSON.stringify([chats, current, draft?.cwd, query, [...marked], [...views].map(([id, v]) => id + v.mode + !!v.term?.open)]);
+  const sig = JSON.stringify([chats, current, draft?.cwd, query, listView, [...marked], [...views].map(([id, v]) => id + v.mode + !!v.term?.open)]);
   if (!force && sig === shownSig) return;
   shownSig = sig;
   for (const [id, v] of views) {
@@ -263,6 +264,15 @@ function render(force = false) {
     v.chat.setColor(CHAT_COLORS[c?.color] ?? '');
   }
 
+  if (listView === 'state') {
+    const shown = chats.filter(matches);
+    // A new chat being typed keeps its folder's section on top while it has no chat yet.
+    const typing = draft ? [project(folderKey(draft.cwd), { cwd: draft.cwd, chats: [] })] : [];
+    $('projects').replaceChildren(...typing, ...stateGroups(shown));
+    if (query && !shown.length) $('projects').append(el('div', 'no-match', `No chats match "${query}"`));
+    if (current) bar(chats.find((c) => c.id === current));
+    return;
+  }
   const groups = new Map();
   for (const c of chats.filter(matches)) {
     const key = folderKey(c.cwd);
@@ -275,6 +285,48 @@ function render(force = false) {
   $('projects').replaceChildren(...sorted.map(([key, g]) => project(key, g)));
   if (query && !groups.size) $('projects').append(el('div', 'no-match', `No chats match "${query}"`));
   if (current) bar(chats.find((c) => c.id === current));
+}
+
+// By state: who waits for you, what's working, what's ready for more, what's closed. Each chat keeps its project's
+// color (an edge and a tag with its icon), and within a group they stay together by project, in the projects' order.
+const STATE_GROUPS = [
+  ['waiting', 'Waiting for you', (c) => c.state === 'blocked', '!'],
+  ['working', 'Working', (c) => c.state === 'working' || c.state === 'running', 'work'],
+  ['active', 'Active', (c) => c.state === 'done', ''],
+  ['closed', 'Closed', () => true, ''], // stopped, failed, anything else
+];
+function stateGroups(list) {
+  const placed = new Set();
+  return STATE_GROUPS.map(([id, label, has, sign]) => {
+    const members = list.filter((c) => !placed.has(c) && has(c));
+    members.forEach((c) => placed.add(c));
+    return members.length ? stateSection(id, label, sign, members) : null;
+  }).filter(Boolean);
+}
+function stateSection(id, label, sign, members) {
+  const key = `state:${id}`;
+  const section = el('section', `project state-group state-${id}`);
+  section.dataset.key = key;
+  section.classList.toggle('collapsed', collapsed.has(key));
+  const fold = el('span', 'fold', '▸');
+  fold.setAttribute('aria-hidden', 'true');
+  fold.onclick = () => toggleFold(key);
+  const badge = el('span', 'swatch state-badge');
+  badge.append(sign ? mark(sign) : el('span', 'glyph'));
+  const name = el('button', 'project-name', label);
+  name.title = 'Click to fold';
+  name.onclick = () => toggleFold(key);
+  const head = el('div', 'project-head');
+  head.append(fold, badge, name, el('span', 'count', String(members.length)));
+  section.append(head);
+  if (!collapsed.has(key) || query) {
+    members.sort((a, b) => rank(order.projects, folderKey(a.cwd)) - rank(order.projects, folderKey(b.cwd))
+      || folderName(a.cwd).localeCompare(folderName(b.cwd)) || rank(order.chats, a.id) - rank(order.chats, b.id));
+    const list = el('div', 'chats');
+    list.append(...members.map((c) => chatRow(c, true)));
+    section.append(list);
+  }
+  return section;
 }
 
 // Every word of the search is somewhere in the chat's name, project, folder or status.
@@ -356,6 +408,7 @@ function project(key, group) {
   };
   const head = el('div', 'project-head');
   head.oncontextmenu = (e) => { e.preventDefault(); projectMenu(key, group.cwd, e.clientX, e.clientY); };
+  middleOpens(head, group.cwd);
   const fold = el('span', 'fold', '▸'); // a fixed column, turned down when open; the name is the button
   fold.setAttribute('aria-hidden', 'true');
   fold.onclick = name.onclick;
@@ -377,7 +430,7 @@ function project(key, group) {
   if (!collapsed.has(key) || query) { // a search shows its matches in folded projects too
     group.chats.sort((a, b) => rank(order.chats, a.id) - rank(order.chats, b.id) || (ORDER[a.state] ?? 5) - (ORDER[b.state] ?? 5));
     const list = el('div', 'chats'); // what folding rolls up
-    list.append(...group.chats.map(chatRow));
+    list.append(...group.chats.map((c) => chatRow(c)));
     section.append(list);
   }
   return section;
@@ -389,7 +442,8 @@ const CHAT_COLORS = {
   cyan: '#22d3ee', blue: '#60a5fa', purple: '#c084fc', pink: '#f472b6',
 };
 
-function chatRow(c) {
+// byState: in the state view, where the row carries its project's color and a tag naming it.
+function chatRow(c, byState = false) {
   const row = el('button', 'chat');
   row.dataset.id = c.id;
   row.dataset.state = c.state;
@@ -401,13 +455,33 @@ function chatRow(c) {
   row.classList.toggle('open', views.has(c.id));
   row.title = `${chatName(c)}\n${LABEL[c.state] ?? c.state}\n${c.cwd}`;
   row.append(el('span', 'dot'), el('span', 'chat-name', chatName(c)));
+  if (byState) {
+    row.classList.add('by-state');
+    row.style.setProperty('--project', projectColor(c.cwd));
+    const tag = el('span', 'chat-project');
+    tag.classList.toggle('icon', !!ICONS[icons[folderKey(c.cwd)]]);
+    tag.append(glyph(icons[folderKey(c.cwd)]), el('span', 'chat-project-name', folderName(c.cwd)));
+    row.append(tag);
+  }
   // Claude waits for you: a "!" at the row's end, like a quest giver's; finished and not seen yet: a "?"; working: a pickaxe.
   const kind = c.state === 'blocked' ? '!' : c.state === 'working' || c.state === 'running' ? 'work' : unread(c) ? '?' : '';
   if (kind) row.append(mark(kind));
   if (kind === '?') row.title += '\nfinished, not read yet';
   row.onclick = () => { if (c.id !== current) play('openChat'); show(c); };
   row.oncontextmenu = (e) => { e.preventDefault(); chatMenu(c, e.clientX, e.clientY); };
+  middleOpens(row, c.cwd);
   return row;
+}
+
+// Middle-click on a chat or a project header: its folder in Explorer, as Open folder in their right-click menus.
+function middleOpens(node, cwd) {
+  node.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); }); // not the page's autoscroll
+  node.addEventListener('auxclick', (e) => {
+    if (e.button !== 1) return;
+    e.preventDefault();
+    play('openFolder');
+    invoke('open_link', { target: cwd, cwd: '', reveal: false }).catch((err) => say(String(err), true));
+  });
 }
 
 // A right-click menu at (x, y); fill(menu, item, close) puts in what it offers.
@@ -601,7 +675,9 @@ function show(c) {
       key: (seq) => keys(v, [seq]),
       keys: (seqs) => keys(v, seqs),
       prefs: () => settings,
+      setPref: (key, value) => { settings[key] = value; saveSettings(); applySettings(); },
       suggest: (text, onList) => suggestFor(v, text, onList),
+      click: (at, times) => clickAt(v, at, times),
       choose: (menu, option) => choose(v, menu, option),
     });
     box.append(v.chat.el);
@@ -732,6 +808,8 @@ function grayCell(cell) {
 // Diagnostics: the open chat's hidden terminal screen as text, and what counts as typed in its prompt (read-only).
 window.wowScreen = () => { const t = views.get(current)?.term?.term; return t ? screenLines(t) : []; };
 window.wowPrompt = () => { const t = views.get(current)?.term?.term; return t ? typedPrompt(t) : ''; };
+Object.defineProperty(window, '__wowTerm', { get: () => views.get(current)?.term?.term }); // tests: the open chat's hidden terminal
+window.wowKeys = (seqs) => { const v = views.get(current); return v ? keys(v, seqs) : null; }; // tests: raw keys to it
 
 async function keys(v, seqs) {
   const t = v.term?.open ? v.term : reattach(v);
@@ -739,6 +817,19 @@ async function keys(v, seqs) {
   for (const seq of seqs) {
     await write(t, seq);
     await sleep(60);
+  }
+}
+
+// A click on Claude's screen at [column, row] (from 1), as a mouse in its console sends it: "focused" first (Claude
+// asks for focus reports and ignores the mouse until it has taken one in, as a terminal sends when clicked into: a
+// moment, so it goes 300 ms ahead), the pointer moving there, then a press and a release (SGR mouse reports, which its
+// buttons and mods' buttons answer). times: that many, a beat apart.
+async function clickAt(v, [x, y], times = 1) {
+  await keys(v, ['\x1b[I']);
+  await sleep(300);
+  for (let i = 0; i < times; i++) {
+    await keys(v, [`\x1b[<35;${x};${y}M`, `\x1b[<0;${x};${y}M`, `\x1b[<0;${x};${y}m`]);
+    await sleep(140);
   }
 }
 
@@ -815,7 +906,9 @@ function attach(c, v) {
         scan = setTimeout(() => {
           const lines = screenLines(term);
           v.chat.setMenu(readMenu(lines));
-          v.chat.setMode(readMode(lines));
+          // No mode line but "? for shortcuts": the default mode; neither (a dialog, a busy screen): unknown, keep the last.
+          v.chat.setMode(readMode(lines) || (lines.some((l) => /\?\s+for shortcuts/.test(l)) ? 'manual' : null));
+          v.chat.setStatus(readStatus(lines));
         }, 200);
       });
     }
@@ -916,7 +1009,7 @@ $('mode-terminal').onclick = () => setMode('terminal');
 // drag-and-drop, which Tauri's file drop takes over on Windows. Off while searching (only part of the list shows).
 let swallowClick = false;
 $('projects').addEventListener('pointerdown', (e) => {
-  if (e.button !== 0 || query) return;
+  if (e.button !== 0 || query || listView === 'state') return; // by state the order comes from the projects'
   const item = e.target.closest('.chat') ?? e.target.closest('.project-head')?.parentElement;
   if (item) drag = { item, y: e.clientY, moved: false };
 });
@@ -959,6 +1052,19 @@ const drop = () => {
 addEventListener('pointerup', drop);
 addEventListener('pointercancel', drop);
 $('projects').addEventListener('click', (e) => { if (swallowClick) { e.stopPropagation(); e.preventDefault(); } }, true);
+
+// The view switch above the list: by project, or by state. One click; remembered.
+function setListView(next) {
+  listView = next;
+  store('listView', next);
+  $('view-project').setAttribute('aria-checked', String(next === 'project'));
+  $('view-state').setAttribute('aria-checked', String(next === 'state'));
+  render(true);
+}
+$('view-project').onclick = () => { if (listView !== 'project') { play('tick'); setListView('project'); } };
+$('view-state').onclick = () => { if (listView !== 'state') { play('tick'); setListView('state'); } };
+$('view-project').setAttribute('aria-checked', String(listView === 'project'));
+$('view-state').setAttribute('aria-checked', String(listView === 'state'));
 
 // Search: filters as you type; Enter opens the first match, Esc clears; Ctrl+F from anywhere comes here.
 $('search').addEventListener('input', () => { query = $('search').value.trim(); render(true); });
