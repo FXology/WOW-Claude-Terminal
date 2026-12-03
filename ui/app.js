@@ -5,6 +5,7 @@ import { FitAddon } from './vendor/addon-fit.mjs';
 import { Unicode11Addon } from './vendor/addon-unicode11.mjs';
 import { WebglAddon } from './vendor/addon-webgl.mjs';
 import { chatView } from './chatview.js';
+import { changesView } from './changes.js';
 import { readMenu, readMode, readSlash, readStatus } from './menu.js';
 import { settings, openSettings, save as saveSettings } from './settings.js';
 
@@ -234,9 +235,30 @@ function summary() {
   return short ? [short, `${short} · ${chats.length} chats`] : [`${chats.length} chats`, `${chats.length} chats`];
 }
 
+// A chat that starts waiting for you, finishes or fails while the window is in the background: a Windows toast (a
+// click on it opens the chat) and the taskbar button flashes. Only changes seen between two reads, never at start.
+const RUNNING = new Set(['working', 'running']);
+function toast(before) {
+  if (!settings.toasts || document.hasFocus()) return;
+  let any = false;
+  for (const c of chats) {
+    const was = before.get(c.id);
+    if (!was || was === c.state) continue;
+    const why = c.state === 'blocked' ? 'needs your input' : RUNNING.has(was) && c.state === 'done' ? 'finished'
+      : RUNNING.has(was) && c.state === 'failed' ? 'failed' : '';
+    if (!why) continue;
+    any = true;
+    invoke('plugin:notification|notify', { options: { title: chatName(c), body: `${folderName(c.cwd)} · ${why}`, extra: { chat: c.id } } })
+      .catch((e) => say(`Couldn't show a notification: ${e}`, true));
+  }
+  if (any) window.__TAURI__.window?.getCurrentWindow().requestUserAttention(2).catch(() => {}); // 2: informational
+}
+
 async function load() {
   try {
+    const before = new Map(chats.map((c) => [c.id, c.state]));
     chats = await invoke('list_chats');
+    toast(before);
     if (!seen) { seen = {}; chats.forEach(markSeen); } // first run: nothing is "new"
     const open = chats.find((c) => c.id === current);
     if (open?.doneAt && seen[open.id] !== open.doneAt && !marked.has(open.id)) markSeen(open); // finished while you watched
@@ -658,6 +680,7 @@ function bar(c) {
   const mode = views.get(c.id)?.mode;
   $('mode-chat').setAttribute('aria-pressed', String(mode === 'chat'));
   $('mode-terminal').setAttribute('aria-pressed', String(mode === 'terminal'));
+  $('mode-changes').setAttribute('aria-pressed', String(mode === 'changes'));
 }
 
 function show(c) {
@@ -690,12 +713,22 @@ function show(c) {
   setMode(v.mode);
 }
 
-// The chat view, or Claude's own terminal view of the same chat.
+// The chat view, Claude's own terminal view of the same chat, or what changed in its folder (git).
 function setMode(mode) {
   const v = views.get(current);
   if (!v) return;
   v.mode = mode;
   v.chat.el.hidden = mode !== 'chat';
+  if (mode === 'changes' && !v.changes) {
+    const c = chats.find((x) => x.id === v.id);
+    v.changes = changesView(c, {
+      refer: (text) => { setMode('chat'); v.chat.insert(text); }, // a clicked line, to point Claude at it
+      open: (path) => invoke('open_link', { target: path, cwd: c.cwd, reveal: false }).catch((e) => say(String(e), true)),
+    });
+    v.box.append(v.changes.el);
+  }
+  if (v.changes) v.changes.el.hidden = mode !== 'changes';
+  if (mode === 'changes') v.changes.refresh();
   if (mode === 'terminal' && !v.term?.open) reattach(v);
   v.term?.el.classList.toggle('offscreen', mode !== 'terminal');
   if (mode === 'terminal') requestAnimationFrame(() => { v.term.fit.fit(); v.term.term.focus(); });
@@ -967,7 +1000,7 @@ function applySettings() {
   document.documentElement.dataset.motion = settings.motion;
   window.__TAURI__.webview?.getCurrentWebview().setZoom(settings.zoom / 100).catch(() => {});
   clearInterval(poller);
-  poller = setInterval(() => { if (!document.hidden) refresh(); }, settings.poll * 1000);
+  poller = setInterval(() => { if (!document.hidden || settings.toasts) refresh(); }, settings.poll * 1000);
   for (const v of views.values()) v.chat.refreshHint();
 }
 async function showSettings() {
@@ -1004,6 +1037,7 @@ $('new-chat').onclick = () => newChatAnywhere().catch((e) => say(String(e), true
 $('close-view').onclick = () => { play('closeChat'); closeView(); };
 $('mode-chat').onclick = () => setMode('chat');
 $('mode-terminal').onclick = () => setMode('terminal');
+$('mode-changes').onclick = () => setMode('changes');
 
 // Drag to reorder: a chat within its project, a project by its header; remembered. Pointer events, not HTML
 // drag-and-drop, which Tauri's file drop takes over on Windows. Off while searching (only part of the list shows).

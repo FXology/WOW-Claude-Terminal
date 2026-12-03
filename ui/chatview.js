@@ -841,6 +841,11 @@ export function chatView(chat, hooks) {
     },
     addFiles,
     focus() { if (!input.disabled) input.focus(); },
+    insert(text) { // at the cursor, as if typed (the Changes tab's clicked lines)
+      input.focus();
+      input.setRangeText(text, input.selectionStart, input.selectionEnd, 'end');
+      input.dispatchEvent(new Event('input'));
+    },
     close() { closed = true; clearInterval(timer); },
   };
 }

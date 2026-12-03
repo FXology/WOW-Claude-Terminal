@@ -107,6 +107,19 @@ At the end of each chat row: **!** Claude needs you, **⛏** it's working, **?**
 
 <sub>▶ [HD](docs/media/marks.mp4)</sub>
 
+With the app in the background, a chat that needs you, finishes or fails also brings a **Windows notification** (a
+click on it opens that chat) and flashes the taskbar button. Settings → Notifications turns them off.
+
+### What changed: the Changes tab
+
+**Changes** next to Chat and Terminal shows what changed in the chat's folder since the last commit (`git diff HEAD`,
+new files included), file by file. Click a line to put `path:line` in the message box and tell Claude about it; click a
+file name to open it.
+
+| The WoW look | The default look |
+|---|---|
+| ![The Changes tab in the WoW look](docs/media/changes-wow.png) | ![The Changes tab in the default look](docs/media/changes-default.png) |
+
 ### Search
 
 **Ctrl+F**, then any words from a chat's name, project, folder or status ("needs input"). Enter opens the first match,
@@ -132,7 +145,8 @@ Esc clears it.
 | Enter | Sends (Ctrl+Enter: new line), or new line (Ctrl+Enter sends). Shift+Enter always sends now |
 | Slash suggestions | On or off (to read them the app types the `/…` into Claude's prompt) |
 | Claude's extras | Mods' bands and the status line, on or off (the working line always shows); also **Hide extras** under the box |
-| Refresh every | How often the chat list is read: 2, 4, 10 or 30 s |
+| Notifications | A Windows notification when a chat needs you, finishes or fails while the app is in the background |
+| Refresh every | How often the chat list is read: 2, 4, 10 or 30 s (also while minimized, for the notifications) |
 | Layout → Reset | Forgets the order, folds, project colors and icons |
 
 ### Keyboard
@@ -208,6 +222,7 @@ The page in `ui/` is plain HTML, CSS and JavaScript built into the exe (no bundl
 cd src-tauri && cargo test && cd ..
 node tests/menu.test.mjs
 node tests/paths.test.mjs
+node tests/changes.test.mjs
 ```
 
 **UI stress tests.** `tests/ui-stress.mjs` drives a test build of the app through the Chrome DevTools Protocol, on a

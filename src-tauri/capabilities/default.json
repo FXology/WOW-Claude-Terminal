@@ -1,7 +1,14 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "The main window: core IPC, plus setting its zoom (Settings → Zoom); the app's own commands are allowed by default.",
-  "windows": ["main"],
-  "permissions": ["core:default", "core:webview:allow-set-webview-zoom"]
+  "description": "The main window: core IPC, setting its zoom (Settings → Zoom), toasts and flashing its taskbar button when a chat needs you; the app's own commands are allowed by default.",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:default",
+    "core:webview:allow-set-webview-zoom",
+    "core:window:allow-request-user-attention",
+    "notification:allow-notify"
+  ]
 }

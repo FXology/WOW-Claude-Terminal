@@ -52,6 +52,11 @@ const fits = () => app.run(`
   }
   const scroll = document.querySelector('.view:not([hidden]) .chat-scroll');
   if (scroll && scroll.scrollWidth > scroll.clientWidth + 1) bad.push('the conversation scrolls sideways: ' + scroll.scrollWidth + ' > ' + scroll.clientWidth);
+  const changes = document.querySelector('.view:not([hidden]) .changes-view:not([hidden])');
+  for (const part of changes ? changes.querySelectorAll('.changes-head, .changes-list, .changed > summary') : []) {
+    const r = part.getBoundingClientRect();
+    if (r.right > changes.getBoundingClientRect().right + 1 || part.scrollWidth > part.clientWidth + 1) { bad.push('the Changes tab is cut off: ' + part.className); break; }
+  }
   const dlg = document.querySelector('dialog.settings[open]');
   if (dlg) {
     const r = dlg.getBoundingClientRect();
@@ -460,6 +465,63 @@ try {
     await app.click(T);
     await sleep(400);
     if ((await shown()) !== 'working bands line') bad.push(`shown again: ${await shown()}`);
+    return bad;
+  });
+
+  await test('toasts: a chat that needs you or finishes while the window is in the background; none in front or when off', async () => {
+    const bad = [];
+    await app.eval('localStorage.clear()');
+    await app.reload();
+    await sleep(1200);
+    const toasts = () => app.eval(`window.__fake.log.filter((l) => l[0] === 'toast').map((l) => l.slice(1).join('|'))`);
+    const step = async (id, state) => { await app.eval(`window.__fake.setState(${JSON.stringify(id)}, ${JSON.stringify(state)})`); await sleep(4600); };
+    await app.eval('document.hasFocus = () => false'); // the window in the background
+    await step('29768855', 'blocked'); // Contact form spam: working → needs input
+    await step('b2e1d1ce', 'done'); // Spell cooldown timers: working → done
+    await step('c3d2e2bf', 'stopped'); // done → stopped: nothing to say
+    const got = await toasts();
+    if (got.join(' / ') !== 'Contact form spam|Stormwind-Site · needs your input|29768855 / Spell cooldown timers|EmberForge · finished|b2e1d1ce') bad.push(`in the background: ${JSON.stringify(got)}`);
+    await app.eval('document.hasFocus = () => true');
+    await step('29768855', 'working');
+    await step('29768855', 'blocked');
+    if ((await toasts()).length !== 2) bad.push('a toast with the window in front');
+    await app.eval(`document.hasFocus = () => false; localStorage.setItem('settings', JSON.stringify({ toasts: false }))`);
+    await app.reload();
+    await sleep(1200);
+    await app.eval('document.hasFocus = () => false');
+    await step('29768855', 'working');
+    await step('29768855', 'blocked');
+    if ((await toasts()).length) bad.push('a toast with Notifications off'); // a fresh page: its log starts empty
+    await app.eval('localStorage.clear()');
+    return bad;
+  });
+
+  await test('Changes tab: files changed since the last commit, a click on a line mentions it; outside a repo says so (both looks)', async () => {
+    const bad = [];
+    await app.reload();
+    await sleep(1200);
+    await app.click(`[...document.querySelectorAll('.chat')].find((c) => c.textContent.includes('Spell cooldown'))`);
+    await sleep(1500);
+    await app.click(`document.getElementById('mode-changes')`);
+    await sleep(800);
+    const V = `document.querySelector('.view:not([hidden]) .changes-view')`;
+    const title = await app.eval(`${V}.querySelector('.changes-title').textContent`);
+    if (title !== '3 files changed since the last commit · +9 −2') bad.push(`title: ${title}`);
+    const files = await app.eval(`[...${V}.querySelectorAll('.changed')].map((f) => f.querySelector('.changed-status').textContent + ' ' + f.querySelector('.path').textContent).join(', ')`);
+    if (files !== 'M src/cooldowns.rs, A tests/zone_change.rs, A art/frost_nova.png') bad.push(`files: ${files}`);
+    for (const look of ['wow', 'default']) { await setLook(look); await sleep(300); bad.push(...(await fits()).map((p) => `${look}: ${p}`)); }
+    await app.click(`[...${V}.querySelectorAll('.diff > .add')].find((d) => d.textContent.includes('c.start(FROST_NOVA'))`);
+    await sleep(400);
+    const box = await app.eval(`document.querySelector('.view:not([hidden]) .composer-input').value`);
+    if (box !== 'tests/zone_change.rs:4 ') bad.push(`message box: ${JSON.stringify(box)}`);
+    if ((await app.eval(`document.getElementById('mode-chat').getAttribute('aria-pressed')`)) !== 'true') bad.push('not back on the chat');
+    await app.eval(`document.querySelector('.view:not([hidden]) .composer-input').value = ''`);
+    await app.click(`[...document.querySelectorAll('.chat')].find((c) => c.textContent.includes('Weekend trip'))`);
+    await sleep(1500);
+    await app.click(`document.getElementById('mode-changes')`);
+    await sleep(800);
+    if ((await app.eval(`${V}.querySelector('.changes-title').textContent`)) !== 'Not a git repository') bad.push('Home is not a repo');
+    await app.click(`document.getElementById('mode-chat')`);
     return bad;
   });
 

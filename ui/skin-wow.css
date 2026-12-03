@@ -314,9 +314,14 @@
 [data-skin=wow] .volume { accent-color: #c98a1c; }
 [data-skin=wow] .settings .small { border-radius: 1px; border-color: rgb(138 106 58 / .6); color: var(--amber-text); }
 [data-skin=wow] .keys dt { color: var(--gold); }
-/* A very narrow chat area: smaller Chat/Terminal tabs */
+/* A very narrow chat area: smaller Chat/Terminal/Changes tabs */
 @container main (max-width: 440px) {
   [data-skin=wow] .modes button { min-width: 0; padding: 0 4px; font-size: 11px; letter-spacing: .02em; }
+  /* three gold tabs and the close button in ~235px: thinner frames, Changes as "±" (still named Changes for screen readers) */
+  [data-skin=wow] .modes { gap: 2px; }
+  [data-skin=wow] .modes button { border-width: 6px; border-image-width: 6px; }
+  [data-skin=wow] #mode-changes { font-size: 0; letter-spacing: 0; }
+  [data-skin=wow] #mode-changes::after { content: "±"; font-size: 14px; }
 }
 /* A very narrow chats panel (a small window, zoomed in: its frame leaves ~130px inside): thinner project frames, a
    tighter header, the title left out so the buttons fit */
@@ -354,3 +359,9 @@
 [data-skin=wow] .st-word { border-radius: 1px; color: var(--amber-text); }
 [data-skin=wow] .st-word:hover { background: rgb(120 53 15 / .35); }
 [data-skin=wow] .st-word.key { border-color: rgb(138 106 58 / .6); color: var(--gold); }
+/* The Changes tab, WoW: dark iron-edged file panels, gold file names */
+[data-skin=wow] .changes-head { text-shadow: 0 1px 0 #000; }
+[data-skin=wow] .changes-head .small { border-radius: 1px; border-color: rgb(138 106 58 / .6); color: var(--amber-text); background: rgb(0 0 0 / .45); }
+[data-skin=wow] .changed { border-radius: 2px; border-color: rgb(138 106 58 / .55); background: rgb(0 0 0 / .5); }
+[data-skin=wow] .changed > summary .path { color: var(--gold); }
+[data-skin=wow] .changed > .diff { border-radius: 0 0 2px 2px; }

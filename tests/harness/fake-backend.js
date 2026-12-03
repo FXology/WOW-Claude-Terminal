@@ -296,6 +296,20 @@
     pick_folder: () => 'C:\\Projects\\NewIdea',
     open_link: (args) => { fake.log.push(['open_link', args.target]); },
     save_image: () => 'C:\\Users\\demo\\AppData\\Local\\Temp\\pasted.png',
+    // A toast: kept in the log, not shown.
+    'plugin:notification|notify': ({ options }) => { fake.log.push(['toast', options.title, options.body, options.extra?.chat]); },
+    // The Changes tab: a demo diff (a changed file, a new one, a binary one); outside a repo for the Home project.
+    git_changes: ({ cwd }) => (/\\Users\\demo$/.test(cwd) ? { repo: false, root: '', diff: '', cut: false } : {
+      repo: true, root: cwd.replace(/\\/g, '/'), cut: false, diff: [
+        'diff --git a/src/cooldowns.rs b/src/cooldowns.rs', 'index 3f2a1c0..9b8e7d4 100644', '--- a/src/cooldowns.rs', '+++ b/src/cooldowns.rs',
+        '@@ -12,7 +12,8 @@ pub struct Cooldowns {', ' impl Cooldowns {', '-    pub fn reset_on_zone(&mut self, zone: ZoneId) {', '-        self.by_zone.remove(&zone);',
+        '+    /// Cooldowns belong to the character: a zone change keeps them.', '+    pub fn on_zone_change(&mut self, _zone: ZoneId) {', '+        // nothing to drop',
+        '     }', ' ', '     pub fn start(&mut self, spell: SpellId, now: Instant) {',
+        'diff --git a/tests/zone_change.rs b/tests/zone_change.rs', 'new file mode 100644', '--- /dev/null', '+++ b/tests/zone_change.rs', '@@ -0,0 +1,6 @@',
+        '+#[test]', '+fn frost_nova_survives_a_zone_change() {', '+    let mut c = Cooldowns::default();', '+    c.start(FROST_NOVA, t(0));', '+    c.on_zone_change(ZoneId(2));', '+    assert!(c.is_cooling(FROST_NOVA, t(5)));',
+        'diff --git a/art/frost_nova.png b/art/frost_nova.png', 'new file mode 100644', '--- /dev/null', '+++ b/art/frost_nova.png', 'Binary file', '',
+      ].join('\n'),
+    }),
   };
   const invoke = async (cmd, args = {}, options) => {
     if (!handlers[cmd]) return real(cmd, args, options);

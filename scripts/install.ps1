@@ -31,4 +31,11 @@ foreach ($folder in [Environment]::GetFolderPath('Programs'), [Environment]::Get
   $link.Description = 'Claude Code chats by project'
   $link.Save()
 }
+# Toasts: Windows shows an app's notifications only under a name it knows. The installed exe sends them as the app's
+# identifier (tauri.conf.json), so that gets a name and an icon here.
+Copy-Item (Join-Path $PSScriptRoot '..\src-tauri\icons\icon.ico') (Join-Path $dir 'icon.ico') -Force
+$aumid = 'HKCU:\Software\Classes\AppUserModelId\com.fxology.wow-claude-terminal'
+New-Item -Force $aumid | Out-Null
+Set-ItemProperty $aumid DisplayName 'WOW Claude Terminal'
+Set-ItemProperty $aumid IconUri (Join-Path $dir 'icon.ico')
 "Installed $exe, with Start menu and desktop shortcuts."

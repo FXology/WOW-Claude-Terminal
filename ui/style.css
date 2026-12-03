@@ -506,3 +506,27 @@ dialog.settings::backdrop { background: rgb(0 0 0 / .55); }
 .st-word.gap { margin-left: 8px; }
 .st-word:hover { background: var(--panel-hover); }
 .st-word.key { border: 1px solid var(--line); padding: 0 6px; }
+
+/* The Changes tab: what changed since the last commit, file by file; a click on a line mentions it to Claude */
+.changes-view { position: absolute; inset: 0; display: flex; flex-direction: column; }
+.changes-head { box-sizing: border-box; flex: none; display: flex; align-items: center; gap: 10px; max-width: 980px; width: 100%; margin: 0 auto; padding: 14px 32px 8px; color: var(--muted); font-size: 13px; }
+.changes-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.changes-head .small { flex: none; padding: 3px 10px; border: 1px solid var(--line); border-radius: 6px; font-size: 12px; }
+.changes-list { box-sizing: border-box; flex: 1; min-height: 0; overflow-y: auto; max-width: 980px; width: 100%; margin: 0 auto; padding: 0 32px 24px; }
+.changes-list > .note { color: var(--muted); padding: 8px 0; }
+.changed { margin-bottom: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+.changed > summary { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 10px; cursor: pointer; font-size: 13px; }
+.changed > summary .path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.changed-status { flex: none; width: 16px; text-align: center; font-weight: 700; color: var(--working); }
+.changed.added .changed-status { color: var(--done); }
+.changed.deleted .changed-status { color: var(--failed); }
+.changed-add { color: var(--done); font-variant-numeric: tabular-nums; }
+.changed-del { color: var(--failed); font-variant-numeric: tabular-nums; }
+.changed > .diff { max-height: none; margin: 0; border: 0; border-top: 1px solid var(--line); border-radius: 0 0 8px 8px; }
+.diff .hunk { color: var(--working); opacity: .8; }
+.diff .note { color: var(--muted); font-style: italic; }
+.changed .diff > [title] { cursor: pointer; }
+.changed .diff > [title]:hover { outline: 1px solid color-mix(in srgb, var(--working) 50%, transparent); outline-offset: -1px; }
+@container main (max-width: 440px) {
+  .changes-head, .changes-list { padding-left: 10px; padding-right: 10px; }
+}
