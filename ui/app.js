@@ -1184,7 +1184,11 @@ window.__TAURI__.event.listen('open-chat', async (e) => {
     await refresh();
     c = chats.find((x) => x.id === e.payload);
   }
-  if (c) show(c);
+  if (!c) return;
+  show(c);
+  // Its link here ended (the chat fell asleep, or was restarted): attaching again wakes it, e.g. to reach it by phone.
+  const v = views.get(c.id);
+  if (v && !v.term?.open) reattach(v);
 });
 
 const first = await invoke('startup_chat');
