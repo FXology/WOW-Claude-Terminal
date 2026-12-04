@@ -24,10 +24,11 @@
   --code-bg: #0b0806;
   --add-bg: #15301a;
   --del-bg: #3d1712;
-  --needs: #ff9d5a;    /* legendary, lifted: Lc 62 (#ff8000 was 52) */
-  --working: #7cb9ff;  /* rare, lifted: Lc 62 (#3d9bff was 47) */
-  --done: #4ace49;     /* uncommon, lifted: Lc 62 */
-  --failed: #ff725e;   /* red, lifted: 6.8:1 (#e8412f failed at 4.0:1) */
+  /* The game's own item-quality colors, at full strength (7.2, 5.9, 13.3 and 5.1:1 on the panel) */
+  --needs: #ff8000;    /* legendary */
+  --working: #2c95ff;  /* rare, a step brighter than #0070dd to read as text */
+  --done: #1eff00;     /* uncommon */
+  --failed: #ff3b2f;
   --stopped: #9d9d9d;  /* poor: de-emphasis only */
   --gold: #ffd100;     /* WoW's title yellow */
   --amber: #fcd34d;    /* the kit's accents */
@@ -77,14 +78,11 @@
 [data-skin=wow] .chats > .chat:first-child { margin-top: 5px; }
 [data-skin=wow] .chats > .chat:last-child { margin-bottom: 7px; }
 [data-skin=wow] .project-name { font: 700 13px var(--font-title); letter-spacing: .04em; text-shadow: 0 1px 0 #000, 0 0 3px rgb(0 0 0 / .8); }
-/* The emblem: the project's icon, or a gem (not a checkbox), in a round iron socket with a gold rim */
-[data-skin=wow] .swatch {
-  width: 22px; height: 22px; margin: 0; border-radius: 50%;
-  background: radial-gradient(circle at 50% 30%, #3b2d1d, #0d0906 72%);
-  box-shadow: 0 0 0 1px #000, inset 0 0 0 1.5px #9a7536, inset 0 0 5px #000, 0 0 8px color-mix(in srgb, var(--project) 30%, transparent);
-}
-[data-skin=wow] .glyph { width: 7px; height: 7px; border-radius: 1px; transform: rotate(45deg); box-shadow: 0 0 6px color-mix(in srgb, var(--project) 70%, transparent); }
-[data-skin=wow] .icon > .glyph { width: 13px; height: 13px; border-radius: 0; transform: none; box-shadow: none; }
+/* The emblem: the project's icon, or a small gem, in its color on the header itself (no socket around it), centered on
+   the name's line, with a hard shadow to read over the metal */
+[data-skin=wow] .swatch { width: 18px; height: 18px; margin: 0; filter: drop-shadow(0 1px 0 #000) drop-shadow(0 0 2px rgb(0 0 0 / .8)); }
+[data-skin=wow] .glyph { width: 8px; height: 8px; border-radius: 1px; transform: rotate(45deg); }
+[data-skin=wow] .icon > .glyph { width: 15px; height: 15px; border-radius: 0; transform: none; }
 [data-skin=wow] .menu-label { font: 700 10px var(--font-ui); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
 [data-skin=wow] .menu-icon { border-radius: 0; }
 [data-skin=wow] .menu-icon:hover, [data-skin=wow] .menu-icon:focus-visible { background: rgb(120 53 15 / .3); }
@@ -188,11 +186,8 @@
 [data-skin=wow] #close-view { font-family: var(--font-title); border-radius: 2px; color: var(--muted); }
 [data-skin=wow] #close-view:hover { color: var(--amber-text); background: rgb(180 83 9 / .2); }
 /* Status: the kit's badge, a dark plate with a glowing word in the item-quality color */
-[data-skin=wow] .pill {
-  padding: 1px 9px; border-radius: 2px; font-size: 11px;
-  background: rgb(0 0 0 / .5); border: 1px solid color-mix(in srgb, var(--state) 55%, transparent);
-  text-shadow: 0 0 8px color-mix(in srgb, var(--state) 60%, transparent);
-}
+[data-skin=wow] .pill { padding: 0; font-size: 11px; background: none; border: 0; text-shadow: 0 1px 0 #000; }
+[data-skin=wow] .pill::before { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 6px 1px 0; transform: rotate(45deg); background: var(--state); vertical-align: middle; }
 
 /* ---- Chat / Terminal: the kit's tabs ---- */
 [data-skin=wow] .modes { gap: 4px; padding: 0; border: 0; background: none; }
@@ -314,9 +309,14 @@
 [data-skin=wow] .volume { accent-color: #c98a1c; }
 [data-skin=wow] .settings .small { border-radius: 1px; border-color: rgb(138 106 58 / .6); color: var(--amber-text); }
 [data-skin=wow] .keys dt { color: var(--gold); }
-/* A very narrow chat area: smaller Chat/Terminal tabs */
+/* A very narrow chat area: smaller Chat/Terminal/Changes tabs */
 @container main (max-width: 440px) {
   [data-skin=wow] .modes button { min-width: 0; padding: 0 4px; font-size: 11px; letter-spacing: .02em; }
+  /* three gold tabs and the close button in ~235px: thinner frames, Changes as "±" (still named Changes for screen readers) */
+  [data-skin=wow] .modes { gap: 2px; }
+  [data-skin=wow] .modes button { border-width: 6px; border-image-width: 6px; }
+  [data-skin=wow] #mode-changes { font-size: 0; letter-spacing: 0; }
+  [data-skin=wow] #mode-changes::after { content: "±"; font-size: 14px; }
 }
 /* A very narrow chats panel (a small window, zoomed in: its frame leaves ~130px inside): thinner project frames, a
    tighter header, the title left out so the buttons fit */
@@ -330,8 +330,8 @@
   [data-skin=wow] .chat { padding-left: 12px; }
 }
 /* By state, WoW: a colored notch on the plank and the project's tag in its color */
-[data-skin=wow] .chat.by-state { box-shadow: inset 4px 0 0 var(--project), inset 0 1px 0 rgb(255 220 160 / .08), inset 0 -2px 0 rgb(0 0 0 / .45), 0 1px 2px rgb(0 0 0 / .55); }
-[data-skin=wow] .chat.by-state.active { box-shadow: inset 4px 0 0 var(--project), 0 0 8px rgb(255 209 0 / .3), inset 0 -2px 0 rgb(0 0 0 / .45); }
+[data-skin=wow] .chat.by-state { box-shadow: inset 0 1px 0 rgb(255 220 160 / .08), inset 0 -2px 0 rgb(0 0 0 / .45), 0 1px 2px rgb(0 0 0 / .55); }
+[data-skin=wow] .chat.by-state.active { box-shadow: 0 0 8px rgb(255 209 0 / .3), inset 0 -2px 0 rgb(0 0 0 / .45); }
 [data-skin=wow] .chat-project { font: 600 11px var(--font-ui); text-shadow: 0 1px 0 #000; margin-right: 2px; }
 [data-skin=wow] .chat-project .glyph { width: 6px; height: 6px; }
 [data-skin=wow] .chat-project.icon > .glyph { width: 11px; height: 11px; }
@@ -340,7 +340,11 @@
 [data-skin=wow] :is(.claude-status, .working-line) { text-shadow: 0 1px 0 #000; }
 [data-skin=wow] .wl-mark { color: var(--gold); }
 [data-skin=wow] .wl-verb { font-family: var(--font-title); letter-spacing: .02em; background-image: linear-gradient(90deg, var(--gold) 40%, #fff6cf 50%, var(--gold) 60%); text-shadow: none; }
-[data-skin=wow] .band, [data-skin=wow] .st-card { border-radius: 2px; border-color: rgb(138 106 58 / .55); background: rgb(0 0 0 / .5); }
+[data-skin=wow] .st-card { border-radius: 2px; border-color: rgb(138 106 58 / .55); background: rgb(0 0 0 / .5); }
+/* The bands, one dark plate in a bronze edge, rows split by a faint bronze line (not a box each) */
+[data-skin=wow] .claude-status { gap: 0; padding: 0; border: 1px solid rgb(138 106 58 / .55); border-radius: 2px; background: rgb(0 0 0 / .55); }
+[data-skin=wow] .band { border: 0; border-radius: 0; background: none; padding: 5px 12px; }
+[data-skin=wow] .band + .band { border-top: 1px solid rgb(138 106 58 / .28); }
 [data-skin=wow] .mode-btn { border-radius: 1px; border-color: rgb(138 106 58 / .6); color: var(--amber-text); }
 [data-skin=wow] .mode-btn.risky { color: var(--needs); border-color: rgb(255 157 90 / .5); }
 [data-skin=wow] .st-ring:not(.high) { color: var(--gold); }
@@ -351,6 +355,27 @@
 [data-skin=wow] .st-level.on, [data-skin=wow] .st-card-value { color: var(--gold); }
 [data-skin=wow] .st-seg { border-radius: 1px; background: rgb(255 255 255 / .1); box-shadow: inset 0 0 0 1px rgb(0 0 0 / .6); }
 [data-skin=wow] .st-seg.on { background: linear-gradient(#ffd36b, #c98a1c); }
-[data-skin=wow] .st-word { border-radius: 1px; color: var(--amber-text); }
+[data-skin=wow] .st-word { border-radius: 1px; color: rgb(254 243 199 / .72); }
+[data-skin=wow] .st-word.st-lead { color: var(--gold); font: 700 12px var(--font-title); letter-spacing: .04em; }
+[data-skin=wow] .st-word .num, [data-skin=wow] .st-count { color: #fff6dc; }
+[data-skin=wow] .composer-hint kbd { background: rgb(0 0 0 / .45); box-shadow: inset 0 0 0 1px rgb(138 106 58 / .5); color: var(--amber-text); }
+[data-skin=wow] .st-meter { border-radius: 1px; background: linear-gradient(90deg, var(--gold) calc(var(--p) * 1%), rgb(255 255 255 / .1) 0); box-shadow: inset 0 0 0 1px rgb(0 0 0 / .6); }
+[data-skin=wow] .st-task.active { color: var(--gold); }
+[data-skin=wow] .st-task.done { color: rgb(203 178 135 / .7); }
 [data-skin=wow] .st-word:hover { background: rgb(120 53 15 / .35); }
 [data-skin=wow] .st-word.key { border-color: rgb(138 106 58 / .6); color: var(--gold); }
+/* The Changes tab, WoW: dark iron-edged file panels, gold file names */
+[data-skin=wow] .changes-head { text-shadow: 0 1px 0 #000; }
+[data-skin=wow] .changes-head .small { border-radius: 1px; border-color: rgb(138 106 58 / .6); color: var(--amber-text); background: rgb(0 0 0 / .45); }
+[data-skin=wow] .changed { margin-bottom: 18px; border: 0; border-radius: 0; background: none; }
+[data-skin=wow] .changed > summary { padding: 6px 0; border-bottom: 1px solid rgb(138 106 58 / .45); }
+[data-skin=wow] .changed > .diff { margin-top: 6px; border: 1px solid rgb(0 0 0 / .6); border-radius: 2px; }
+[data-skin=wow] .changed > summary .path { color: var(--gold); }
+/* Message times, WoW: the day line in gold small caps between bronze rules */
+[data-skin=wow] .day-line { color: var(--gold); font: 700 11px var(--font-ui); letter-spacing: .08em; text-transform: uppercase; text-shadow: 0 1px 0 #000; }
+[data-skin=wow] .day-line::before, [data-skin=wow] .day-line::after { background: rgb(138 106 58 / .5); }
+[data-skin=wow] .msg-time { color: rgb(203 178 135 / .85); }
+/* Anyone's mod band, WoW: item-quality and class colors at full strength (not rare, legendary, uncommon: taken) */
+[data-skin=wow] .acc-0 { --accent: #a335ee; } [data-skin=wow] .acc-1 { --accent: #e6cc80; } [data-skin=wow] .acc-2 { --accent: #00ccff; }
+[data-skin=wow] .acc-3 { --accent: #c41e3a; } [data-skin=wow] .acc-4 { --accent: #f48cba; } [data-skin=wow] .acc-5 { --accent: #fff468; }
+[data-skin=wow] .acc-6 { --accent: #aad372; }

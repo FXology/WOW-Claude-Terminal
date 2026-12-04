@@ -5,6 +5,7 @@ import { FitAddon } from './vendor/addon-fit.mjs';
 import { Unicode11Addon } from './vendor/addon-unicode11.mjs';
 import { WebglAddon } from './vendor/addon-webgl.mjs';
 import { chatView } from './chatview.js';
+import { changesView } from './changes.js';
 import { readMenu, readMode, readSlash, readStatus } from './menu.js';
 import { settings, openSettings, save as saveSettings } from './settings.js';
 
@@ -28,9 +29,12 @@ const TERMINAL_THEMES = {
   },
 };
 const PALETTES = {
-  default: ['#e0a458', '#7fb5e8', '#8fd18f', '#d98fd9', '#e88383', '#7fd6cf', '#c9c97a', '#a59af0'],
-  // WoW class colors, the dark ones lifted to read on wood (Warlock, Death Knight: Lc ≥ 50 on #2b1f14).
-  wow: ['#c69b6d', '#f48cba', '#aad372', '#fff468', '#3fc7eb', '#9395fc', '#00ff98', '#ff7c0a', '#c77dff', '#ff7077'],
+  // The same order in both looks (orange, blue, green, yellow, pink, teal, violet, khaki, red, cyan), so a project keeps its
+  // color when the look changes; each look its own shades. Here signal colors, uneven on purpose, not a pastel rainbow.
+  default: ['#ff6a1a', '#3b82ff', '#2bd45b', '#e8d44d', '#ff3e8a', '#00c2b8', '#a46bff', '#c9a27a', '#ea4f3d', '#3fc7eb'],
+  // WoW: class colors (Druid, Shaman lifted to read on wood, Hunter, Rogue, Paladin, Monk, epic, Warrior, Death Knight
+  // lifted, Mage).
+  wow: ['#ff7c0a', '#2a8cff', '#aad372', '#fff468', '#f48cba', '#00ff98', '#b04dff', '#c69b6d', '#e8364f', '#3fc7eb'],
 };
 const ORDER = { blocked: 0, failed: 1, working: 2, running: 2, done: 3, stopped: 4 };
 const LABEL = { blocked: 'needs input', failed: 'failed', working: 'working', running: 'working', done: 'done', stopped: 'stopped' };
@@ -63,6 +67,15 @@ function store(name, value) {
   try { localStorage.setItem(name, JSON.stringify(value)); } catch { /* not saved, still works */ }
 }
 const colors = stored('projectColors', {});
+// Colors picked from older palettes move to today's, and a project's color is no longer kept per look (it was, under
+// "wow|<folder>"): one pick for both looks, the WoW one winning.
+const OLD_DEFAULT = ['#e0a458', '#7fb5e8', '#8fd18f', '#d98fd9', '#e88383', '#7fd6cf', '#c9c97a', '#a59af0'];
+const OLD_WOW = { '#c69b6d': 7, '#f48cba': 4, '#aad372': 2, '#fff468': 3, '#3fc7eb': 9, '#9395fc': 1, '#00ff98': 5, '#ff7c0a': 0, '#c77dff': 6, '#ff7077': 8 };
+for (const [k, hex] of Object.entries(colors).sort(([x], [y]) => x.startsWith('wow|') - y.startsWith('wow|'))) { // the WoW picks last: they win
+  const wow = k.startsWith('wow|');
+  const next = wow ? (hex in OLD_WOW ? PALETTES.wow[OLD_WOW[hex]] : hex) : OLD_DEFAULT.includes(hex) ? PALETTES.default[OLD_DEFAULT.indexOf(hex)] : hex;
+  if (wow) { delete colors[k]; colors[k.slice(4)] = next; } else if (!(k in colors) || colors[k] !== next) colors[k] = next;
+}
 const collapsed = new Set(stored('collapsed', []));
 // Project icons: 16×16 silhouettes drawn here, used as a mask so they take the project's color. Same in both looks.
 const svg = (d, rule = 'nonzero') =>
@@ -136,6 +149,7 @@ const order = stored('order', { projects: [], chats: [] });
 for (const k of ['projects', 'chats']) order[k] = Array.isArray(order[k]) ? order[k].filter((x) => typeof x === 'string') : [];
 const rank = (list, key) => list.indexOf(key);
 let skin = document.documentElement.dataset.skin === 'wow' ? 'wow' : 'default'; // set by skin.js before the first paint
+if (skin !== 'wow') windowIcon(skin); // the exe's icon is the WoW one
 
 // Game sounds in the WoW look, as the Claude usage widget plays them: WoW interface sounds where they fit, a Warcraft III
 // orc line where one is missing ([own, stand-ins]). None ship with the app (they're Blizzard's): it plays the .wav files
@@ -194,20 +208,41 @@ const folderName = (cwd) =>
   (/^[A-Za-z]:[\\/]Users[\\/][^\\/]+[\\/]?$/i.test(cwd) ? 'Home' : cwd.split(/[\\/]/).filter(Boolean).pop()) || cwd || '(no folder)';
 const chatName = (c) => c.name || c.id;
 // A project's chosen color belongs to the skin it was chosen in (the default skin's keys predate skins).
-const colorKey = (cwd) => (skin === 'default' ? '' : `${skin}|`) + folderKey(cwd);
+const colorKey = (cwd) => folderKey(cwd); // one color for both looks (see projectColor)
 const palette = () => PALETTES[skin];
 
 function projectColor(cwd) {
-  if (colors[colorKey(cwd)]) return colors[colorKey(cwd)];
+  const picked = colors[colorKey(cwd)];
+  if (picked) {
+    // Picked in either look: the same place in this look's palette (a color from neither stays as it is).
+    for (const p of Object.values(PALETTES)) if (p.includes(picked)) return palette()[p.indexOf(picked)];
+    return picked;
+  }
   let h = 0;
   for (const ch of folderKey(cwd)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   return palette()[h % palette().length];
+}
+
+// The window's icon (title bar and taskbar button) follows the look: the look's SVG drawn at 64 px, handed over as pixels.
+// The exe's own icon (Explorer, the Start menu, notifications) stays the WoW one: it's fixed when the app is built.
+async function windowIcon(look) {
+  try {
+    const img = new Image();
+    img.src = `icons/${look}.svg`;
+    await img.decode();
+    const g = Object.assign(document.createElement('canvas'), { width: 64, height: 64 }).getContext('2d');
+    g.drawImage(img, 0, 0, 64, 64);
+    const rgba = new Uint8Array(g.getImageData(0, 0, 64, 64).data.buffer);
+    await window.__TAURI__.window.getCurrentWindow().setIcon(await window.__TAURI__.image.Image.new(rgba, 64, 64)); // title bar
+    await invoke('set_taskbar_icon', { rgba: [...rgba], size: 64 }); // taskbar button
+  } catch { /* the exe's icon stays */ }
 }
 
 function applySkin(next) {
   skin = next;
   store('skin', skin);
   document.documentElement.dataset.skin = skin;
+  windowIcon(skin);
   $('skin').setAttribute('aria-pressed', String(skin === 'wow'));
   for (const v of views.values()) if (v.term) v.term.term.options.theme = TERMINAL_THEMES[skin];
   render(true);
@@ -234,9 +269,30 @@ function summary() {
   return short ? [short, `${short} · ${chats.length} chats`] : [`${chats.length} chats`, `${chats.length} chats`];
 }
 
+// A chat that starts waiting for you, finishes or fails while the window is in the background: a Windows toast (a
+// click on it opens the chat) and the taskbar button flashes. Only changes seen between two reads, never at start.
+const RUNNING = new Set(['working', 'running']);
+function toast(before) {
+  if (!settings.toasts || document.hasFocus()) return;
+  let any = false;
+  for (const c of chats) {
+    const was = before.get(c.id);
+    if (!was || was === c.state) continue;
+    const why = c.state === 'blocked' ? 'needs your input' : RUNNING.has(was) && c.state === 'done' ? 'finished'
+      : RUNNING.has(was) && c.state === 'failed' ? 'failed' : '';
+    if (!why) continue;
+    any = true;
+    invoke('plugin:notification|notify', { options: { title: chatName(c), body: `${folderName(c.cwd)} · ${why}`, extra: { chat: c.id } } })
+      .catch((e) => say(`Couldn't show a notification: ${e}`, true));
+  }
+  if (any) window.__TAURI__.window?.getCurrentWindow().requestUserAttention(2).catch(() => {}); // 2: informational
+}
+
 async function load() {
   try {
+    const before = new Map(chats.map((c) => [c.id, c.state]));
     chats = await invoke('list_chats');
+    toast(before);
     if (!seen) { seen = {}; chats.forEach(markSeen); } // first run: nothing is "new"
     const open = chats.find((c) => c.id === current);
     if (open?.doneAt && seen[open.id] !== open.doneAt && !marked.has(open.id)) markSeen(open); // finished while you watched
@@ -438,8 +494,8 @@ function project(key, group) {
 
 // Claude Code's /color names, as light tints that read on dark backgrounds (contrast ≥ 7:1 on #16171a).
 const CHAT_COLORS = {
-  red: '#f87171', orange: '#fb923c', yellow: '#facc15', green: '#4ade80',
-  cyan: '#22d3ee', blue: '#60a5fa', purple: '#c084fc', pink: '#f472b6',
+  red: '#ff3b3b', orange: '#ff7a00', yellow: '#ffd400', green: '#2bd45b',
+  cyan: '#00c8e0', blue: '#3b82ff', purple: '#a46bff', pink: '#ff3e9a',
 };
 
 // byState: in the state view, where the row carries its project's color and a tag naming it.
@@ -658,6 +714,7 @@ function bar(c) {
   const mode = views.get(c.id)?.mode;
   $('mode-chat').setAttribute('aria-pressed', String(mode === 'chat'));
   $('mode-terminal').setAttribute('aria-pressed', String(mode === 'terminal'));
+  $('mode-changes').setAttribute('aria-pressed', String(mode === 'changes'));
 }
 
 function show(c) {
@@ -690,12 +747,22 @@ function show(c) {
   setMode(v.mode);
 }
 
-// The chat view, or Claude's own terminal view of the same chat.
+// The chat view, Claude's own terminal view of the same chat, or what changed in its folder (git).
 function setMode(mode) {
   const v = views.get(current);
   if (!v) return;
   v.mode = mode;
   v.chat.el.hidden = mode !== 'chat';
+  if (mode === 'changes' && !v.changes) {
+    const c = chats.find((x) => x.id === v.id);
+    v.changes = changesView(c, {
+      refer: (text) => { setMode('chat'); v.chat.insert(text); }, // a clicked line, to point Claude at it
+      open: (path) => invoke('open_link', { target: path, cwd: c.cwd, reveal: false }).catch((e) => say(String(e), true)),
+    });
+    v.box.append(v.changes.el);
+  }
+  if (v.changes) v.changes.el.hidden = mode !== 'changes';
+  if (mode === 'changes') v.changes.refresh();
   if (mode === 'terminal' && !v.term?.open) reattach(v);
   v.term?.el.classList.toggle('offscreen', mode !== 'terminal');
   if (mode === 'terminal') requestAnimationFrame(() => { v.term.fit.fit(); v.term.term.focus(); });
@@ -746,7 +813,14 @@ function suggestFor(v, text, onList) {
   return typed;
 }
 
-async function sendTo(v, pastes, now = false) {
+// Messages go into a chat's terminal one at a time: each waits for Claude to take the one before (keys from two sends
+// interleaving would glue them or lose one).
+function sendTo(v, pastes, now = false) {
+  v.sending = (v.sending ?? Promise.resolve()).catch(() => {}).then(() => sendOne(v, pastes, now));
+  return v.sending;
+}
+
+async function sendOne(v, pastes, now) {
   const t = v.term?.open ? v.term : reattach(v);
   await t.ready;
   await v.mirroring;
@@ -760,10 +834,20 @@ async function sendTo(v, pastes, now = false) {
     await write(t, `\x1b[200~${text.replace(/\r?\n/g, '\r')}\x1b[201~`);
     await sleep(150);
   }
-  if (!now) return write(t, '\r');
-  await write(t, '\x18');
-  await sleep(60);
-  await write(t, '\x13');
+  // Busy, Claude can take a while to show a paste; a send pressed before it lands goes out empty and leaves the text in
+  // its box, where the next message gets glued on. So: wait for the text, press, and press once more if it stays.
+  const until = async (ok, ms) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(100)) if (ok()) return true; return ok(); };
+  await until(() => typedPrompt(t.term), 2000);
+  for (let i = 0; i < 2; i++) {
+    if (now) {
+      await write(t, '\x18');
+      await sleep(60);
+      await write(t, '\x13');
+    } else {
+      await write(t, '\r');
+    }
+    if (await until(() => !typedPrompt(t.term), 2500)) return;
+  }
 }
 
 // Claude puts an interrupted message back in its prompt, and the Terminal tab can leave text there: anything the
@@ -967,7 +1051,7 @@ function applySettings() {
   document.documentElement.dataset.motion = settings.motion;
   window.__TAURI__.webview?.getCurrentWebview().setZoom(settings.zoom / 100).catch(() => {});
   clearInterval(poller);
-  poller = setInterval(() => { if (!document.hidden) refresh(); }, settings.poll * 1000);
+  poller = setInterval(() => { if (!document.hidden || settings.toasts) refresh(); }, settings.poll * 1000);
   for (const v of views.values()) v.chat.refreshHint();
 }
 async function showSettings() {
@@ -1004,6 +1088,7 @@ $('new-chat').onclick = () => newChatAnywhere().catch((e) => say(String(e), true
 $('close-view').onclick = () => { play('closeChat'); closeView(); };
 $('mode-chat').onclick = () => setMode('chat');
 $('mode-terminal').onclick = () => setMode('terminal');
+$('mode-changes').onclick = () => setMode('changes');
 
 // Drag to reorder: a chat within its project, a project by its header; remembered. Pointer events, not HTML
 // drag-and-drop, which Tauri's file drop takes over on Windows. Off while searching (only part of the list shows).
@@ -1133,7 +1218,11 @@ window.__TAURI__.event.listen('open-chat', async (e) => {
     await refresh();
     c = chats.find((x) => x.id === e.payload);
   }
-  if (c) show(c);
+  if (!c) return;
+  show(c);
+  // Its link here ended (the chat fell asleep, or was restarted): attaching again wakes it, e.g. to reach it by phone.
+  const v = views.get(c.id);
+  if (v && !v.term?.open) reattach(v);
 });
 
 const first = await invoke('startup_chat');

@@ -52,6 +52,11 @@ const fits = () => app.run(`
   }
   const scroll = document.querySelector('.view:not([hidden]) .chat-scroll');
   if (scroll && scroll.scrollWidth > scroll.clientWidth + 1) bad.push('the conversation scrolls sideways: ' + scroll.scrollWidth + ' > ' + scroll.clientWidth);
+  const changes = document.querySelector('.view:not([hidden]) .changes-view:not([hidden])');
+  for (const part of changes ? changes.querySelectorAll('.changes-head, .changes-list, .changed > summary') : []) {
+    const r = part.getBoundingClientRect();
+    if (r.right > changes.getBoundingClientRect().right + 1 || part.scrollWidth > part.clientWidth + 1) { bad.push('the Changes tab is cut off: ' + part.className); break; }
+  }
   const dlg = document.querySelector('dialog.settings[open]');
   if (dlg) {
     const r = dlg.getBoundingClientRect();
@@ -380,6 +385,35 @@ try {
     return bad;
   });
 
+  await test('send now twice while Claude works: each arrives on its own (none glued, no grey copy left), with its time; days get a line', async () => {
+    const bad = [];
+    await app.eval('localStorage.clear()');
+    await app.reload();
+    await app.click(`[...document.querySelectorAll('.chat')].find((c) => c.textContent.includes('Spell cooldown'))`);
+    await sleep(1500);
+    const V = `document.querySelector('.view:not([hidden])')`;
+    await app.click(`${V}.querySelector('.composer-input')`);
+    for (const text of ['First note mid-task', 'Second note mid-task']) {
+      await app.type(text);
+      await app.key('Shift+Enter');
+      await sleep(300);
+    }
+    await sleep(4500);
+    const mine = await app.eval(`[...${V}.querySelectorAll('.msg.user:not(.pending)')].map((m) => m.innerText.replace(/\\s+/g, ' '))`);
+    for (const text of ['First note mid-task', 'Second note mid-task']) {
+      const m = mine.filter((x) => x.includes(text));
+      if (m.length !== 1) bad.push(`"${text}" shown ${m.length} times`);
+      else if (!/\d{1,2}[:.]\d{2}\s*sent mid-task/.test(m[0])) bad.push(`"${text}" has no time / mid-task mark: ${m[0]}`);
+    }
+    if (mine.some((x) => /First note mid-task\s*Second/.test(x))) bad.push('the two messages were glued');
+    if (await app.eval(`${V}.querySelectorAll('.msg.pending').length`)) bad.push('a grey copy stayed');
+    const days = await app.eval(`[...${V}.querySelectorAll('.day-line')].map((d) => d.textContent)`);
+    if (!days.length || days.some((d) => !d) || new Set(days).size !== days.length) bad.push(`day lines: ${JSON.stringify(days)}`);
+    if (!(await app.eval(`[...${V}.querySelectorAll('.msg.assistant .msg-time')].length`))) bad.push("no time on Claude's messages");
+    for (const look of ['wow', 'default']) { await setLook(look); await sleep(300); bad.push(...(await fits()).map((p) => `${look}: ${p}`)); }
+    return bad;
+  });
+
   await test("Claude's extras as the desktop app shows them: working line in the chat, mods' bands, status line and mode under the box; buttons work (both looks)", async () => {
     const bad = [];
     await app.eval('localStorage.clear()');
@@ -392,9 +426,14 @@ try {
     const text = (sel) => app.eval(`${S}.querySelector(${JSON.stringify(sel)})?.textContent ?? null`);
     // The working line: last in the conversation (before the queue), its numbers between dots, no tip anywhere.
     const wl = await app.eval(`(() => { const w = ${V}.querySelector('.messages > .working-line'); return w && !w.hidden ? [...w.children].map((c) => c.textContent).join('|') : null; })()`);
-    if (!/^✻\|Befuddling…\|·\|\d+s\|·\|[\d.]+k tokens\|·\|Thinking$/.test(wl ?? '')) bad.push(`working line: ${wl}`);
+    if (!/^✻\|Befuddling…\|\d+s\|[\d.]+k tokens\|Thinking$/.test(wl ?? '')) bad.push(`working line: ${wl}`);
     if (await app.eval(`/Tip/.test(${V}.querySelector('.chat-view').textContent)`)) bad.push('a tip shows');
-    if ((await app.eval(`${S}.querySelectorAll(':scope > .band').length`)) !== 3) bad.push(`bands: ${await app.eval(`${S}.children.length`)}`);
+    if ((await app.eval(`${S}.querySelectorAll(':scope > .band:not(.st-tasks)').length`)) !== 3) bad.push(`bands: ${await app.eval(`${S}.children.length`)}`);
+    // Claude's task list: one checklist on top, each task's state its own color.
+    const tasks = await app.eval(`[...${S}.querySelectorAll(':scope > .st-tasks .st-task')].map((t) => t.className.split(' ')[1] + ':' + t.textContent)`);
+    if (tasks.join('|') !== 'done:✓Find where cooldowns live|done:✓Move them onto the character|active:◉Build the spells crate|todo:○Test a zone change') bad.push(`tasks: ${JSON.stringify(tasks)}`);
+    if ((await app.eval(`${S}.querySelector('.st-count')?.textContent + '|' + ${S}.querySelector('.st-count-sub')?.textContent`)) !== '2 of 4 done|1 in progress') bad.push('tasks count');
+    if ((await app.eval(`${S}.firstElementChild.classList.contains('st-tasks')`)) !== true) bad.push('tasks not on top');
     if ((await text('.st-value')) !== '70% terse') bad.push(`dial: ${await text('.st-value')}`);
     if ((await app.eval(`${S}.querySelectorAll('.st-seg.on').length`)) !== 7) bad.push('dial bar not at 7 of 10');
     if (!(await text('.st-ponytail'))?.includes('$1.24')) bad.push(`ponytail: ${await text('.st-ponytail')}`);
@@ -439,7 +478,7 @@ try {
     const bad = [];
     const V = `document.querySelector('.view:not([hidden])')`;
     const T = `${V}.querySelector('.extras-toggle')`;
-    const shown = () => app.eval(`[${V}.querySelector('.working-line').hidden ? '' : 'working', ${V}.querySelectorAll('.claude-status > .band').length ? 'bands' : '', ${V}.querySelector('.status-line').hidden ? '' : 'line'].filter(Boolean).join(' ')`);
+    const shown = () => app.eval(`[${V}.querySelector('.working-line').hidden ? '' : 'working', ${V}.querySelectorAll('.claude-status > .band:not(.st-tasks)').length ? 'bands' : '', ${V}.querySelector('.status-line').hidden ? '' : 'line'].filter(Boolean).join(' ')`);
     const open = async () => {
       await app.click(`[...document.querySelectorAll('.chat')].find((c) => c.textContent.includes('Spell cooldown'))`);
       await sleep(1800);
@@ -460,6 +499,96 @@ try {
     await app.click(T);
     await sleep(400);
     if ((await shown()) !== 'working bands line') bad.push(`shown again: ${await shown()}`);
+    return bad;
+  });
+
+  await test('toasts: a chat that needs you or finishes while the window is in the background; none in front or when off', async () => {
+    const bad = [];
+    await app.eval('localStorage.clear()');
+    await app.reload();
+    await sleep(1200);
+    const toasts = () => app.eval(`window.__fake.log.filter((l) => l[0] === 'toast').map((l) => l.slice(1).join('|'))`);
+    const step = async (id, state) => { await app.eval(`window.__fake.setState(${JSON.stringify(id)}, ${JSON.stringify(state)})`); await sleep(4600); };
+    await app.eval('document.hasFocus = () => false'); // the window in the background
+    await step('29768855', 'blocked'); // Contact form spam: working → needs input
+    await step('b2e1d1ce', 'done'); // Spell cooldown timers: working → done
+    await step('c3d2e2bf', 'stopped'); // done → stopped: nothing to say
+    const got = await toasts();
+    if (got.join(' / ') !== 'Contact form spam|Stormwind-Site · needs your input|29768855 / Spell cooldown timers|EmberForge · finished|b2e1d1ce') bad.push(`in the background: ${JSON.stringify(got)}`);
+    await app.eval('document.hasFocus = () => true');
+    await step('29768855', 'working');
+    await step('29768855', 'blocked');
+    if ((await toasts()).length !== 2) bad.push('a toast with the window in front');
+    await app.eval(`document.hasFocus = () => false; localStorage.setItem('settings', JSON.stringify({ toasts: false }))`);
+    await app.reload();
+    await sleep(1200);
+    await app.eval('document.hasFocus = () => false');
+    await step('29768855', 'working');
+    await step('29768855', 'blocked');
+    if ((await toasts()).length) bad.push('a toast with Notifications off'); // a fresh page: its log starts empty
+    await app.eval('localStorage.clear()');
+    return bad;
+  });
+
+  await test('Changes tab: files changed since the last commit, a click on a line mentions it; outside a repo says so (both looks)', async () => {
+    const bad = [];
+    await app.reload();
+    await sleep(1200);
+    await app.click(`[...document.querySelectorAll('.chat')].find((c) => c.textContent.includes('Spell cooldown'))`);
+    await sleep(1500);
+    await app.click(`document.getElementById('mode-changes')`);
+    await sleep(800);
+    const V = `document.querySelector('.view:not([hidden]) .changes-view')`;
+    const title = await app.eval(`${V}.querySelector('.changes-title').textContent`);
+    if (title !== '3 files changed since the last commit+9−2') bad.push(`title: ${title}`);
+    const files = await app.eval(`[...${V}.querySelectorAll('.changed')].map((f) => f.querySelector('.changed-status').textContent + ' ' + f.querySelector('.path').textContent).join(', ')`);
+    if (files !== 'M src/cooldowns.rs, A tests/zone_change.rs, A art/frost_nova.png') bad.push(`files: ${files}`);
+    for (const look of ['wow', 'default']) { await setLook(look); await sleep(300); bad.push(...(await fits()).map((p) => `${look}: ${p}`)); }
+    await app.click(`[...${V}.querySelectorAll('.diff > .add')].find((d) => d.textContent.includes('c.start(FROST_NOVA'))`);
+    await sleep(400);
+    const box = await app.eval(`document.querySelector('.view:not([hidden]) .composer-input').value`);
+    if (box !== 'tests/zone_change.rs:4 ') bad.push(`message box: ${JSON.stringify(box)}`);
+    if ((await app.eval(`document.getElementById('mode-chat').getAttribute('aria-pressed')`)) !== 'true') bad.push('not back on the chat');
+    await app.eval(`document.querySelector('.view:not([hidden]) .composer-input').value = ''`);
+    await app.click(`[...document.querySelectorAll('.chat')].find((c) => c.textContent.includes('Weekend trip'))`);
+    await sleep(1500);
+    await app.click(`document.getElementById('mode-changes')`);
+    await sleep(800);
+    if ((await app.eval(`${V}.querySelector('.changes-title').textContent`)) !== 'Not a git repository') bad.push('Home is not a repo');
+    await app.click(`document.getElementById('mode-chat')`);
+    return bad;
+  });
+
+  await test('a project keeps its color when the look changes, its own or one picked in either look', async () => {
+    const bad = [];
+    await app.eval('localStorage.clear()');
+    await app.reload();
+    await sleep(1200);
+    const P = { default: ['#ff6a1a', '#3b82ff', '#2bd45b', '#e8d44d', '#ff3e8a', '#00c2b8', '#a46bff', '#c9a27a', '#ea4f3d', '#3fc7eb'],
+      wow: ['#ff7c0a', '#2a8cff', '#aad372', '#fff468', '#f48cba', '#00ff98', '#b04dff', '#c69b6d', '#e8364f', '#3fc7eb'] };
+    const color = (name) => app.eval(`[...document.querySelectorAll('#projects .project-name')].find((n) => n.textContent === ${JSON.stringify(name)}).closest('.project').style.getPropertyValue('--project')`);
+    const slot = async (look, name) => P[look].indexOf(await color(name));
+    await setLook('wow');
+    const auto = await slot('wow', 'GoldLedger');
+    await setLook('default');
+    if (auto < 0 || (await slot('default', 'GoldLedger')) !== auto) bad.push(`GoldLedger's own color moved: slot ${auto} in WoW, ${await slot('default', 'GoldLedger')} in default`);
+    // Picked in the default look (the 5th, pink), it's the WoW look's 5th too.
+    await app.mouse(...(await app.at(`[...document.querySelectorAll('#projects .project-name')].find((n) => n.textContent === 'GoldLedger')`)), 'right');
+    await sleep(400);
+    await app.click(`document.querySelectorAll('.menu .menu-color')[4]`);
+    await sleep(400);
+    if ((await color('GoldLedger')) !== P.default[4]) bad.push(`picked: ${await color('GoldLedger')}`);
+    await setLook('wow');
+    if ((await color('GoldLedger')) !== P.wow[4]) bad.push(`picked in default, in WoW: ${await color('GoldLedger')}`);
+    // An old per-look pick ("wow|<folder>", from the old pastel set) carries over, and wins over an old default one.
+    const key = String.raw`c:\projects\goldledger`;
+    await app.eval(`localStorage.setItem('projectColors', ${JSON.stringify(JSON.stringify({ [`wow|${key}`]: '#9395fc', [key]: '#e0a458' }))})`);
+    await app.reload();
+    await sleep(1200);
+    if ((await color('GoldLedger')) !== P.wow[1]) bad.push(`old picks: ${await color('GoldLedger')} (want the WoW one, slot 1)`);
+    await setLook('default');
+    if ((await color('GoldLedger')) !== P.default[1]) bad.push(`old picks in default: ${await color('GoldLedger')}`);
+    await app.eval('localStorage.clear()');
     return bad;
   });
 

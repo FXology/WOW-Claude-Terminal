@@ -129,8 +129,10 @@
         const secs = Math.max(1, Math.round((Date.now() - (c.since ?? Date.now())) / 1000));
         lines.push(`✻ Befuddling… (${secs}s · ↓ ${(0.4 + secs * 0.07).toFixed(1)}k tokens · thinking with high effort)`, '  ⎿  Tip: Use /theme to change the color theme');
       }
-      // The mods' rows above the prompt, as the real ones draw them: the caveman dial and ponytail's band.
-      lines.push(`Caveman [ − ] ${t.dial === null ? 'off' : `${'▰'.repeat(t.dial / 10)}${'▱'.repeat(10 - t.dial / 10)} ${t.dial}% ${t.dial >= 100 ? 'neanderthal' : t.dial > 70 ? 'caveman' : 'terse'}`} [ + ]`);
+      // Claude's task list while it works, then the mods' rows above the prompt, as the real ones draw them: the caveman
+      // dial (its newer look, [ sub ] and [ add ]), someone's pomodoro, ponytail's band.
+      if (c?.state === 'working') lines.push('2/4 tasks done · 1 in progress', '✓ Find where cooldowns live', '✓ Move them onto the character', '■ Build the spells crate', '□ Test a zone change');
+      lines.push(`Caveman [ sub ] ${t.dial === null ? 'off' : `${'▰'.repeat(t.dial / 10)}${'▱'.repeat(10 - t.dial / 10)} ${t.dial}% ${t.dial >= 100 ? 'neanderthal' : t.dial > 70 ? 'caveman' : 'terse'}`} [ add ]`);
       lines.push(`Pomodoro  ⏱ 18:42 left   [ ${t.paused ? 'resume' : 'pause'} ]  [ skip ]`);
       const right = (left, rest) => left + ' '.repeat(Math.max(2, w - left.length - rest.length - 1)) + rest;
       if (!t.ponyOpen) lines.push(right(`● ${t.pony}  $1.24  last $0.31  4m 12s  12% reuse`, 'Review  Audit  Board  Details [-]'));
@@ -156,8 +158,8 @@
     const line = t.lines?.[y - 1] ?? '';
     const on = (text) => { const i = line.indexOf(text); return i >= 0 && x - 1 >= i && x - 1 < i + text.length; };
     if (line.startsWith('Caveman')) {
-      if (on('[ − ]')) t.dial = t.dial === null || t.dial === 0 ? null : t.dial - 10;
-      if (on('[ + ]')) t.dial = Math.min(100, (t.dial ?? 0) + 10);
+      if (on('[ sub ]')) t.dial = t.dial === null || t.dial === 0 ? null : t.dial - 10;
+      if (on('[ add ]')) t.dial = Math.min(100, (t.dial ?? 0) + 10);
     } else if (line.startsWith('Pomodoro')) {
       if (on('[ pause ]') || on('[ resume ]')) t.paused = !t.paused;
     } else if (on('Details')) t.ponyOpen = true;
@@ -207,7 +209,8 @@
       return draw(t);
     }
     if (c.state === 'working' && !now) { c.queued = text; return draw(t); } // queued until Claude finishes
-    transcript(c.id).push(you(text));
+    // Sent now while it works: Claude takes it mid-turn, and its transcript has it only as a queued_command attachment.
+    transcript(c.id).push(c.state === 'working' ? { ...you(text), queued: true } : you(text));
     work(c.id, text);
   }
   function interrupt(t) {
@@ -296,6 +299,20 @@
     pick_folder: () => 'C:\\Projects\\NewIdea',
     open_link: (args) => { fake.log.push(['open_link', args.target]); },
     save_image: () => 'C:\\Users\\demo\\AppData\\Local\\Temp\\pasted.png',
+    // A toast: kept in the log, not shown.
+    'plugin:notification|notify': ({ options }) => { fake.log.push(['toast', options.title, options.body, options.extra?.chat]); },
+    // The Changes tab: a demo diff (a changed file, a new one, a binary one); outside a repo for the Home project.
+    git_changes: ({ cwd }) => (/\\Users\\demo$/.test(cwd) ? { repo: false, root: '', diff: '', cut: false } : {
+      repo: true, root: cwd.replace(/\\/g, '/'), cut: false, diff: [
+        'diff --git a/src/cooldowns.rs b/src/cooldowns.rs', 'index 3f2a1c0..9b8e7d4 100644', '--- a/src/cooldowns.rs', '+++ b/src/cooldowns.rs',
+        '@@ -12,7 +12,8 @@ pub struct Cooldowns {', ' impl Cooldowns {', '-    pub fn reset_on_zone(&mut self, zone: ZoneId) {', '-        self.by_zone.remove(&zone);',
+        '+    /// Cooldowns belong to the character: a zone change keeps them.', '+    pub fn on_zone_change(&mut self, _zone: ZoneId) {', '+        // nothing to drop',
+        '     }', ' ', '     pub fn start(&mut self, spell: SpellId, now: Instant) {',
+        'diff --git a/tests/zone_change.rs b/tests/zone_change.rs', 'new file mode 100644', '--- /dev/null', '+++ b/tests/zone_change.rs', '@@ -0,0 +1,6 @@',
+        '+#[test]', '+fn frost_nova_survives_a_zone_change() {', '+    let mut c = Cooldowns::default();', '+    c.start(FROST_NOVA, t(0));', '+    c.on_zone_change(ZoneId(2));', '+    assert!(c.is_cooling(FROST_NOVA, t(5)));',
+        'diff --git a/art/frost_nova.png b/art/frost_nova.png', 'new file mode 100644', '--- /dev/null', '+++ b/art/frost_nova.png', 'Binary file', '',
+      ].join('\n'),
+    }),
   };
   const invoke = async (cmd, args = {}, options) => {
     if (!handlers[cmd]) return real(cmd, args, options);
