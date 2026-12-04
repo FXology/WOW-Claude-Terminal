@@ -29,10 +29,12 @@ const TERMINAL_THEMES = {
   },
 };
 const PALETTES = {
-  // Uneven on purpose (signal colors and two earthy ones), not a pastel rainbow; all ≥ 4.7:1 on the panel.
-  default: ['#ff6a1a', '#3b82ff', '#2bd45b', '#e8d44d', '#ff3e8a', '#00c2b8', '#a46bff', '#c9a27a', '#ea4f3d'],
-  // WoW class colors, the dark ones lifted to read on wood (Warlock, Death Knight: Lc ≥ 50 on #2b1f14).
-  wow: ['#c69b6d', '#f48cba', '#aad372', '#fff468', '#3fc7eb', '#9395fc', '#00ff98', '#ff7c0a', '#c77dff', '#ff7077'],
+  // The same order in both looks (orange, blue, green, yellow, pink, teal, violet, khaki, red, cyan), so a project keeps its
+  // color when the look changes; each look its own shades. Here signal colors, uneven on purpose, not a pastel rainbow.
+  default: ['#ff6a1a', '#3b82ff', '#2bd45b', '#e8d44d', '#ff3e8a', '#00c2b8', '#a46bff', '#c9a27a', '#ea4f3d', '#3fc7eb'],
+  // WoW: class colors (Druid, Shaman lifted to read on wood, Hunter, Rogue, Paladin, Monk, epic, Warrior, Death Knight
+  // lifted, Mage).
+  wow: ['#ff7c0a', '#2a8cff', '#aad372', '#fff468', '#f48cba', '#00ff98', '#b04dff', '#c69b6d', '#e8364f', '#3fc7eb'],
 };
 const ORDER = { blocked: 0, failed: 1, working: 2, running: 2, done: 3, stopped: 4 };
 const LABEL = { blocked: 'needs input', failed: 'failed', working: 'working', running: 'working', done: 'done', stopped: 'stopped' };
@@ -65,9 +67,15 @@ function store(name, value) {
   try { localStorage.setItem(name, JSON.stringify(value)); } catch { /* not saved, still works */ }
 }
 const colors = stored('projectColors', {});
-// Colors picked from the old pastel palette move to the new one's in the same place.
+// Colors picked from older palettes move to today's, and a project's color is no longer kept per look (it was, under
+// "wow|<folder>"): one pick for both looks, the WoW one winning.
 const OLD_DEFAULT = ['#e0a458', '#7fb5e8', '#8fd18f', '#d98fd9', '#e88383', '#7fd6cf', '#c9c97a', '#a59af0'];
-for (const [k, hex] of Object.entries(colors)) if (OLD_DEFAULT.includes(hex)) colors[k] = PALETTES.default[OLD_DEFAULT.indexOf(hex)];
+const OLD_WOW = { '#c69b6d': 7, '#f48cba': 4, '#aad372': 2, '#fff468': 3, '#3fc7eb': 9, '#9395fc': 1, '#00ff98': 5, '#ff7c0a': 0, '#c77dff': 6, '#ff7077': 8 };
+for (const [k, hex] of Object.entries(colors).sort(([x], [y]) => x.startsWith('wow|') - y.startsWith('wow|'))) { // the WoW picks last: they win
+  const wow = k.startsWith('wow|');
+  const next = wow ? (hex in OLD_WOW ? PALETTES.wow[OLD_WOW[hex]] : hex) : OLD_DEFAULT.includes(hex) ? PALETTES.default[OLD_DEFAULT.indexOf(hex)] : hex;
+  if (wow) { delete colors[k]; colors[k.slice(4)] = next; } else if (!(k in colors) || colors[k] !== next) colors[k] = next;
+}
 const collapsed = new Set(stored('collapsed', []));
 // Project icons: 16×16 silhouettes drawn here, used as a mask so they take the project's color. Same in both looks.
 const svg = (d, rule = 'nonzero') =>
@@ -200,11 +208,16 @@ const folderName = (cwd) =>
   (/^[A-Za-z]:[\\/]Users[\\/][^\\/]+[\\/]?$/i.test(cwd) ? 'Home' : cwd.split(/[\\/]/).filter(Boolean).pop()) || cwd || '(no folder)';
 const chatName = (c) => c.name || c.id;
 // A project's chosen color belongs to the skin it was chosen in (the default skin's keys predate skins).
-const colorKey = (cwd) => (skin === 'default' ? '' : `${skin}|`) + folderKey(cwd);
+const colorKey = (cwd) => folderKey(cwd); // one color for both looks (see projectColor)
 const palette = () => PALETTES[skin];
 
 function projectColor(cwd) {
-  if (colors[colorKey(cwd)]) return colors[colorKey(cwd)];
+  const picked = colors[colorKey(cwd)];
+  if (picked) {
+    // Picked in either look: the same place in this look's palette (a color from neither stays as it is).
+    for (const p of Object.values(PALETTES)) if (p.includes(picked)) return palette()[p.indexOf(picked)];
+    return picked;
+  }
   let h = 0;
   for (const ch of folderKey(cwd)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   return palette()[h % palette().length];

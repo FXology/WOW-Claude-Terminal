@@ -559,6 +559,39 @@ try {
     return bad;
   });
 
+  await test('a project keeps its color when the look changes, its own or one picked in either look', async () => {
+    const bad = [];
+    await app.eval('localStorage.clear()');
+    await app.reload();
+    await sleep(1200);
+    const P = { default: ['#ff6a1a', '#3b82ff', '#2bd45b', '#e8d44d', '#ff3e8a', '#00c2b8', '#a46bff', '#c9a27a', '#ea4f3d', '#3fc7eb'],
+      wow: ['#ff7c0a', '#2a8cff', '#aad372', '#fff468', '#f48cba', '#00ff98', '#b04dff', '#c69b6d', '#e8364f', '#3fc7eb'] };
+    const color = (name) => app.eval(`[...document.querySelectorAll('#projects .project-name')].find((n) => n.textContent === ${JSON.stringify(name)}).closest('.project').style.getPropertyValue('--project')`);
+    const slot = async (look, name) => P[look].indexOf(await color(name));
+    await setLook('wow');
+    const auto = await slot('wow', 'GoldLedger');
+    await setLook('default');
+    if (auto < 0 || (await slot('default', 'GoldLedger')) !== auto) bad.push(`GoldLedger's own color moved: slot ${auto} in WoW, ${await slot('default', 'GoldLedger')} in default`);
+    // Picked in the default look (the 5th, pink), it's the WoW look's 5th too.
+    await app.mouse(...(await app.at(`[...document.querySelectorAll('#projects .project-name')].find((n) => n.textContent === 'GoldLedger')`)), 'right');
+    await sleep(400);
+    await app.click(`document.querySelectorAll('.menu .menu-color')[4]`);
+    await sleep(400);
+    if ((await color('GoldLedger')) !== P.default[4]) bad.push(`picked: ${await color('GoldLedger')}`);
+    await setLook('wow');
+    if ((await color('GoldLedger')) !== P.wow[4]) bad.push(`picked in default, in WoW: ${await color('GoldLedger')}`);
+    // An old per-look pick ("wow|<folder>", from the old pastel set) carries over, and wins over an old default one.
+    const key = String.raw`c:\projects\goldledger`;
+    await app.eval(`localStorage.setItem('projectColors', ${JSON.stringify(JSON.stringify({ [`wow|${key}`]: '#9395fc', [key]: '#e0a458' }))})`);
+    await app.reload();
+    await sleep(1200);
+    if ((await color('GoldLedger')) !== P.wow[1]) bad.push(`old picks: ${await color('GoldLedger')} (want the WoW one, slot 1)`);
+    await setLook('default');
+    if ((await color('GoldLedger')) !== P.default[1]) bad.push(`old picks in default: ${await color('GoldLedger')}`);
+    await app.eval('localStorage.clear()');
+    return bad;
+  });
+
   await test('middle-click on a chat or a project opens its folder', async () => {
     const bad = [];
     const opened = () => app.eval(`window.__fake.log.filter((l) => l[0] === 'open_link' && l[1]).map((l) => l[1])`);
