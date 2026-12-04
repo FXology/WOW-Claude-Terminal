@@ -140,9 +140,14 @@ export function chatView(chat, hooks) {
   // Claude's status line (model, context…), at the right of the row as the desktop app shows the model and usage.
   const statusLine = el('span', 'status-line');
   statusLine.hidden = true;
-  const fillHint = () => { // follows Settings → Enter
-    const keys = hooks.prefs?.().enterKey === 'newline' ? 'Ctrl+Enter send · Enter new line' : 'Enter send · Ctrl+Enter new line';
-    hintText.textContent = `${keys} · Shift+Enter send now · Shift+Tab mode · paste or drop files`;
+  // The keys as key caps, each with what it does (it follows Settings → Enter); the rest is in the tooltip.
+  const fillHint = () => {
+    const newline = hooks.prefs?.().enterKey === 'newline';
+    hintText.replaceChildren(...[[newline ? 'Ctrl+Enter' : 'Enter', 'send'], ['Shift+Enter', 'send now'], ['Shift+Tab', 'mode']].map(([k, what]) => {
+      const item = el('span', 'hint-item');
+      item.append(el('kbd', '', k), ` ${what}`);
+      return item;
+    }));
   };
   fillHint();
   // Hides or shows Claude's extras (mods' bands, status line); there only while Claude's screen has some.
@@ -410,7 +415,9 @@ export function chatView(chat, hooks) {
         if (e.role === 'user' && [...msg.children].every((c) => c.matches('.notice, .command, .command-output, span:empty'))) {
           msg.className = 'msg event';
         } else if (when && (e.role === 'user' || shown.some((b) => b.type === 'text'))) {
-          msg.append(el('div', 'msg-time', clock(when) + (e.queued ? ' · sent mid-task' : '')));
+          const stamp = el('div', 'msg-time', clock(when));
+          if (e.queued) stamp.append(el('span', 'msg-mid', 'sent mid-task'));
+          msg.append(stamp);
         }
         out.push(msg);
       }
@@ -446,7 +453,7 @@ export function chatView(chat, hooks) {
   const squash = (s) => s.replace(/\s+/g, ' ').trim();
   function addOutbox(text, queued) {
     const node = el('div', 'msg user pending');
-    node.append(el('div', 'pending-text', text), el('div', 'pending-note', queued ? 'Queued: goes when Claude finishes · Send now sends it at once' : 'Sending…'), el('div', 'msg-time', clock(new Date())));
+    node.append(el('div', 'pending-text', text), el('div', 'pending-note', queued ? 'Queued until Claude finishes. Send now sends it at once.' : 'Sending…'), el('div', 'msg-time', clock(new Date())));
     outbox.push({ text: squash(text), node, at: Date.now() });
     list.append(node);
     if (stick) toBottom();
@@ -593,7 +600,8 @@ export function chatView(chat, hooks) {
     const head = el('div', 'st-tasks-head');
     const meter = el('span', 'st-meter');
     meter.style.setProperty('--p', t.total ? Math.round((t.done / t.total) * 100) : 0);
-    head.append(el('span', 'st-name', 'Tasks'), meter, el('span', 'st-count', `${t.done}/${t.total} done${t.active ? ` · ${t.active} in progress` : ''}`));
+    head.append(el('span', 'st-name', 'Tasks'), meter, el('span', 'st-count', `${t.done} of ${t.total} done`));
+    if (t.active) head.append(el('span', 'st-count-sub', `${t.active} in progress`));
     const list = el('ul', 'st-task-list');
     for (const it of t.items) {
       const li = el('li', `st-task ${it.state}`);
@@ -649,7 +657,7 @@ export function chatView(chat, hooks) {
     if (!w) return;
     const items = w.detail.split(/\s+·\s+/).filter(Boolean).map((t) => (/thinking/i.test(t) ? 'Thinking' : t.replace(/^[↓↑]\s*/, '')));
     const parts = [el('span', 'wl-mark', '✻'), el('span', 'wl-verb', w.verb)];
-    for (const t of items) parts.push(el('span', 'wl-dot', '·'), el('span', 'wl-item', t));
+    for (const t of items) parts.push(el('span', 'wl-item', t));
     working.replaceChildren(...parts);
     working.title = `${w.verb}${w.detail ? ` (${w.detail})` : ''} · Esc or Stop interrupts`;
     if (stick) toBottom();

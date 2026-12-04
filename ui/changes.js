@@ -105,7 +105,8 @@ export function changesView(chat, hooks) {
       const files = parseDiff(c.diff);
       const add = files.reduce((n, f) => n + f.add, 0);
       const del = files.reduce((n, f) => n + f.del, 0);
-      title.textContent = files.length ? `${files.length} file${files.length > 1 ? 's' : ''} changed since the last commit · +${add} −${del}` : 'No changes since the last commit';
+      title.replaceChildren(files.length ? `${files.length} file${files.length > 1 ? 's' : ''} changed since the last commit` : 'No changes since the last commit');
+      if (files.length) title.append(el('span', 'changed-add', `+${add}`), el('span', 'changed-del', `−${del}`));
       list.replaceChildren(...files.map((f, i) => fileBox(f, c.root, i < 12)));
       if (c.cut) list.append(el('div', 'note', 'Cut short: too much to show here. Your editor or git has the rest.'));
     } catch (e) {

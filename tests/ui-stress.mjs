@@ -403,7 +403,7 @@ try {
     for (const text of ['First note mid-task', 'Second note mid-task']) {
       const m = mine.filter((x) => x.includes(text));
       if (m.length !== 1) bad.push(`"${text}" shown ${m.length} times`);
-      else if (!/\d{1,2}[:.]\d{2}.* · sent mid-task/.test(m[0])) bad.push(`"${text}" has no time / mid-task mark: ${m[0]}`);
+      else if (!/\d{1,2}[:.]\d{2}\s*sent mid-task/.test(m[0])) bad.push(`"${text}" has no time / mid-task mark: ${m[0]}`);
     }
     if (mine.some((x) => /First note mid-task\s*Second/.test(x))) bad.push('the two messages were glued');
     if (await app.eval(`${V}.querySelectorAll('.msg.pending').length`)) bad.push('a grey copy stayed');
@@ -426,13 +426,13 @@ try {
     const text = (sel) => app.eval(`${S}.querySelector(${JSON.stringify(sel)})?.textContent ?? null`);
     // The working line: last in the conversation (before the queue), its numbers between dots, no tip anywhere.
     const wl = await app.eval(`(() => { const w = ${V}.querySelector('.messages > .working-line'); return w && !w.hidden ? [...w.children].map((c) => c.textContent).join('|') : null; })()`);
-    if (!/^✻\|Befuddling…\|·\|\d+s\|·\|[\d.]+k tokens\|·\|Thinking$/.test(wl ?? '')) bad.push(`working line: ${wl}`);
+    if (!/^✻\|Befuddling…\|\d+s\|[\d.]+k tokens\|Thinking$/.test(wl ?? '')) bad.push(`working line: ${wl}`);
     if (await app.eval(`/Tip/.test(${V}.querySelector('.chat-view').textContent)`)) bad.push('a tip shows');
     if ((await app.eval(`${S}.querySelectorAll(':scope > .band:not(.st-tasks)').length`)) !== 3) bad.push(`bands: ${await app.eval(`${S}.children.length`)}`);
     // Claude's task list: one checklist on top, each task's state its own color.
     const tasks = await app.eval(`[...${S}.querySelectorAll(':scope > .st-tasks .st-task')].map((t) => t.className.split(' ')[1] + ':' + t.textContent)`);
     if (tasks.join('|') !== 'done:✓Find where cooldowns live|done:✓Move them onto the character|active:◉Build the spells crate|todo:○Test a zone change') bad.push(`tasks: ${JSON.stringify(tasks)}`);
-    if ((await app.eval(`${S}.querySelector('.st-count')?.textContent`)) !== '2/4 done · 1 in progress') bad.push('tasks count');
+    if ((await app.eval(`${S}.querySelector('.st-count')?.textContent + '|' + ${S}.querySelector('.st-count-sub')?.textContent`)) !== '2 of 4 done|1 in progress') bad.push('tasks count');
     if ((await app.eval(`${S}.firstElementChild.classList.contains('st-tasks')`)) !== true) bad.push('tasks not on top');
     if ((await text('.st-value')) !== '70% terse') bad.push(`dial: ${await text('.st-value')}`);
     if ((await app.eval(`${S}.querySelectorAll('.st-seg.on').length`)) !== 7) bad.push('dial bar not at 7 of 10');
@@ -540,7 +540,7 @@ try {
     await sleep(800);
     const V = `document.querySelector('.view:not([hidden]) .changes-view')`;
     const title = await app.eval(`${V}.querySelector('.changes-title').textContent`);
-    if (title !== '3 files changed since the last commit · +9 −2') bad.push(`title: ${title}`);
+    if (title !== '3 files changed since the last commit+9−2') bad.push(`title: ${title}`);
     const files = await app.eval(`[...${V}.querySelectorAll('.changed')].map((f) => f.querySelector('.changed-status').textContent + ' ' + f.querySelector('.path').textContent).join(', ')`);
     if (files !== 'M src/cooldowns.rs, A tests/zone_change.rs, A art/frost_nova.png') bad.push(`files: ${files}`);
     for (const look of ['wow', 'default']) { await setLook(look); await sleep(300); bad.push(...(await fits()).map((p) => `${look}: ${p}`)); }

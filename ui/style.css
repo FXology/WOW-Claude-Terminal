@@ -367,7 +367,6 @@ main { display: flex; flex-direction: column; min-width: 0; container: main / in
 .mode-btn.risky { color: var(--needs); border-color: color-mix(in srgb, var(--needs) 45%, transparent); background: color-mix(in srgb, var(--needs) 12%, transparent); }
 .status-line { flex: 0 1 auto; display: flex; align-items: center; min-width: 0; overflow: hidden; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .st-chip { flex: none; display: inline-flex; align-items: center; gap: 4px; max-width: 32ch; overflow: hidden; text-overflow: ellipsis; }
-.st-chip + .st-chip::before { content: "·"; margin: 0 2px; opacity: .7; }
 .st-ring { flex: none; width: 11px; height: 11px; border-radius: 50%; background: conic-gradient(currentColor calc(var(--p) * 1%), color-mix(in srgb, currentColor 22%, transparent) 0); -webkit-mask: radial-gradient(circle, transparent 2.5px, #000 3px); mask: radial-gradient(circle, transparent 2.5px, #000 3px); }
 .st-ring.high { color: var(--needs); }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -456,7 +455,6 @@ dialog.settings::backdrop { background: rgb(0 0 0 / .55); }
 .state-active { --project: var(--done); }
 .state-closed { --project: var(--muted); }
 .state-badge .need { width: 14px; height: 14px; font-size: 10px; line-height: 14px; }
-.chat.by-state { box-shadow: inset 3px 0 0 var(--project); }
 .chat-project { flex: none; display: flex; align-items: center; gap: 4px; max-width: 42%; min-width: 0; font-size: 11px; color: var(--project); }
 .chat-project-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-project .glyph { flex: none; width: 7px; height: 7px; border-radius: 2px; }
@@ -483,7 +481,7 @@ dialog.settings::backdrop { background: rgb(0 0 0 / .55); }
 /* The mods' bands, stacked on the message box as the desktop app does (past ~11 lines they scroll) */
 .dock > .claude-status { margin: 0 auto 6px; }
 .claude-status { display: flex; flex-direction: column; gap: 4px; max-height: calc(11lh + 40px); overflow-y: auto; font-size: 12px; color: var(--muted); }
-.band { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; padding: 4px 10px; border: 1px solid var(--line); border-left: 3px solid var(--accent, var(--line)); border-radius: 10px; background: var(--panel); }
+.band { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; padding: 4px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
 /* Each band its own color down its left edge: Claude's tasks blue, the dial orange, ponytail green, anyone else's by name */
 .st-tasks { --accent: var(--working); flex-direction: column; align-items: stretch; gap: 3px; padding: 5px 10px 6px; }
 .st-dial { --accent: var(--needs); }
@@ -556,3 +554,96 @@ dialog.settings::backdrop { background: rgb(0 0 0 / .55); }
 /* Anyone's mod band: one of seven edge colors, picked by its name (not the blue, orange and green the known ones use) */
 .acc-0 { --accent: #e8d44d; } .acc-1 { --accent: #ff3e8a; } .acc-2 { --accent: #00c2b8; } .acc-3 { --accent: #c9a27a; }
 .acc-4 { --accent: #a46bff; } .acc-5 { --accent: #ea4f3d; } .acc-6 { --accent: #8a93a6; }
+
+/* Separators are space and weight, not "·"; a band is marked by a small dot of its color before its name, not a stripe */
+.status-line { gap: 12px; }
+.working-line { gap: 10px; }
+.hint-keys { display: block; }
+.hint-item + .hint-item { margin-left: 14px; }
+.composer-hint kbd { font: inherit; font-size: 11px; padding: 0 4px; border-radius: 3px; background: rgb(255 255 255 / .07); color: var(--text-2); }
+.msg-mid { margin-left: 8px; }
+.st-count-sub { color: var(--muted); }
+.changes-title .changed-add { margin-left: 12px; }
+.changes-title .changed-del { margin-left: 6px; }
+.band :is(.st-name, .st-lead)::before { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 7px 1px 0; border-radius: 50%; background: var(--accent, var(--muted)); vertical-align: middle; }
+/* Claude's times on its own messages show on hover (yours always): a column of times was noise */
+.msg.assistant { position: relative; }
+.msg.assistant > .msg-time { position: absolute; top: 2px; right: 0; margin: 0; opacity: 0; transition: opacity .12s; pointer-events: none; }
+.msg.assistant:hover .msg-time { opacity: .85; }
+
+/* ---- The default look, a craft pass: surfaces instead of borders (the sidebar a step darker than the chat), a radius
+   ladder (4px controls, 8px surfaces), Windows' type ramp in Semibold, sentence case, one accent (cobalt) for the
+   primary button, focus and selection; the separators between whole areas kept, the boxes inside them gone. ---- */
+[data-skin=default] {
+  --bg: #1e1e1d; --sidebar-bg: #181817; --panel: #262625; --panel-hover: #2f2f2d; --line: rgb(255 255 255 / .08);
+  --text: #ededec; --text-2: #c6c6c4; --muted: #9a9a97; --user-bg: #2d2d2b; --code-bg: #171716; --primary: #3b82ff;
+  accent-color: var(--primary);
+}
+[data-skin=default] ::selection { background: rgb(59 130 255 / .38); }
+[data-skin=default] :is(textarea, input) { caret-color: var(--primary); }
+[data-skin=default] ::-webkit-scrollbar { width: 8px; height: 8px; }
+[data-skin=default] ::-webkit-scrollbar-thumb { background: rgb(255 255 255 / .14); border: 0; border-radius: 4px; }
+[data-skin=default] ::-webkit-scrollbar-thumb:hover { background: rgb(255 255 255 / .22); }
+[data-skin=default] :is(button, input, a, summary):focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+/* Sidebar: its own darker surface; sentence-case title; no project stripes in the by-state list */
+[data-skin=default] #sidebar { background: var(--sidebar-bg); }
+[data-skin=default] .title { font-size: 14px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--text); }
+[data-skin=default] #search { border-radius: 4px; border-color: transparent; background: rgb(255 255 255 / .06); }
+[data-skin=default] #search:focus { border-color: var(--primary); }
+[data-skin=default] .new-chat { border-radius: 4px; }
+[data-skin=default] .chat { border-radius: 4px; }
+
+/* Chat bar: the state as colored text with a dot, not a pill; tabs as a quiet segmented control */
+[data-skin=default] .pill { padding: 0; background: none; font-size: 12px; }
+[data-skin=default] .pill::before { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 6px 1px 0; border-radius: 50%; background: var(--state); vertical-align: middle; }
+[data-skin=default] .modes { border: 0; border-radius: 6px; background: rgb(255 255 255 / .05); }
+[data-skin=default] .modes button { border-radius: 4px; }
+
+/* Conversation: your message a raised surface, close messages tight and turns apart; prose at a readable measure */
+[data-skin=default] .messages { gap: 4px; }
+[data-skin=default] .msg.user { margin: 20px 0 8px; border-radius: 8px; }
+[data-skin=default] .msg.assistant .md > :is(p, ul, ol, blockquote, h1, h2, h3, h4) { max-width: 72ch; }
+[data-skin=default] .md code { border: 0; background: rgb(255 255 255 / .07); }
+[data-skin=default] .ask { border-radius: 8px; border: 0; background: color-mix(in srgb, var(--needs) 10%, var(--panel)); }
+[data-skin=default] .ask-label { font-size: 14px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+[data-skin=default] .ask-option { border-radius: 4px; border-color: transparent; background: rgb(255 255 255 / .05); }
+[data-skin=default] .ask-option:hover:not(:disabled) { border-color: transparent; background: rgb(255 255 255 / .09); }
+[data-skin=default] .ask-option.selected { border-color: color-mix(in srgb, var(--needs) 60%, transparent); }
+
+/* Bands: one surface, rows split by a hairline instead of a box each */
+[data-skin=default] .claude-status { gap: 0; padding: 2px 0; border-radius: 8px; background: var(--panel); }
+[data-skin=default] .band { border: 0; border-radius: 0; background: none; padding: 6px 12px; }
+[data-skin=default] .band + .band { border-top: 1px solid var(--line); }
+[data-skin=default] :is(.st-btn, .st-word, .st-step) { border-radius: 4px; }
+[data-skin=default] .st-name { font-size: 12px; font-weight: 600; }
+[data-skin=default] .st-card { border: 0; border-radius: 6px; background: rgb(255 255 255 / .04); }
+[data-skin=default] .st-card-label { font-size: 12px; letter-spacing: 0; text-transform: none; }
+
+/* Message box: a filled surface; one primary button (Send), the others quieter */
+[data-skin=default] .composer { border: 0; border-radius: 8px; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .06); }
+[data-skin=default] .composer:focus-within { box-shadow: inset 0 0 0 1px rgb(255 255 255 / .16); }
+[data-skin=default] .chat-view[data-color] .composer { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--chat) 55%, transparent); }
+[data-skin=default] :is(.send, .stop, .send-now) { border-radius: 4px; font-weight: 600; transition: background-color .12s; }
+[data-skin=default] .send { background: var(--primary); color: #fff; }
+[data-skin=default] .send:hover:not(:disabled) { background: #5a95ff; }
+[data-skin=default] .send-now { background: rgb(255 255 255 / .07); color: var(--text); }
+[data-skin=default] .send-now:hover { background: rgb(255 255 255 / .11); }
+[data-skin=default] .stop { background: rgb(255 255 255 / .05); color: var(--failed); }
+[data-skin=default] .stop:hover { background: color-mix(in srgb, var(--failed) 16%, transparent); }
+[data-skin=default] .mode-btn { border: 0; border-radius: 4px; background: rgb(255 255 255 / .06); }
+[data-skin=default] .mode-btn.risky { background: color-mix(in srgb, var(--needs) 14%, transparent); }
+
+/* Changes: flat files (a header row each) instead of a card each */
+[data-skin=default] .changed { margin-bottom: 18px; border: 0; border-radius: 0; background: none; }
+[data-skin=default] .changed > summary { padding: 6px 0; border-bottom: 1px solid var(--line); }
+[data-skin=default] .changed > .diff { margin-top: 6px; border: 0; border-radius: 4px; }
+[data-skin=default] .changes-head .small { border: 0; border-radius: 4px; background: rgb(255 255 255 / .06); }
+
+/* Settings: sentence-case group titles, rows apart by space instead of a rule each, controls on the 4px radius */
+[data-skin=default] dialog.settings { border-radius: 8px; }
+[data-skin=default] .set-section h3 { margin: 24px 0 4px; font-size: 14px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--text); }
+[data-skin=default] .set-row { border-top: 0; padding: 8px 0; }
+[data-skin=default] :is(.seg, .settings .small) { border-radius: 6px; }
+[data-skin=default] .seg button { border-radius: 4px; }
+[data-skin=default] .seg button[aria-checked=true] { box-shadow: none; background: rgb(255 255 255 / .1); }

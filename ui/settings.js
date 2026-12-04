@@ -140,7 +140,7 @@ export function openSettings(ctx) {
 
   const body = el('div', 'set-body');
   body.append(
-    section('Look',
+    section('Appearance',
       row('Look', seg([['wow', '⚔ WoW'], ['default', 'Default']], ctx.skin, 'Look', (v) => ctx.setSkin(v))),
       row('Zoom', seg(CHOICES.zoom.map((z) => [z, `${z}%`]), settings.zoom, 'Zoom', (v) => { settings.zoom = v; changed(); })),
       row('Animations', seg([['system', 'Like Windows'], ['off', 'Off']], settings.motion, 'Animations', (v) => { settings.motion = v; changed(); }),
