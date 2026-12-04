@@ -129,8 +129,10 @@
         const secs = Math.max(1, Math.round((Date.now() - (c.since ?? Date.now())) / 1000));
         lines.push(`✻ Befuddling… (${secs}s · ↓ ${(0.4 + secs * 0.07).toFixed(1)}k tokens · thinking with high effort)`, '  ⎿  Tip: Use /theme to change the color theme');
       }
-      // The mods' rows above the prompt, as the real ones draw them: the caveman dial and ponytail's band.
-      lines.push(`Caveman [ − ] ${t.dial === null ? 'off' : `${'▰'.repeat(t.dial / 10)}${'▱'.repeat(10 - t.dial / 10)} ${t.dial}% ${t.dial >= 100 ? 'neanderthal' : t.dial > 70 ? 'caveman' : 'terse'}`} [ + ]`);
+      // Claude's task list while it works, then the mods' rows above the prompt, as the real ones draw them: the caveman
+      // dial (its newer look, [ sub ] and [ add ]), someone's pomodoro, ponytail's band.
+      if (c?.state === 'working') lines.push('2/4 tasks done · 1 in progress', '✓ Find where cooldowns live', '✓ Move them onto the character', '■ Build the spells crate', '□ Test a zone change');
+      lines.push(`Caveman [ sub ] ${t.dial === null ? 'off' : `${'▰'.repeat(t.dial / 10)}${'▱'.repeat(10 - t.dial / 10)} ${t.dial}% ${t.dial >= 100 ? 'neanderthal' : t.dial > 70 ? 'caveman' : 'terse'}`} [ add ]`);
       lines.push(`Pomodoro  ⏱ 18:42 left   [ ${t.paused ? 'resume' : 'pause'} ]  [ skip ]`);
       const right = (left, rest) => left + ' '.repeat(Math.max(2, w - left.length - rest.length - 1)) + rest;
       if (!t.ponyOpen) lines.push(right(`● ${t.pony}  $1.24  last $0.31  4m 12s  12% reuse`, 'Review  Audit  Board  Details [-]'));
@@ -156,8 +158,8 @@
     const line = t.lines?.[y - 1] ?? '';
     const on = (text) => { const i = line.indexOf(text); return i >= 0 && x - 1 >= i && x - 1 < i + text.length; };
     if (line.startsWith('Caveman')) {
-      if (on('[ − ]')) t.dial = t.dial === null || t.dial === 0 ? null : t.dial - 10;
-      if (on('[ + ]')) t.dial = Math.min(100, (t.dial ?? 0) + 10);
+      if (on('[ sub ]')) t.dial = t.dial === null || t.dial === 0 ? null : t.dial - 10;
+      if (on('[ add ]')) t.dial = Math.min(100, (t.dial ?? 0) + 10);
     } else if (line.startsWith('Pomodoro')) {
       if (on('[ pause ]') || on('[ resume ]')) t.paused = !t.paused;
     } else if (on('Details')) t.ponyOpen = true;
@@ -207,7 +209,8 @@
       return draw(t);
     }
     if (c.state === 'working' && !now) { c.queued = text; return draw(t); } // queued until Claude finishes
-    transcript(c.id).push(you(text));
+    // Sent now while it works: Claude takes it mid-turn, and its transcript has it only as a queued_command attachment.
+    transcript(c.id).push(c.state === 'working' ? { ...you(text), queued: true } : you(text));
     work(c.id, text);
   }
   function interrupt(t) {

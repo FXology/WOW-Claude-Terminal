@@ -77,7 +77,8 @@ with the message.
 
 What Claude's console shows around its prompt is here too, placed the way the Claude desktop app's Code tab places it:
 the working line last in the conversation (the verb shimmering, then the time, tokens and "Thinking"; the whole line on
-hover), the rows mods draw as bands stacked on the message box, and under the box the permission mode as a button
+hover), Claude's task list as one checklist on top (done ticked green, the one in progress bright, the rest to do), the
+rows mods draw as bands stacked on the message box (each with its own colored edge), and under the box the permission mode as a button
 (a click is Shift+Tab) with your status line on the right (a percentage gets a small ring). Claude's tips are left out,
 as the desktop app leaves them out. Every button in the bands clicks Claude's own, the way a mouse click in its console
 would, so mods work from here. Any mod's row shows (its words, each clickable, `[ x ]` buttons drawn as keys); two get a
@@ -176,7 +177,9 @@ selection or pastes.
 
 ## Everything it does
 
-- **A real chat view.** Each conversation read from Claude Code's transcript and updated live: formatted text
+- **A real chat view.** Each conversation read from Claude Code's transcript and updated live, each message with the
+  time it was sent or written and a line where the day changes (messages sent while Claude worked marked "sent
+  mid-task"): formatted text
   (headings, lists, tables, code, quotes), one quiet line per tool call (open it for the command, diff or result),
   images and screenshots. Local media Claude names get a preview that plays: images (PNG, JPG, GIF, WebP, BMP),
   videos (MP4, WebM, MOV) and audio (MP3, WAV, OGG, M4A, FLAC). Links open in the browser; paths open on click

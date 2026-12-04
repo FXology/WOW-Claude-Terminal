@@ -482,7 +482,22 @@ dialog.settings::backdrop { background: rgb(0 0 0 / .55); }
 /* The mods' bands, stacked on the message box as the desktop app does (past ~11 lines they scroll) */
 .dock > .claude-status { margin: 0 auto 6px; }
 .claude-status { display: flex; flex-direction: column; gap: 4px; max-height: calc(11lh + 40px); overflow-y: auto; font-size: 12px; color: var(--muted); }
-.band { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; padding: 4px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.band { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; padding: 4px 10px; border: 1px solid var(--line); border-left: 3px solid var(--accent, var(--line)); border-radius: 10px; background: var(--panel); }
+/* Each band its own color down its left edge: Claude's tasks blue, the dial orange, ponytail green, anyone else's by name */
+.st-tasks { --accent: var(--working); flex-direction: column; align-items: stretch; gap: 3px; padding: 5px 10px 6px; }
+.st-dial { --accent: var(--needs); }
+.st-ponytail { --accent: var(--done); }
+.st-tasks-head { display: flex; align-items: center; gap: 8px; }
+.st-count { color: var(--text); font-variant-numeric: tabular-nums; }
+.st-meter { flex: 0 0 72px; height: 5px; border-radius: 3px; background: linear-gradient(90deg, var(--done) calc(var(--p) * 1%), var(--line) 0); }
+.st-task-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
+.st-task { display: flex; gap: 8px; align-items: baseline; min-width: 0; font-size: 12.5px; line-height: 1.4; }
+.st-task-mark { flex: none; width: 14px; text-align: center; font-weight: 700; }
+.st-task.done { color: var(--muted); }
+.st-task.done .st-task-mark { color: var(--done); }
+.st-task.active { color: var(--text); font-weight: 600; }
+.st-task.active .st-task-mark { color: var(--working); }
+.st-task.todo { color: var(--text); opacity: .75; }
 .st-metrics { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 0; }
 .st-name { font-size: 11px; font-weight: 700; color: var(--text); }
 .st-btn { padding: 1px 7px; border-radius: 5px; color: var(--text); font-size: 12px; }
@@ -501,11 +516,12 @@ dialog.settings::backdrop { background: rgb(0 0 0 / .55); }
 .st-card-value { font-size: 15px; color: var(--text); }
 .st-card-sub { font-size: 11px; }
 /* Anyone's mod rows: their words, each a click on Claude's screen; "[ x ]" buttons look like keys */
-.st-generic { gap: 0 2px; }
-.st-word { padding: 0 3px; border-radius: 4px; color: var(--text); font-size: 12px; }
-.st-word.gap { margin-left: 8px; }
+.st-generic { gap: 2px 10px; }
+.st-word { padding: 0 3px; border-radius: 4px; color: var(--muted); font-size: 12px; }
+.st-word.st-lead { color: var(--text); font-weight: 700; }
+.st-word .num { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
 .st-word:hover { background: var(--panel-hover); }
-.st-word.key { border: 1px solid var(--line); padding: 0 6px; }
+.st-word.key { border: 1px solid var(--line); padding: 0 6px; color: var(--text); }
 
 /* The Changes tab: what changed since the last commit, file by file; a click on a line mentions it to Claude */
 .changes-view { position: absolute; inset: 0; display: flex; flex-direction: column; }
@@ -530,3 +546,9 @@ dialog.settings::backdrop { background: rgb(0 0 0 / .55); }
 @container main (max-width: 440px) {
   .changes-head, .changes-list { padding-left: 10px; padding-right: 10px; }
 }
+
+/* When: a small time on your messages and Claude's text, and a line where the day changes */
+.msg-time { margin-top: 4px; font-size: 11px; line-height: 1.2; color: var(--muted); font-style: normal; font-variant-numeric: tabular-nums; opacity: .85; }
+.msg.user .msg-time { text-align: right; }
+.day-line { display: flex; align-items: center; gap: 10px; margin: 14px 0 4px; font-size: 11px; color: var(--muted); }
+.day-line::before, .day-line::after { content: ""; flex: 1; height: 1px; background: var(--line); }

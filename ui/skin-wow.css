@@ -356,7 +356,13 @@
 [data-skin=wow] .st-level.on, [data-skin=wow] .st-card-value { color: var(--gold); }
 [data-skin=wow] .st-seg { border-radius: 1px; background: rgb(255 255 255 / .1); box-shadow: inset 0 0 0 1px rgb(0 0 0 / .6); }
 [data-skin=wow] .st-seg.on { background: linear-gradient(#ffd36b, #c98a1c); }
-[data-skin=wow] .st-word { border-radius: 1px; color: var(--amber-text); }
+[data-skin=wow] .st-word { border-radius: 1px; color: rgb(254 243 199 / .72); }
+[data-skin=wow] .st-word.st-lead { color: var(--gold); font: 700 12px var(--font-title); letter-spacing: .04em; }
+[data-skin=wow] .st-word .num, [data-skin=wow] .st-count { color: #fff6dc; }
+[data-skin=wow] .band { border-left-width: 3px; border-left-color: var(--accent, rgb(138 106 58 / .55)); }
+[data-skin=wow] .st-meter { border-radius: 1px; background: linear-gradient(90deg, var(--gold) calc(var(--p) * 1%), rgb(255 255 255 / .1) 0); box-shadow: inset 0 0 0 1px rgb(0 0 0 / .6); }
+[data-skin=wow] .st-task.active { color: var(--gold); }
+[data-skin=wow] .st-task.done { color: rgb(203 178 135 / .7); }
 [data-skin=wow] .st-word:hover { background: rgb(120 53 15 / .35); }
 [data-skin=wow] .st-word.key { border-color: rgb(138 106 58 / .6); color: var(--gold); }
 /* The Changes tab, WoW: dark iron-edged file panels, gold file names */
@@ -365,3 +371,7 @@
 [data-skin=wow] .changed { border-radius: 2px; border-color: rgb(138 106 58 / .55); background: rgb(0 0 0 / .5); }
 [data-skin=wow] .changed > summary .path { color: var(--gold); }
 [data-skin=wow] .changed > .diff { border-radius: 0 0 2px 2px; }
+/* Message times, WoW: the day line in gold small caps between bronze rules */
+[data-skin=wow] .day-line { color: var(--gold); font: 700 11px var(--font-ui); letter-spacing: .08em; text-transform: uppercase; text-shadow: 0 1px 0 #000; }
+[data-skin=wow] .day-line::before, [data-skin=wow] .day-line::after { background: rgb(138 106 58 / .5); }
+[data-skin=wow] .msg-time { color: rgb(203 178 135 / .85); }

@@ -145,14 +145,33 @@ fn block(b: &Value) -> Option<Value> {
     })
 }
 
+/// A message you sent while Claude worked reaches it inside the running turn, so the transcript keeps it only as a
+/// queued_command attachment, not as a user message: shown as yours, marked `queued`. Task notifications and other
+/// sessions' messages queue the same way, and aren't yours: left out.
+fn queued(v: &Value) -> Option<Value> {
+    let a = &v["attachment"];
+    if a["type"] != "queued_command" || v["isSidechain"] == true || a["origin"]["kind"].as_str().is_some_and(|k| k != "human") {
+        return None;
+    }
+    let blocks: Vec<Value> = match &a["prompt"] {
+        Value::String(s) if !s.trim_start().starts_with('<') => text_block(s).into_iter().collect(),
+        Value::Array(items) => items.iter().filter_map(block).collect(),
+        _ => return None,
+    };
+    (!blocks.is_empty()).then(|| json!({ "uuid": v["uuid"], "role": "user", "time": v["timestamp"], "blocks": blocks, "queued": true }))
+}
+
 /// A user or assistant message from the main conversation, in the page's shape; None for everything else.
 fn entry(line: &[u8]) -> Option<Value> {
     // Most lines are bookkeeping (some megabytes long): skip them before parsing. The field can come after the message.
     let has = |needle: &[u8]| line.windows(needle.len()).any(|w| w == needle);
-    if !has(br#""type":"user""#) && !has(br#""type":"assistant""#) {
+    if !has(br#""type":"user""#) && !has(br#""type":"assistant""#) && !has(br#""queued_command""#) {
         return None;
     }
     let v: Value = serde_json::from_slice(line).ok()?;
+    if v["type"] == "attachment" {
+        return queued(&v);
+    }
     let role = v["type"].as_str().filter(|t| *t == "user" || *t == "assistant")?;
     if v["isSidechain"] == true || v["isMeta"] == true {
         return None;
@@ -300,6 +319,24 @@ mod tests {
             line(json!({"type":"assistant","uuid":"a2","message":{"content":[{"type":"text","text":"done"}]}})),
         ]
         .concat()
+    }
+
+    #[test]
+    fn a_message_sent_mid_turn_is_yours_and_queued() {
+        let att = |a: Value| line(json!({"type":"attachment","uuid":"q","timestamp":"2026-12-04T02:04:25.701Z","attachment":a})).into_bytes();
+        let mine = entry(&att(json!({"type":"queued_command","prompt":"also the scroller","origin":{"kind":"human"}}))).unwrap();
+        assert_eq!(mine["role"], "user");
+        assert_eq!(mine["queued"], true);
+        assert_eq!(mine["time"], "2026-12-04T02:04:25.701Z");
+        assert_eq!(mine["blocks"][0]["text"], "also the scroller");
+        // Text and an image pasted together come as blocks.
+        let both = entry(&att(json!({"type":"queued_command","prompt":[{"type":"text","text":"look"},{"type":"image","source":{"type":"base64","media_type":"image/png","data":"AA=="}}],"origin":{"kind":"human"}}))).unwrap();
+        assert_eq!(both["blocks"].as_array().unwrap().len(), 2);
+        // Not yours: a task's notification, another session's message, any other attachment.
+        assert!(entry(&att(json!({"type":"queued_command","prompt":"<task-notification>x</task-notification>","origin":{"kind":"task-notification"}}))).is_none());
+        assert!(entry(&att(json!({"type":"queued_command","prompt":"hi","origin":{"kind":"peer"}}))).is_none());
+        assert!(entry(&att(json!({"type":"queued_command","prompt":"<task-notification>x</task-notification>"}))).is_none());
+        assert!(entry(&att(json!({"type":"file","prompt":"x"}))).is_none());
     }
 
     #[test]

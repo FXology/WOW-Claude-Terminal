@@ -42,6 +42,7 @@ export function readSlash(lines) {
 // shortcut: read off the screen like the menus; what it can't place is still in the Terminal tab.
 const SPIN = /^\s*[✻✶✳✢·*✽✱⏺]\s+([A-Z][\w'-]*…)\s*(?:\((.*)\))?\s*$/;
 const TIP = /^\s*[└⎿]\s+Tip:\s*(.+?)\s*$/;
+const TASK = /^\s*([✓✔☑■◼▪□◻☐])\s+(.+?)\s*$/;
 const words = (line, y) => [...line.matchAll(/\S+(?: \S+)*/g)].map((m) => ({ text: m[0], at: [m.index + 1, y + 1], w: m[0].length }));
 const center = (t) => [t.at[0] + Math.floor(t.w / 2), t.at[1]];
 // A row as words ("[ x ]" kept whole, as buttons are drawn), each with the cell to click it and whether a gap leads it.
@@ -71,19 +72,36 @@ export function readStatus(lines) {
     if (SPIN.test(line)) break;
   }
   const used = new Set();
-  const out = { working: null, tip: null, caveman: null, ponytail: null, rows: [], status: [] };
+  const out = { working: null, tip: null, tasks: null, caveman: null, ponytail: null, rows: [], status: [] };
   for (const [y, line] of above) {
     const m = SPIN.exec(line);
     if (m && !out.working) { out.working = { verb: m[1], detail: (m[2] ?? '').trim() }; used.add(y); }
     const tip = TIP.exec(line);
     if (tip && !out.tip) { out.tip = tip[1]; used.add(y); }
   }
+  // Claude's task list: "2/4 tasks done · 1 in progress", then a line per task (✓ done, ■ in progress, □ to do), a long
+  // one going on indented underneath.
   for (const [y, line] of above) {
-    const less = line.search(/\[\s*[−-]\s*\]/);
-    const more = line.search(/\[\s*\+\s*\]/);
-    if (/^\s*Caveman\b/.test(line) && less >= 0 && more > less && !out.caveman) {
-      const pct = /(\d{1,3})%\s+(\S+)/.exec(line.slice(less, more));
-      out.caveman = { level: pct ? Number(pct[1]) : null, band: pct ? pct[2] : 'off', less: [less + 3, y + 1], more: [more + 3, y + 1] };
+    const head = /^\s*(\d+)\/(\d+)\s+tasks?\s+done\b(?:\s*·\s*(\d+)\s+in progress)?/i.exec(line);
+    if (!head || out.tasks) continue;
+    out.tasks = { done: Number(head[1]), total: Number(head[2]), active: Number(head[3] ?? 0), items: [] };
+    used.add(y);
+    for (let ty = y + 1; ty < p - 1; ty++) {
+      const task = TASK.exec(lines[ty]);
+      if (task) out.tasks.items.push({ state: /[✓✔☑]/.test(task[1]) ? 'done' : /[■◼▪]/.test(task[1]) ? 'active' : 'todo', text: task[2] });
+      else if (out.tasks.items.length && /^\s{3,}\S/.test(lines[ty])) out.tasks.items.at(-1).text += ` ${lines[ty].trim()}`;
+      else break;
+      used.add(ty);
+    }
+  }
+  // The caveman dial: "Caveman [ - ] ▰▰▰▱▱ 30% brief [ + ]", or as it's drawn now, with [ sub ] and [ add ].
+  const middle = (m, y) => [m.index + 1 + Math.floor(m[0].length / 2), y + 1];
+  for (const [y, line] of above) {
+    const less = /\[\s*(?:[−-]|sub)\s*\]/.exec(line);
+    const more = /\[\s*(?:\+|add)\s*\]/.exec(line);
+    if (/^\s*Caveman\b/.test(line) && less && more && more.index > less.index && !out.caveman) {
+      const pct = /(\d{1,3})%\s+(\S+)/.exec(line.slice(less.index, more.index));
+      out.caveman = { level: pct ? Number(pct[1]) : null, band: pct ? pct[2] : 'off', less: middle(less, y), more: middle(more, y) };
       used.add(y);
     }
   }

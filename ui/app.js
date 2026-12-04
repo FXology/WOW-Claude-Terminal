@@ -796,7 +796,14 @@ function suggestFor(v, text, onList) {
   return typed;
 }
 
-async function sendTo(v, pastes, now = false) {
+// Messages go into a chat's terminal one at a time: each waits for Claude to take the one before (keys from two sends
+// interleaving would glue them or lose one).
+function sendTo(v, pastes, now = false) {
+  v.sending = (v.sending ?? Promise.resolve()).catch(() => {}).then(() => sendOne(v, pastes, now));
+  return v.sending;
+}
+
+async function sendOne(v, pastes, now) {
   const t = v.term?.open ? v.term : reattach(v);
   await t.ready;
   await v.mirroring;
@@ -810,10 +817,20 @@ async function sendTo(v, pastes, now = false) {
     await write(t, `\x1b[200~${text.replace(/\r?\n/g, '\r')}\x1b[201~`);
     await sleep(150);
   }
-  if (!now) return write(t, '\r');
-  await write(t, '\x18');
-  await sleep(60);
-  await write(t, '\x13');
+  // Busy, Claude can take a while to show a paste; a send pressed before it lands goes out empty and leaves the text in
+  // its box, where the next message gets glued on. So: wait for the text, press, and press once more if it stays.
+  const until = async (ok, ms) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(100)) if (ok()) return true; return ok(); };
+  await until(() => typedPrompt(t.term), 2000);
+  for (let i = 0; i < 2; i++) {
+    if (now) {
+      await write(t, '\x18');
+      await sleep(60);
+      await write(t, '\x13');
+    } else {
+      await write(t, '\r');
+    }
+    if (await until(() => !typedPrompt(t.term), 2500)) return;
+  }
 }
 
 // Claude puts an interrupted message back in its prompt, and the Terminal tab can leave text there: anything the

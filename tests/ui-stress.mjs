@@ -385,6 +385,35 @@ try {
     return bad;
   });
 
+  await test('send now twice while Claude works: each arrives on its own (none glued, no grey copy left), with its time; days get a line', async () => {
+    const bad = [];
+    await app.eval('localStorage.clear()');
+    await app.reload();
+    await app.click(`[...document.querySelectorAll('.chat')].find((c) => c.textContent.includes('Spell cooldown'))`);
+    await sleep(1500);
+    const V = `document.querySelector('.view:not([hidden])')`;
+    await app.click(`${V}.querySelector('.composer-input')`);
+    for (const text of ['First note mid-task', 'Second note mid-task']) {
+      await app.type(text);
+      await app.key('Shift+Enter');
+      await sleep(300);
+    }
+    await sleep(4500);
+    const mine = await app.eval(`[...${V}.querySelectorAll('.msg.user:not(.pending)')].map((m) => m.innerText.replace(/\\s+/g, ' '))`);
+    for (const text of ['First note mid-task', 'Second note mid-task']) {
+      const m = mine.filter((x) => x.includes(text));
+      if (m.length !== 1) bad.push(`"${text}" shown ${m.length} times`);
+      else if (!/\d{1,2}[:.]\d{2}.* · sent mid-task/.test(m[0])) bad.push(`"${text}" has no time / mid-task mark: ${m[0]}`);
+    }
+    if (mine.some((x) => /First note mid-task\s*Second/.test(x))) bad.push('the two messages were glued');
+    if (await app.eval(`${V}.querySelectorAll('.msg.pending').length`)) bad.push('a grey copy stayed');
+    const days = await app.eval(`[...${V}.querySelectorAll('.day-line')].map((d) => d.textContent)`);
+    if (!days.length || days.some((d) => !d) || new Set(days).size !== days.length) bad.push(`day lines: ${JSON.stringify(days)}`);
+    if (!(await app.eval(`[...${V}.querySelectorAll('.msg.assistant .msg-time')].length`))) bad.push("no time on Claude's messages");
+    for (const look of ['wow', 'default']) { await setLook(look); await sleep(300); bad.push(...(await fits()).map((p) => `${look}: ${p}`)); }
+    return bad;
+  });
+
   await test("Claude's extras as the desktop app shows them: working line in the chat, mods' bands, status line and mode under the box; buttons work (both looks)", async () => {
     const bad = [];
     await app.eval('localStorage.clear()');
@@ -399,7 +428,12 @@ try {
     const wl = await app.eval(`(() => { const w = ${V}.querySelector('.messages > .working-line'); return w && !w.hidden ? [...w.children].map((c) => c.textContent).join('|') : null; })()`);
     if (!/^✻\|Befuddling…\|·\|\d+s\|·\|[\d.]+k tokens\|·\|Thinking$/.test(wl ?? '')) bad.push(`working line: ${wl}`);
     if (await app.eval(`/Tip/.test(${V}.querySelector('.chat-view').textContent)`)) bad.push('a tip shows');
-    if ((await app.eval(`${S}.querySelectorAll(':scope > .band').length`)) !== 3) bad.push(`bands: ${await app.eval(`${S}.children.length`)}`);
+    if ((await app.eval(`${S}.querySelectorAll(':scope > .band:not(.st-tasks)').length`)) !== 3) bad.push(`bands: ${await app.eval(`${S}.children.length`)}`);
+    // Claude's task list: one checklist on top, each task's state its own color.
+    const tasks = await app.eval(`[...${S}.querySelectorAll(':scope > .st-tasks .st-task')].map((t) => t.className.split(' ')[1] + ':' + t.textContent)`);
+    if (tasks.join('|') !== 'done:✓Find where cooldowns live|done:✓Move them onto the character|active:◉Build the spells crate|todo:○Test a zone change') bad.push(`tasks: ${JSON.stringify(tasks)}`);
+    if ((await app.eval(`${S}.querySelector('.st-count')?.textContent`)) !== '2/4 done · 1 in progress') bad.push('tasks count');
+    if ((await app.eval(`${S}.firstElementChild.classList.contains('st-tasks')`)) !== true) bad.push('tasks not on top');
     if ((await text('.st-value')) !== '70% terse') bad.push(`dial: ${await text('.st-value')}`);
     if ((await app.eval(`${S}.querySelectorAll('.st-seg.on').length`)) !== 7) bad.push('dial bar not at 7 of 10');
     if (!(await text('.st-ponytail'))?.includes('$1.24')) bad.push(`ponytail: ${await text('.st-ponytail')}`);
@@ -444,7 +478,7 @@ try {
     const bad = [];
     const V = `document.querySelector('.view:not([hidden])')`;
     const T = `${V}.querySelector('.extras-toggle')`;
-    const shown = () => app.eval(`[${V}.querySelector('.working-line').hidden ? '' : 'working', ${V}.querySelectorAll('.claude-status > .band').length ? 'bands' : '', ${V}.querySelector('.status-line').hidden ? '' : 'line'].filter(Boolean).join(' ')`);
+    const shown = () => app.eval(`[${V}.querySelector('.working-line').hidden ? '' : 'working', ${V}.querySelectorAll('.claude-status > .band:not(.st-tasks)').length ? 'bands' : '', ${V}.querySelector('.status-line').hidden ? '' : 'line'].filter(Boolean).join(' ')`);
     const open = async () => {
       await app.click(`[...document.querySelectorAll('.chat')].find((c) => c.textContent.includes('Spell cooldown'))`);
       await sleep(1800);

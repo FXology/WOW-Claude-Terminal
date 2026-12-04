@@ -155,3 +155,25 @@ assert.equal(readStatus(working).rows.length, 0);
 assert.equal(readStatus(opened).rows.length, 0);
 assert.equal(readStatus(['● READY', '', '', '✻ Worked for 3s', '', sep, '❯ ', sep]).rows.length, 0, 'a finished turn is the conversation');
 console.log('status rows: ok');
+
+// The dial as it's drawn now ([ sub ] / [ add ]), and Claude's task list: one checklist, not a row per line.
+const screen = [
+  '● READY', '', '',
+  '2/4 tasks done · 1 in progress',
+  '✓ UGS setup: streams (dev imports engine_5.8, dev_binaries)',
+  '✓ UGS setup: seed + verify engine in PetrolPals workspace',
+  '■ UGS setup: project config (uproject, p4ignore, UGS ini, script,',
+  '    paths, docs)',
+  '□ UGS setup: build engine+project, test, publish first binaries zip',
+  'Caveman [ sub ] ▰▰▰▰▰▰▱▱▱▱ 60% terse [ add ]',
+  '', sep, '❯ ', sep,
+];
+const s5 = readStatus(screen);
+assert.deepEqual([s5.caveman.level, s5.caveman.band], [60, 'terse']);
+assert.equal(screen[9][s5.caveman.less[0] - 1], 'u', 'sub is clicked in its middle');
+assert.equal(screen[9][s5.caveman.more[0] - 1], 'd', 'add too');
+assert.deepEqual([s5.tasks.done, s5.tasks.total, s5.tasks.active], [2, 4, 1]);
+assert.deepEqual(s5.tasks.items.map((t) => t.state), ['done', 'done', 'active', 'todo']);
+assert.equal(s5.tasks.items[2].text, 'UGS setup: project config (uproject, p4ignore, UGS ini, script, paths, docs)', 'a long task goes on underneath');
+assert.equal(s5.rows.length, 0, 'none of it left as plain rows');
+console.log('tasks and the new dial: ok');
