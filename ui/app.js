@@ -294,16 +294,14 @@ function toast(before) {
 async function loadUsage() {
   const u = await invoke('usage').catch(() => null);
   const box = $('usage');
-  const rows = WINDOWS.map(([key, label, span]) => describeLimit(u?.rate_limits?.[key], label, span)).filter(Boolean).map((d) => {
-    const row = el('div', `usage-row ${d.level}`);
+  const rows = WINDOWS.map(([key, label, short, span]) => [short, describeLimit(u?.rate_limits?.[key], label, span)]).filter(([, d]) => d).map(([short, d]) => {
+    const row = el('div', `usage-row ${d.level}`); // one line: 5h ▬▬▬▭ 73% full ~17:54
     row.title = d.title;
-    const head = el('div', 'usage-head');
-    head.append(el('span', 'usage-label', d.label), el('span', 'usage-pct', d.pct), el('span', d.warn ? 'usage-when warn' : 'usage-when', d.when));
     const bar = el('div', 'usage-bar');
     const fill = el('span');
     fill.style.width = `${d.used}%`;
     bar.append(fill);
-    row.append(head, bar);
+    row.append(el('span', 'usage-label', short), bar, el('span', 'usage-pct', d.pct), el('span', d.warn ? 'usage-when warn' : 'usage-when', d.when));
     return row;
   });
   box.hidden = !rows.length;

@@ -1,7 +1,8 @@
 // The plan's usage limits, as the Claude usage widget reads them: what its Claude Code status line saves (Claude Code
 // gives rate_limits only to status lines). Pure: app.js draws it.
 
-export const WINDOWS = [['five_hour', '5-hour', 5 * 3600e3], ['seven_day', 'Weekly', 7 * 86400e3]];
+// [key, name, short name (as Claude's status line writes it), length]
+export const WINDOWS = [['five_hour', '5-hour', '5h', 5 * 3600e3], ['seven_day', 'Weekly', '7d', 7 * 86400e3]];
 
 // When the limit fills at this window's average pace so far; null unless that comes before the reset (or it's too early
 // in the window to judge the pace). As the widget works it out.

@@ -597,12 +597,12 @@ try {
     await app.eval('localStorage.clear()');
     await app.reload();
     await sleep(1500);
-    const rows = () => app.eval(`[...document.querySelectorAll('#usage:not([hidden]) .usage-row')].map((r) => [...r.querySelector('.usage-head').children].map((c) => c.textContent).join('|') + '|' + r.className)`);
+    const rows = () => app.eval(`[...document.querySelectorAll('#usage:not([hidden]) .usage-row')].map((r) => [...r.children].filter((c) => !c.matches('.usage-bar')).map((c) => c.textContent).join('|') + '|' + r.className)`);
     const got = await rows();
     if (got.length !== 2) bad.push('rows: ' + JSON.stringify(got));
     else {
-      if (!/^5-hour\|60%\|full ~\d\d:\d\d\|usage-row mid$/.test(got[0])) bad.push('5-hour: ' + got[0]);
-      if (!/^Weekly\|8%\|resets \S+ \d\d:\d\d\|usage-row low$/.test(got[1])) bad.push('weekly: ' + got[1]);
+      if (!/^5h\|60%\|full ~\d\d:\d\d\|usage-row mid$/.test(got[0])) bad.push('5-hour: ' + got[0]);
+      if (!/^7d\|8%\|resets \S+ \d\d:\d\d\|usage-row low$/.test(got[1])) bad.push('weekly: ' + got[1]);
       if (!(await app.eval("!!document.querySelector('#usage .usage-when.warn')"))) bad.push('the forecast is not marked');
     }
     for (const look of ['wow', 'default']) { await setLook(look); await sleep(300); bad.push(...(await fits()).map((p) => look + ': ' + p)); }
