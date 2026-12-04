@@ -73,6 +73,14 @@ with the message.
 
 <sub>▶ [HD](docs/media/sendnow.mp4)</sub>
 
+### Usage limits
+
+The bottom of the chats panel shows your plan's limits, as the
+[Claude usage widget](https://github.com/FXology/claude-warcraft-widget) does: 5-hour and weekly, each with how much is
+used, a bar (green, orange past 60 %, red past 85 %) and when it resets, or, in orange, when it fills first at the pace
+so far. Claude Code gives the limits only to a status line, so they show once a status line saves them to
+`%LOCALAPPDATA%\ClaudeUsageWidget\usage.json`, as the widget's `statusline.js` does; with none, the panel stays hidden.
+
 ### Claude's status, around the prompt
 
 What Claude's console shows around its prompt is here too, placed the way the Claude desktop app's Code tab places it:
@@ -228,6 +236,7 @@ cd src-tauri && cargo test && cd ..
 node tests/menu.test.mjs
 node tests/paths.test.mjs
 node tests/changes.test.mjs
+node tests/usage.test.mjs
 ```
 
 **Icons.** `ui/icons/wow.svg` and `default.svg` are the two looks' icons; the window and taskbar show the current

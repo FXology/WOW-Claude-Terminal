@@ -80,6 +80,7 @@ fn main() {
             chats::new_chat,
             chats::startup_chat,
             chats::chat_action,
+            chats::usage,
             pty::pty_open,
             pty::pty_write,
             pty::pty_resize,

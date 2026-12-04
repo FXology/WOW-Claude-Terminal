@@ -6,6 +6,7 @@ import { Unicode11Addon } from './vendor/addon-unicode11.mjs';
 import { WebglAddon } from './vendor/addon-webgl.mjs';
 import { chatView } from './chatview.js';
 import { changesView } from './changes.js';
+import { WINDOWS, describe as describeLimit } from './usage.js';
 import { readMenu, readMode, readSlash, readStatus } from './menu.js';
 import { settings, openSettings, save as saveSettings } from './settings.js';
 
@@ -288,7 +289,29 @@ function toast(before) {
   if (any) window.__TAURI__.window?.getCurrentWindow().requestUserAttention(2).catch(() => {}); // 2: informational
 }
 
+// The plan's usage limits (5-hour, weekly) at the bottom of the chats panel, as the usage widget shows them: the
+// percentage, a bar, and when it resets, or when it fills first at this pace. None saved by a status line: hidden.
+async function loadUsage() {
+  const u = await invoke('usage').catch(() => null);
+  const box = $('usage');
+  const rows = WINDOWS.map(([key, label, span]) => describeLimit(u?.rate_limits?.[key], label, span)).filter(Boolean).map((d) => {
+    const row = el('div', `usage-row ${d.level}`);
+    row.title = d.title;
+    const head = el('div', 'usage-head');
+    head.append(el('span', 'usage-label', d.label), el('span', 'usage-pct', d.pct), el('span', d.warn ? 'usage-when warn' : 'usage-when', d.when));
+    const bar = el('div', 'usage-bar');
+    const fill = el('span');
+    fill.style.width = `${d.used}%`;
+    bar.append(fill);
+    row.append(head, bar);
+    return row;
+  });
+  box.hidden = !rows.length;
+  box.replaceChildren(...rows);
+}
+
 async function load() {
+  loadUsage();
   try {
     const before = new Map(chats.map((c) => [c.id, c.state]));
     chats = await invoke('list_chats');

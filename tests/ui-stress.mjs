@@ -592,6 +592,28 @@ try {
     return bad;
   });
 
+  await test('usage limits at the bottom of the chats panel, as the widget shows them; none saved: hidden (both looks)', async () => {
+    const bad = [];
+    await app.eval('localStorage.clear()');
+    await app.reload();
+    await sleep(1500);
+    const rows = () => app.eval(`[...document.querySelectorAll('#usage:not([hidden]) .usage-row')].map((r) => [...r.querySelector('.usage-head').children].map((c) => c.textContent).join('|') + '|' + r.className)`);
+    const got = await rows();
+    if (got.length !== 2) bad.push('rows: ' + JSON.stringify(got));
+    else {
+      if (!/^5-hour\|60%\|full ~\d\d:\d\d\|usage-row mid$/.test(got[0])) bad.push('5-hour: ' + got[0]);
+      if (!/^Weekly\|8%\|resets \S+ \d\d:\d\d\|usage-row low$/.test(got[1])) bad.push('weekly: ' + got[1]);
+      if (!(await app.eval("!!document.querySelector('#usage .usage-when.warn')"))) bad.push('the forecast is not marked');
+    }
+    for (const look of ['wow', 'default']) { await setLook(look); await sleep(300); bad.push(...(await fits()).map((p) => look + ': ' + p)); }
+    await app.eval('window.__fake.noUsage = true');
+    await app.key('F5');
+    await sleep(1200);
+    if ((await rows()).length) bad.push('shown with no usage saved');
+    await app.eval('window.__fake.noUsage = false');
+    return bad;
+  });
+
   await test('middle-click on a chat or a project opens its folder', async () => {
     const bad = [];
     const opened = () => app.eval(`window.__fake.log.filter((l) => l[0] === 'open_link' && l[1]).map((l) => l[1])`);

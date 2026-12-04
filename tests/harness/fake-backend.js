@@ -299,6 +299,11 @@
     pick_folder: () => 'C:\\Projects\\NewIdea',
     open_link: (args) => { fake.log.push(['open_link', args.target]); },
     save_image: () => 'C:\\Users\\demo\\AppData\\Local\\Temp\\pasted.png',
+    // The plan's limits as the usage widget's status line saves them: 5-hour at 60 % two hours in (full before it resets),
+    // weekly at 8 %. Unless a test says there are none.
+    usage: () => (fake.noUsage ? null : { updated_at: Math.floor(Date.now() / 1000) - 60, rate_limits: {
+      five_hour: { used_percentage: 60, resets_at: Math.floor(Date.now() / 1000) + 3 * 3600 },
+      seven_day: { used_percentage: 8, resets_at: Math.floor(Date.now() / 1000) + 3 * 86400 } } }),
     // A toast: kept in the log, not shown.
     'plugin:notification|notify': ({ options }) => { fake.log.push(['toast', options.title, options.body, options.extra?.chat]); },
     // The Changes tab: a demo diff (a changed file, a new one, a binary one); outside a repo for the Home project.

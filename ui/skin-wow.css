@@ -379,3 +379,13 @@
 [data-skin=wow] .acc-0 { --accent: #a335ee; } [data-skin=wow] .acc-1 { --accent: #e6cc80; } [data-skin=wow] .acc-2 { --accent: #00ccff; }
 [data-skin=wow] .acc-3 { --accent: #c41e3a; } [data-skin=wow] .acc-4 { --accent: #f48cba; } [data-skin=wow] .acc-5 { --accent: #fff468; }
 [data-skin=wow] .acc-6 { --accent: #aad372; }
+/* Usage limits, WoW: experience bars, a dark trough in a bronze edge, filled green, orange, then red as it fills */
+[data-skin=wow] .usage { padding: 8px 12px 8px 14px; border-top: 1px solid rgb(138 106 58 / .6); text-shadow: 0 1px 0 #000; }
+[data-skin=wow] .usage-label { color: var(--gold); font: 700 11px var(--font-ui); letter-spacing: .06em; text-transform: uppercase; }
+[data-skin=wow] .usage-pct { color: #fff6dc; }
+[data-skin=wow] .usage-when { color: rgb(203 178 135 / .85); }
+[data-skin=wow] .usage-bar { height: 7px; border-radius: 1px; background: linear-gradient(#0b0705, #1a110a); box-shadow: 0 0 0 1px rgb(138 106 58 / .7), inset 0 1px 2px #000; }
+[data-skin=wow] .usage-bar > span { border-radius: 0; background: linear-gradient(#5dff4a, #1eb300); box-shadow: inset 0 1px 0 rgb(255 255 255 / .35); }
+[data-skin=wow] .usage-row.mid .usage-bar > span { background: linear-gradient(#ffb04a, #d86a00); }
+[data-skin=wow] .usage-row.high .usage-bar > span { background: linear-gradient(#ff6a5a, #c4141e); }
+[data-skin=wow] .usage-when.warn { color: var(--needs); }

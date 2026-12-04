@@ -159,6 +159,15 @@ pub async fn chat_action(id: String, action: String) -> Result<(), String> {
         .map(|_| ())
 }
 
+/// The plan's usage limits as the Claude usage widget's status line saves them (Claude Code hands `rate_limits` only to a
+/// status line), if one does; the page draws them in the chats panel.
+#[tauri::command]
+pub fn usage() -> Option<Value> {
+    let dir = std::env::var_os("LOCALAPPDATA")?;
+    let text = std::fs::read_to_string(Path::new(&dir).join("ClaudeUsageWidget").join("usage.json")).ok()?;
+    serde_json::from_str(&text).ok()
+}
+
 /// The chat id in `wow-claude-terminal --chat <id>`.
 pub fn chat_arg(args: &[String]) -> Option<String> {
     let i = args.iter().position(|a| a == "--chat")?;

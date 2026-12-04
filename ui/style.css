@@ -647,3 +647,17 @@ dialog.settings::backdrop { background: rgb(0 0 0 / .55); }
 [data-skin=default] :is(.seg, .settings .small) { border-radius: 6px; }
 [data-skin=default] .seg button { border-radius: 4px; }
 [data-skin=default] .seg button[aria-checked=true] { box-shadow: none; background: rgb(255 255 255 / .1); }
+
+/* The plan's usage limits at the bottom of the chats panel: label, percentage and when it resets (or fills first, in the
+   warning color), over a thin bar colored by how full it is */
+.usage { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 10px 16px 10px; border-top: 1px solid var(--line); }
+.usage-head { display: flex; align-items: baseline; gap: 8px; min-width: 0; font-size: 12px; line-height: 16px; }
+.usage-label { flex: none; color: var(--text-2); }
+.usage-pct { flex: none; color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.usage-when { flex: 1; min-width: 0; text-align: right; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.usage-when.warn { color: var(--needs); }
+.usage-bar { height: 4px; margin-top: 4px; border-radius: 2px; background: rgb(255 255 255 / .08); overflow: hidden; }
+.usage-bar > span { display: block; height: 100%; border-radius: 2px; background: var(--done); }
+.usage-row.mid .usage-bar > span { background: var(--needs); }
+.usage-row.high .usage-bar > span { background: var(--failed); }
+@container sidebar (max-width: 200px) { .usage-when { display: none; } }
