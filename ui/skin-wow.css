@@ -24,10 +24,11 @@
   --code-bg: #0b0806;
   --add-bg: #15301a;
   --del-bg: #3d1712;
-  --needs: #ff9d5a;    /* legendary, lifted: Lc 62 (#ff8000 was 52) */
-  --working: #7cb9ff;  /* rare, lifted: Lc 62 (#3d9bff was 47) */
-  --done: #4ace49;     /* uncommon, lifted: Lc 62 */
-  --failed: #ff725e;   /* red, lifted: 6.8:1 (#e8412f failed at 4.0:1) */
+  /* The game's own item-quality colors, at full strength (7.2, 5.9, 13.3 and 5.1:1 on the panel) */
+  --needs: #ff8000;    /* legendary */
+  --working: #2c95ff;  /* rare, a step brighter than #0070dd to read as text */
+  --done: #1eff00;     /* uncommon */
+  --failed: #ff3b2f;
   --stopped: #9d9d9d;  /* poor: de-emphasis only */
   --gold: #ffd100;     /* WoW's title yellow */
   --amber: #fcd34d;    /* the kit's accents */
@@ -375,3 +376,7 @@
 [data-skin=wow] .day-line { color: var(--gold); font: 700 11px var(--font-ui); letter-spacing: .08em; text-transform: uppercase; text-shadow: 0 1px 0 #000; }
 [data-skin=wow] .day-line::before, [data-skin=wow] .day-line::after { background: rgb(138 106 58 / .5); }
 [data-skin=wow] .msg-time { color: rgb(203 178 135 / .85); }
+/* Anyone's mod band, WoW: item-quality and class colors at full strength (not rare, legendary, uncommon: taken) */
+[data-skin=wow] .acc-0 { --accent: #a335ee; } [data-skin=wow] .acc-1 { --accent: #e6cc80; } [data-skin=wow] .acc-2 { --accent: #00ccff; }
+[data-skin=wow] .acc-3 { --accent: #c41e3a; } [data-skin=wow] .acc-4 { --accent: #f48cba; } [data-skin=wow] .acc-5 { --accent: #fff468; }
+[data-skin=wow] .acc-6 { --accent: #aad372; }

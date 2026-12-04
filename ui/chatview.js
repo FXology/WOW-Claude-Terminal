@@ -603,9 +603,8 @@ export function chatView(chat, hooks) {
     box.append(head, list);
     return box;
   }
-  // Each band has its own color down its left edge, so they tell apart at a glance: the known ones fixed (CSS), anyone
-  // else's from its name, so a mod keeps its color.
-  const ACCENTS = ['#6aa9e9', '#6cc070', '#f0883e', '#c678dd', '#e5c07b', '#56b6c2', '#e06c75'];
+  // Each band has its own color down its left edge, so they tell apart at a glance: the known ones fixed, anyone else's
+  // one of seven from its name (acc-0…6, colored per look in CSS), so a mod keeps its color.
   // Anyone's other mod: its row as phrases (words a single space apart; a wider gap or a "[ x ]" key starts the next),
   // each clickable at its middle on Claude's screen. The first reads as the mod's name; numbers stand out.
   function generic(row) {
@@ -627,7 +626,7 @@ export function chatView(chat, hooks) {
     }));
     let h = 0;
     for (const ch of phrases[0]?.map((w) => w.text).join(' ') ?? '') h = (h * 31 + ch.codePointAt(0)) >>> 0;
-    box.style.setProperty('--accent', ACCENTS[h % ACCENTS.length]);
+    box.classList.add(`acc-${h % 7}`);
     return box;
   }
   // A status line item; one ending in a percentage ("ctx 18%") gets a small ring, like the desktop app's usage ring.

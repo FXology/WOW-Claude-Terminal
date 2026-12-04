@@ -7,15 +7,16 @@
   --text: #e3e4e7;
   --text-2: #b9bbc1;
   --muted: #9b9da5; /* Lc ≥ 55 on the panel */
-  --link: #74b4f7;
+  --link: #4d9fff;
   --user-bg: #1c2433;
   --code-bg: #121417;
   --add-bg: #13301c;
   --del-bg: #3b1719;
-  --needs: #f0883e;
-  --working: #6aa9e9;
-  --done: #6cc070;
-  --failed: #ef5b52;
+  /* Signal colors, saturated (not pastel): vermilion, cobalt, acid green, crimson. Each ≥ 5:1 on the panel. */
+  --needs: #ff6a1a;
+  --working: #3b82ff;
+  --done: #2bd45b;
+  --failed: #ff3b4e;
   --stopped: #5c5e64;
   --font-ui: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --font-code: "Cascadia Mono", Consolas, monospace;
@@ -552,3 +553,6 @@ dialog.settings::backdrop { background: rgb(0 0 0 / .55); }
 .msg.user .msg-time { text-align: right; }
 .day-line { display: flex; align-items: center; gap: 10px; margin: 14px 0 4px; font-size: 11px; color: var(--muted); }
 .day-line::before, .day-line::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+/* Anyone's mod band: one of seven edge colors, picked by its name (not the blue, orange and green the known ones use) */
+.acc-0 { --accent: #e8d44d; } .acc-1 { --accent: #ff3e8a; } .acc-2 { --accent: #00c2b8; } .acc-3 { --accent: #c9a27a; }
+.acc-4 { --accent: #a46bff; } .acc-5 { --accent: #ea4f3d; } .acc-6 { --accent: #8a93a6; }

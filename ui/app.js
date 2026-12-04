@@ -29,7 +29,8 @@ const TERMINAL_THEMES = {
   },
 };
 const PALETTES = {
-  default: ['#e0a458', '#7fb5e8', '#8fd18f', '#d98fd9', '#e88383', '#7fd6cf', '#c9c97a', '#a59af0'],
+  // Uneven on purpose (signal colors and two earthy ones), not a pastel rainbow; all ≥ 4.7:1 on the panel.
+  default: ['#ff6a1a', '#3b82ff', '#2bd45b', '#e8d44d', '#ff3e8a', '#00c2b8', '#a46bff', '#c9a27a', '#ea4f3d'],
   // WoW class colors, the dark ones lifted to read on wood (Warlock, Death Knight: Lc ≥ 50 on #2b1f14).
   wow: ['#c69b6d', '#f48cba', '#aad372', '#fff468', '#3fc7eb', '#9395fc', '#00ff98', '#ff7c0a', '#c77dff', '#ff7077'],
 };
@@ -64,6 +65,9 @@ function store(name, value) {
   try { localStorage.setItem(name, JSON.stringify(value)); } catch { /* not saved, still works */ }
 }
 const colors = stored('projectColors', {});
+// Colors picked from the old pastel palette move to the new one's in the same place.
+const OLD_DEFAULT = ['#e0a458', '#7fb5e8', '#8fd18f', '#d98fd9', '#e88383', '#7fd6cf', '#c9c97a', '#a59af0'];
+for (const [k, hex] of Object.entries(colors)) if (OLD_DEFAULT.includes(hex)) colors[k] = PALETTES.default[OLD_DEFAULT.indexOf(hex)];
 const collapsed = new Set(stored('collapsed', []));
 // Project icons: 16×16 silhouettes drawn here, used as a mask so they take the project's color. Same in both looks.
 const svg = (d, rule = 'nonzero') =>
@@ -477,8 +481,8 @@ function project(key, group) {
 
 // Claude Code's /color names, as light tints that read on dark backgrounds (contrast ≥ 7:1 on #16171a).
 const CHAT_COLORS = {
-  red: '#f87171', orange: '#fb923c', yellow: '#facc15', green: '#4ade80',
-  cyan: '#22d3ee', blue: '#60a5fa', purple: '#c084fc', pink: '#f472b6',
+  red: '#ff3b3b', orange: '#ff7a00', yellow: '#ffd400', green: '#2bd45b',
+  cyan: '#00c8e0', blue: '#3b82ff', purple: '#a46bff', pink: '#ff3e9a',
 };
 
 // byState: in the state view, where the row carries its project's color and a tag naming it.
