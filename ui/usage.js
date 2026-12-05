@@ -18,7 +18,7 @@ const pad = (n) => String(n).padStart(2, '0');
 export function at(t, now = Date.now()) {
   const d = new Date(t);
   const time = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  return d.toDateString() === new Date(now).toDateString() ? time : `${d.toLocaleDateString([], { weekday: 'short' })} ${time}`;
+  return d.toDateString() === new Date(now).toDateString() ? time : `${d.toLocaleDateString('en-GB', { weekday: 'short' })} ${time}`;
 }
 // "3d 4h", "2h 10m", "12m".
 export function until(t, now = Date.now()) {

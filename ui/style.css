@@ -651,13 +651,15 @@ dialog.settings::backdrop { background: rgb(0 0 0 / .55); }
 /* The plan's usage limits at the bottom of the chats panel: label, percentage and when it resets (or fills first, in the
    warning color), over a thin bar colored by how full it is */
 .usage { flex: none; display: flex; flex-direction: column; gap: 3px; padding: 6px 12px 6px 16px; border-top: 1px solid var(--line); }
-.usage-row { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 11px; line-height: 16px; font-variant-numeric: tabular-nums; }
-.usage-label { flex: 0 0 16px; color: var(--muted); }
-.usage-pct { flex: 0 0 30px; text-align: right; color: var(--text); font-weight: 600; }
-.usage-when { flex: 0 1 auto; min-width: 0; max-width: 48%; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Every row on the same fixed columns, the text one wide enough for the longest ("resets Mon 17:41"): the bars are the
+   same length in both rows, whatever the text says, and it never pushes them. */
+.usage-row { display: grid; grid-template-columns: 16px minmax(32px, 1fr) 32px 8.6em; align-items: center; gap: 8px; min-width: 0; font-size: 11px; line-height: 16px; font-variant-numeric: tabular-nums; }
+.usage-label { color: var(--muted); }
+.usage-pct { text-align: right; color: var(--text); font-weight: 600; }
+.usage-when { min-width: 0; text-align: right; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .usage-when.warn { color: var(--needs); }
-.usage-bar { flex: 1; min-width: 32px; height: 4px; border-radius: 2px; background: rgb(255 255 255 / .08); overflow: hidden; }
+.usage-bar { height: 4px; border-radius: 2px; background: rgb(255 255 255 / .08); overflow: hidden; }
 .usage-bar > span { display: block; height: 100%; border-radius: 2px; background: var(--done); }
 .usage-row.mid .usage-bar > span { background: var(--needs); }
 .usage-row.high .usage-bar > span { background: var(--failed); }
-@container sidebar (max-width: 200px) { .usage-when { display: none; } }
+@container sidebar (max-width: 200px) { .usage-row { grid-template-columns: 16px minmax(24px, 1fr) 32px; } .usage-when { display: none; } }

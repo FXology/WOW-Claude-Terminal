@@ -243,6 +243,12 @@ node tests/usage.test.mjs
 look's. The exe's own icon (`src-tauri/icons/icon.ico`, the WoW one) is made from the SVG with
 `node scripts/make-icon.mjs` (after `scripts\build-test.ps1`).
 
+**A new user's first start.** `node tests/new-user.mjs` installs the app with `install.ps1` into a fresh folder (with
+stand-in sounds), starts it on a computer set to Finnish against this computer's real Claude Code, and checks: every
+background chat listed and a transcript read, everything in English (dates, times, limits), the sounds found and
+playing, no errors; then, with no Claude Code on the PATH, that it says how to get it. It uses the UI-test build, so
+your installed app and its settings are left alone, and opens only a chat that's already awake.
+
 **UI stress tests.** `tests/ui-stress.mjs` drives a test build of the app through the Chrome DevTools Protocol, on a
 stand-in backend (`tests/harness/fake-backend.js`: made-up chats and transcripts, and a pretend Claude terminal that
 answers, lists slash commands and asks questions), with real mouse clicks and key presses. It checks every setting

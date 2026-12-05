@@ -72,7 +72,11 @@ fn claude(cwd: Option<&str>, args: &[&str]) -> Result<String, String> {
     if let Some(dir) = cwd {
         c.current_dir(dir);
     }
-    let out = c.output().map_err(|e| format!("claude didn't run: {e}"))?;
+    let out = c.output().map_err(|e| match e.kind() {
+        // Someone new, without Claude Code (or with it off the PATH): say what to do, not an OS error.
+        std::io::ErrorKind::NotFound => "Claude Code isn't installed here (no claude command on the PATH). Install it from code.claude.com, then press F5.".to_string(),
+        _ => format!("claude didn't run: {e}"),
+    })?;
     if out.status.success() {
         return Ok(String::from_utf8_lossy(&out.stdout).into_owned());
     }

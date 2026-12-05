@@ -601,11 +601,17 @@ try {
     const got = await rows();
     if (got.length !== 2) bad.push('rows: ' + JSON.stringify(got));
     else {
-      if (!/^5h\|60%\|full ~\d\d:\d\d\|usage-row mid$/.test(got[0])) bad.push('5-hour: ' + got[0]);
+      if (!/^5h\|60%\|full ~((Mon|Tue|Wed|Thu|Fri|Sat|Sun) )?\d\d:\d\d\|usage-row mid$/.test(got[0])) // past midnight: its weekday bad.push('5-hour: ' + got[0]);
       if (!/^7d\|8%\|resets \S+ \d\d:\d\d\|usage-row low$/.test(got[1])) bad.push('weekly: ' + got[1]);
       if (!(await app.eval("!!document.querySelector('#usage .usage-when.warn')"))) bad.push('the forecast is not marked');
     }
-    for (const look of ['wow', 'default']) { await setLook(look); await sleep(300); bad.push(...(await fits()).map((p) => look + ': ' + p)); }
+    for (const look of ['wow', 'default']) {
+      await setLook(look);
+      await sleep(300);
+      bad.push(...(await fits()).map((p) => look + ': ' + p));
+      const widths = await app.eval("[...document.querySelectorAll('#usage .usage-bar')].map((b) => Math.round(b.getBoundingClientRect().width))");
+      if (new Set(widths).size !== 1) bad.push(look + ': the bars differ in length ' + widths.join(' / '));
+    }
     await app.eval('window.__fake.noUsage = true');
     await app.key('F5');
     await sleep(1200);

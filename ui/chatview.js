@@ -379,12 +379,13 @@ export function chatView(chat, hooks) {
 
   // When each message was sent or written: a small time on yours and on Claude's text, and a line where the day changes.
   // shortcut: "Today"/"Yesterday" are worked out when drawn, so they go stale past midnight until the chat is reopened.
-  const clock = (d) => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  // English like the rest of the app, whatever Windows' language (24-hour, day before month): no mixed-language dates.
+  const clock = (d) => d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
   function dayName(d) {
     const ago = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 86_400_000);
     if (ago === 0) return 'Today';
     if (ago === 1) return 'Yesterday';
-    return d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short', ...(d.getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) });
+    return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', ...(d.getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) });
   }
   let lastDay = ''; // the day of the last message drawn: a message on another day starts with its line
 
@@ -409,7 +410,7 @@ export function chatView(chat, hooks) {
           out.push(el('div', 'day-line', dayName(when)));
         }
         const msg = el('div', `msg ${e.role}${e.queued ? ' queued' : ''}`);
-        if (when) msg.title = `${when.toLocaleString()}${e.queued ? ' · sent while Claude worked: it got it mid-task' : ''}`;
+        if (when) msg.title = `${when.toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}${e.queued ? ' · sent while Claude worked: it got it mid-task' : ''}`;
         for (const b of shown) msg.append(blockNode(b, e.role));
         // A slash command, its output or "Stopped" is an event in the chat, not something you said.
         if (e.role === 'user' && [...msg.children].every((c) => c.matches('.notice, .command, .command-output, span:empty'))) {
