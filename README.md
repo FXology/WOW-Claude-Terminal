@@ -73,17 +73,38 @@ with the message.
 
 <sub>▶ [HD](docs/media/sendnow.mp4)</sub>
 
-### Usage limits
+### Usage limits and context
 
 The bottom of the chats panel shows your plan's limits, as the
 [Claude usage widget](https://github.com/FXology/claude-warcraft-widget) does: 5-hour and weekly, each with how much is
 used, a bar (green, orange past 60 %, red past 85 %) and when it resets, or, in orange, when it fills first at the pace
-so far. Claude Code gives the limits only to a status line, so they show once a status line saves them to
-`%LOCALAPPDATA%\ClaudeUsageWidget\usage.json`, as the widget's `statusline.js` does; with none, the panel stays hidden.
+so far.
 
-The app and the widget look the same: the same project colors (the colors you pick here are saved beside `usage.json`,
-and the widget uses them), state colors, and usage colors and thresholds, in both looks. `tests/colors.test.mjs` checks
-it against the widget's source.
+Each chat shows how full its context is: a faint meter along the foot of its row (grey, orange from 80 %, when Claude
+will soon compact the conversation), and a labeled **Context** meter in the open chat's bar. Sleeping chats too: it's
+the last number Claude Code reported.
+
+Claude Code gives these numbers only to a status line, so they show once one saves them. `scripts/statusline.js` does
+(the widget's does the same); set it up once in `~/.claude/settings.json`:
+
+```json
+"statusLine": { "type": "command", "command": "node C:/path/to/WOW-Claude-Terminal/scripts/statusline.js" }
+```
+
+Without it, the limits panel and the context meters stay hidden; everything else works.
+
+### With the Claude usage widget, or without
+
+Each works alone; together they act as one:
+
+- **Chats open here from the widget.** The app registers `wow-claude-terminal://chat/<id>` links each time it runs (so
+  a moved or portable copy keeps working); the widget finds them and opens its chats here. Its menu has **Open chats in
+  WOW Claude Terminal**: ticked when the app is installed, greyed "(not installed)" when it isn't, and unticked chats
+  open in a console window as before.
+- **The same numbers:** both read the usage and context the status line saves (`%LOCALAPPDATA%\ClaudeUsageWidget\`).
+- **The same look:** the same project colors (the ones you pick here are saved there too, and the widget uses them),
+  state colors, and usage colors and thresholds, in both looks. `tests/colors.test.mjs` checks it against the widget's
+  source.
 
 ### Claude's status, around the prompt
 

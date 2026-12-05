@@ -263,10 +263,13 @@
     const all = transcript(id);
     return { entries: all.slice(from), start: 0, end: all.length, file: `demo:${id}` };
   };
+  // How full each demo chat's context is (one near full, one without a status line's numbers).
+  const CONTEXT = { a1f0c0de: 34, b2e1d1ce: 86, c3d2e2bf: 12, d4c3f3a0: 58, e5b4a491: 21, f6a5b582: 47, '07968673': 9, 18879764: 15, 29768855: 63, '3a659946': 27, '4b54aa37': 40, '6d32cc19': 18 };
   const handlers = {
     list_chats: () => fake.data.chats.map((c) => ({
       id: c.id, name: c.name, state: c.state, cwd: c.cwd, sessionId: `${c.id}-session`, color: c.color ?? null,
       doneAt: c.state === 'done' ? c.doneAt ?? '' : '',
+      context: CONTEXT[c.id] ?? null,
     })),
     chat_history: ({ chatId }) => {
       if (!chatOf(chatId)) throw 'No transcript for this chat on this computer.';

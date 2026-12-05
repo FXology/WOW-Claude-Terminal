@@ -666,3 +666,16 @@ dialog.settings::backdrop { background: rgb(0 0 0 / .55); }
 
 /* Renaming a chat: its name as a text box in the row, the same size, its text selected */
 .chat .rename { flex: 1; min-width: 0; margin: -2px 0; padding: 1px 6px; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--working); border-radius: 4px; outline: none; }
+
+/* Context use: a hairline at the foot of each chat row (grey; orange from 80 %, when Claude compacts soon), and a small
+   labeled meter in the chat bar for the open chat */
+.ctx-line { position: absolute; left: 22px; right: 10px; bottom: 2px; height: 2px; border-radius: 1px; background: rgb(255 255 255 / .05); pointer-events: none; } /* the track: a meter, not an underline */
+.ctx-line::before { content: ""; display: block; width: var(--ctx); height: 100%; border-radius: 1px; background: rgb(255 255 255 / .26); }
+.ctx-line.high::before { background: var(--needs); }
+.ctx-meter { flex: none; display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ctx-track { width: 48px; height: 4px; border-radius: 2px; background: rgb(255 255 255 / .08); overflow: hidden; }
+.ctx-fill { display: block; height: 100%; border-radius: 2px; background: rgb(255 255 255 / .45); }
+.ctx-meter.high .ctx-fill { background: var(--needs); }
+.ctx-meter.high .ctx-pct { color: var(--needs); }
+@container main (max-width: 720px) { .ctx-label { display: none; } }
+@container main (max-width: 440px) { .ctx-meter { display: none; } }

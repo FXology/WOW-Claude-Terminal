@@ -256,7 +256,21 @@ const CLIPS = {
     await glide(`document.getElementById('view-project')`, { click: true });
     await sleep(1400);
 
-    await chapter('9 · Make it yours');
+    await chapter('9 · Limits and names');
+    await say("Your plan's limits, as the usage widget shows them: when each resets, or fills first at this pace");
+    await glide(`document.querySelector('#usage .usage-row')`);
+    await sleep(2800);
+    await say('Right-click a chat to rename it: type, Enter');
+    await glide(chat('Shader cache'), { click: true, button: 'right' });
+    await sleep(900);
+    await glide(`[...document.querySelectorAll('.menu button')].find((b) => b.textContent === 'Rename…')`, { click: true });
+    await sleep(600);
+    await app.type('Shader cache, warm on load', 60);
+    await sleep(500);
+    await app.key('Enter');
+    await sleep(2200);
+
+    await chapter('10 · Make it yours');
     await say('Settings (⚙ or Ctrl+,): the look, zoom, sounds, keys, notifications');
     await glide(`document.getElementById('settings-open')`, { click: true });
     await sleep(1600);
@@ -439,7 +453,33 @@ try {
       await app.eval(`document.getElementById('rec-pointer').style.display = 'none'`);
       await app.shot(join(OUT, `${look}.png`));
     }
-    console.log('shots: wow.png, default.png');
+    // Claude's status: a working chat, from its working line to the message box (ponytail's metrics open in the default look).
+    await app.call('Emulation.setDeviceMetricsOverride', { width: 1060, height: 600, deviceScaleFactor: 0, mobile: false });
+    for (const look of ['wow', 'default']) {
+      await fresh(look);
+      await app.click(chat('Spell cooldown'));
+      await sleep(2500);
+      if (look === 'default') {
+        await app.click(`[...document.querySelectorAll('.view:not([hidden]) .claude-status button')].find((b) => b.textContent === 'Details')`);
+        await sleep(1200);
+      }
+      await app.eval(`document.getElementById('rec-pointer').style.display = 'none'`);
+      const area = await app.eval(`(() => { const v = document.querySelector('.view:not([hidden])').getBoundingClientRect(); const top = document.querySelector('.view:not([hidden]) .working-line').getBoundingClientRect().top; return { x: v.x, y: top - 110, width: v.width, height: v.bottom - top + 110 }; })()`);
+      await app.shot(join(OUT, `status-${look}.png`), area);
+    }
+    // The Changes tab.
+    await app.call('Emulation.setDeviceMetricsOverride', { width: 1180, height: 640, deviceScaleFactor: 0, mobile: false });
+    for (const look of ['wow', 'default']) {
+      await fresh(look);
+      await app.click(chat('Spell cooldown'));
+      await sleep(1500);
+      await app.click(`document.getElementById('mode-changes')`);
+      await sleep(1200);
+      await app.eval(`document.getElementById('rec-pointer').style.display = 'none'`);
+      await app.shot(join(OUT, `changes-${look}.png`));
+    }
+    await app.call('Emulation.clearDeviceMetricsOverride');
+    console.log('shots: wow, default, status-wow, status-default, changes-wow, changes-default (.png)');
   }
 } finally {
   await app.close();

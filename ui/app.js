@@ -537,8 +537,14 @@ function chatRow(c, byState = false) {
   }
   row.classList.toggle('active', c.id === current);
   row.classList.toggle('open', views.has(c.id));
-  row.title = `${chatName(c)}\n${LABEL[c.state] ?? c.state}\n${c.cwd}`;
+  row.title = `${chatName(c)}\n${LABEL[c.state] ?? c.state}\n${c.cwd}${c.context != null ? `\nContext: ${Math.round(c.context)}% used` : ''}`;
   row.append(el('span', 'dot'), el('span', 'chat-name', chatName(c)));
+  // How full its context is: a hairline along the row's foot, grey, orange from 80 % (Claude compacts soon).
+  if (c.context != null) {
+    const ctx = el('span', c.context >= 80 ? 'ctx-line high' : 'ctx-line');
+    ctx.style.setProperty('--ctx', `${Math.min(100, c.context)}%`);
+    row.append(ctx);
+  }
   if (byState) {
     row.classList.add('by-state');
     row.style.setProperty('--project', projectColor(c.cwd));
@@ -794,6 +800,15 @@ function bar(c) {
   $('chat-bar').querySelector('.pill').textContent = LABEL[c.state] ?? c.state;
   $('chat-bar').querySelector('.folder').textContent = c.cwd;
   $('chat-bar').querySelector('.folder').title = c.cwd;
+  // Its context use, labeled: how much of Claude's context window the conversation takes.
+  const meter = $('chat-bar').querySelector('.ctx-meter');
+  meter.hidden = c.context == null;
+  if (c.context != null) {
+    meter.classList.toggle('high', c.context >= 80);
+    meter.querySelector('.ctx-fill').style.width = `${Math.min(100, c.context)}%`;
+    meter.querySelector('.ctx-pct').textContent = `${Math.round(c.context)}%`;
+    meter.title = `Context: ${Math.round(c.context)}% of Claude's context window used by this chat. Near full, Claude compacts the conversation (summarizes the start).`;
+  }
   const mode = views.get(c.id)?.mode;
   $('mode-chat').setAttribute('aria-pressed', String(mode === 'chat'));
   $('mode-terminal').setAttribute('aria-pressed', String(mode === 'terminal'));

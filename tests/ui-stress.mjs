@@ -660,6 +660,28 @@ try {
     return bad;
   });
 
+  await test("context use: a quiet line under each chat (orange from 80 %), a labeled meter for the open one; none without numbers (both looks)", async () => {
+    const bad = [];
+    await app.eval('localStorage.clear()');
+    await app.reload();
+    await sleep(1500);
+    const lines = await app.eval("[...document.querySelectorAll('#projects .chat')].map((r) => [r.dataset.id, r.querySelector('.ctx-line')?.className ?? null, r.title.includes('Context:')])");
+    const by = Object.fromEntries(lines.map(([id, cls, tip]) => [id, { cls, tip }]));
+    if (by['5c43bb28']?.cls !== null) bad.push('a chat without numbers has a line');
+    if (by.b2e1d1ce?.cls !== 'ctx-line high') bad.push('86 % is not marked high: ' + by.b2e1d1ce?.cls);
+    if (by.c3d2e2bf?.cls !== 'ctx-line') bad.push('12 % line: ' + by.c3d2e2bf?.cls);
+    if (!by.c3d2e2bf?.tip) bad.push('the row tooltip does not say its context use');
+    const meter = () => app.eval("(() => { const m = document.querySelector('#chat-bar .ctx-meter'); return m.hidden ? null : m.textContent + '|' + m.className; })()");
+    await app.click("[...document.querySelectorAll('#projects .chat')].find((c) => c.textContent.includes('Spell cooldown'))");
+    await sleep(800);
+    if ((await meter()) !== 'Context86%|ctx-meter high') bad.push('meter: ' + (await meter()));
+    for (const look of ['wow', 'default']) { await setLook(look); await sleep(300); bad.push(...(await fits()).map((p) => look + ': ' + p)); }
+    await app.click("[...document.querySelectorAll('#projects .chat')].find((c) => c.textContent.includes('Weekend trip'))");
+    await sleep(800);
+    if ((await meter()) !== null) bad.push('a meter for a chat without numbers: ' + (await meter()));
+    return bad;
+  });
+
   await test('middle-click on a chat or a project opens its folder', async () => {
     const bad = [];
     const opened = () => app.eval(`window.__fake.log.filter((l) => l[0] === 'open_link' && l[1]).map((l) => l[1])`);

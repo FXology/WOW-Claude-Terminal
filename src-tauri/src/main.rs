@@ -21,6 +21,26 @@ const PARENT_SESSION_VARS: [&str; 11] = [
     "CLAUDE_CODE_EXECPATH",
 ];
 
+/// Lets other apps open a chat here (the usage widget's "Open chats in WOW Claude Terminal"): the wow-claude-terminal: link
+/// scheme for this user, pointed at this exe, set at every start, so a moved or portable copy keeps working. Only the real
+/// app's: a test build would point the links at itself.
+fn register_link(app: &tauri::AppHandle) {
+    use std::os::windows::process::CommandExt;
+    if app.config().identifier != "com.fxology.wow-claude-terminal" {
+        return;
+    }
+    let Ok(exe) = std::env::current_exe() else { return };
+    let key = r"HKCU\Software\Classes\wow-claude-terminal";
+    let open = format!("\"{}\" \"%1\"", exe.display());
+    for args in [
+        vec!["add", key, "/ve", "/d", "URL:WOW Claude Terminal", "/f"],
+        vec!["add", key, "/v", "URL Protocol", "/d", "", "/f"],
+        vec!["add", &format!(r"{key}\shell\open\command"), "/ve", "/d", &open, "/f"],
+    ] {
+        let _ = std::process::Command::new("reg").args(&args).creation_flags(0x0800_0000).output();
+    }
+}
+
 /// Brings the window up, showing that chat if one is named.
 fn show_chat(app: &tauri::AppHandle, chat: Option<String>) {
     use tauri::{Emitter, Manager};
@@ -66,6 +86,7 @@ fn main() {
         // Toasts when a chat needs you or finishes (sent from the page); a click on one opens its chat.
         .plugin(tauri_plugin_notification::init())
         .setup(|app| {
+            register_link(app.handle());
             use tauri_plugin_notification::NotificationExt;
             let handle = app.handle().clone();
             app.notification().on_action(move |a| {

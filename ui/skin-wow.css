@@ -392,3 +392,11 @@
 [data-skin=wow] .usage-row.high .usage-bar > span { background: linear-gradient(#ff2233, #c4141e 45%, #4e080c); }
 [data-skin=wow] .usage-when.warn { color: var(--needs); }
 [data-skin=wow] .chat .rename { color: var(--amber-text); background: rgb(0 0 0 / .65); border-color: var(--gold); border-radius: 1px; text-shadow: none; }
+/* Context use, WoW: a faint parchment line on the plank; the meter in the bar in the UI font */
+[data-skin=wow] .ctx-line { left: 18px; right: 12px; bottom: 3px; background: rgb(0 0 0 / .4); }
+[data-skin=wow] .ctx-line::before { background: rgb(254 243 199 / .4); }
+[data-skin=wow] .ctx-line.high::before { background: var(--needs); }
+[data-skin=wow] .ctx-meter { color: rgb(203 178 135 / .9); text-shadow: 0 1px 0 #000; }
+[data-skin=wow] .ctx-label { font: 700 10px var(--font-ui); letter-spacing: .06em; text-transform: uppercase; }
+[data-skin=wow] .ctx-track { border-radius: 1px; background: rgb(0 0 0 / .6); box-shadow: 0 0 0 1px rgb(138 106 58 / .6); }
+[data-skin=wow] .ctx-fill { border-radius: 0; background: rgb(254 243 199 / .55); }

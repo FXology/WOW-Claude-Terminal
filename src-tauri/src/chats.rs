@@ -25,6 +25,9 @@ pub struct Chat {
     /// When a finished chat finished (its job file's updatedAt; still while it sits idle, even attached). Empty unless
     /// done, so a working chat's ticking clock doesn't redraw the list. Unread = finished after you last looked.
     pub done_at: String,
+    /// How full its context window is (0-100), as Claude Code's status line last saved it for its conversation; None if
+    /// no status line saves it.
+    pub context: Option<f64>,
 }
 
 /// A background chat's job file. shortcut: ~/.claude/jobs/<id>/state.json is internal to Claude Code (not a stable
@@ -107,6 +110,7 @@ fn parse(json: &str) -> Result<Vec<Chat>, String> {
                 session_id: r.session_id.unwrap_or_default(),
                 color: None,
                 done_at: String::new(),
+                context: None,
                 id,
             })
         })
@@ -117,18 +121,31 @@ fn parse(json: &str) -> Result<Vec<Chat>, String> {
 pub async fn list_chats() -> Result<Vec<Chat>, String> {
     tauri::async_runtime::spawn_blocking(|| {
         let mut chats = parse(&claude(None, &["agents", "--json", "--all"])?)?;
-        if let Some(config) = crate::transcript::config_dir() {
-            for chat in &mut chats {
-                if let Some(state) = job_state(&config, &chat.id) {
-                    chat.color = color_of(&state);
-                    chat.done_at = done_at(&state);
-                }
+        let contexts = std::env::var_os("LOCALAPPDATA").map(|d| Path::new(&d).join("ClaudeUsageWidget").join("context"));
+        let config = crate::transcript::config_dir();
+        for chat in &mut chats {
+            let state = config.as_deref().and_then(|c| job_state(c, &chat.id));
+            if let Some(state) = &state {
+                chat.color = color_of(state);
+                chat.done_at = done_at(state);
             }
+            // A resumed chat goes on in another conversation: its own first, then the one it started as.
+            let resumed = state.as_ref().and_then(|s| s["resumeSessionId"].as_str()).unwrap_or_default().to_string();
+            chat.context = contexts.as_deref().and_then(|dir| context_of(dir, &resumed).or_else(|| context_of(dir, &chat.session_id)));
         }
         Ok(chats)
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+/// A conversation's context use as the status line saves it (context/<session id>.json, used_percentage).
+fn context_of(dir: &Path, session: &str) -> Option<f64> {
+    if session.is_empty() || !session.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
+        return None;
+    }
+    let v: Value = serde_json::from_str(&std::fs::read_to_string(dir.join(format!("{session}.json"))).ok()?).ok()?;
+    v["used_percentage"].as_f64().map(|p| p.clamp(0.0, 100.0))
 }
 
 /// Starts a background chat in `cwd` with its first prompt.
@@ -195,10 +212,16 @@ fn write_colors(dir: &Path, colors: std::collections::BTreeMap<String, String>) 
 }
 
 /// The chat id in `wow-claude-terminal --chat <id>`.
+/// Or a link to one, wow-claude-terminal://chat/<id> (how the usage widget, or anything else, opens a chat here).
 pub fn chat_arg(args: &[String]) -> Option<String> {
-    let i = args.iter().position(|a| a == "--chat")?;
-    args.get(i + 1).filter(|id| plain(id)).cloned()
+    let id = match args.iter().position(|a| a == "--chat") {
+        Some(i) => args.get(i + 1)?.clone(),
+        None => args.iter().find_map(|a| a.strip_prefix(LINK).map(|rest| rest.trim_end_matches('/').to_string()))?,
+    };
+    plain(&id).then_some(id)
 }
+
+pub const LINK: &str = "wow-claude-terminal://chat/";
 
 /// `wow-claude-terminal --chat <id>` opens that chat on start.
 #[tauri::command]
@@ -229,7 +252,8 @@ mod tests {
                 cwd: "D:\\FAB".into(),
                 session_id: "68331bae-d2f5".into(),
                 color: None,
-                done_at: String::new()
+                done_at: String::new(),
+                context: None
             }
         );
         assert_eq!(chats[1].name, "");
@@ -266,6 +290,20 @@ mod tests {
         assert_eq!(chat_arg(&args(&["x.exe", "--chat", "98326817"])), Some("98326817".into()));
         assert_eq!(chat_arg(&args(&["x.exe", "--chat", "a b"])), None);
         assert_eq!(chat_arg(&args(&["x.exe", "--chat"])), None);
+        assert_eq!(chat_arg(&args(&["x.exe", "wow-claude-terminal://chat/98326817/"])), Some("98326817".into()), "a link");
+        assert_eq!(chat_arg(&args(&["x.exe", "wow-claude-terminal://chat/9832 & calc"])), None, "a link's id is plain or nothing");
+    }
+
+    #[test]
+    fn reads_a_chats_context_use() {
+        let dir = std::env::temp_dir().join(format!("wow-context-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("s-1.json"), r#"{"used_percentage":41.5,"updated_at":1}"#).unwrap();
+        assert_eq!(context_of(&dir, "s-1"), Some(41.5));
+        assert_eq!(context_of(&dir, "missing"), None);
+        assert_eq!(context_of(&dir, "../s-1"), None, "never outside the folder");
+        assert_eq!(context_of(&dir, ""), None);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
