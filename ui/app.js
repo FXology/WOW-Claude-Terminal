@@ -1155,6 +1155,8 @@ const REPO = 'https://github.com/FXology/WOW-Claude-Terminal';
 let poller = 0;
 function applySettings() {
   document.documentElement.dataset.motion = settings.motion;
+  document.documentElement.style.setProperty('--avatar', `${settings.avatar}px`);
+  document.documentElement.style.setProperty('--avatar-you', `url(wow/avatar-${settings.portrait}.webp)`);
   window.__TAURI__.webview?.getCurrentWebview().setZoom(settings.zoom / 100).catch(() => {});
   clearInterval(poller);
   poller = setInterval(() => { if (!document.hidden || settings.toasts) refresh(); }, settings.poll * 1000);

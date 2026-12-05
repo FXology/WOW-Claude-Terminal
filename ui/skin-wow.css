@@ -203,7 +203,7 @@
 }
 
 /* ---- Messages ---- */
-[data-skin=wow] .messages { padding: 0 72px; }
+[data-skin=wow] .messages { padding: 0 calc(var(--avatar, 42px) + 30px); } /* room for the portraits, sized in Settings */
 [data-skin=wow] .md h1, [data-skin=wow] .md h2, [data-skin=wow] .md h3, [data-skin=wow] .md h4 {
   font-family: var(--font-title); color: var(--gold); letter-spacing: .03em; text-shadow: 0 1px 2px #000;
 }
@@ -218,12 +218,12 @@
 }
 /* Portraits: yours beside your messages, Claude's (the orc, the widget's peon) where its reply starts */
 [data-skin=wow] .msg.user::after {
-  content: ""; position: absolute; right: -54px; bottom: -4px; width: 42px; height: 42px;
-  background: url(wow/avatar-you.webp) center / contain no-repeat;
+  content: ""; position: absolute; right: calc(-12px - var(--avatar, 42px)); bottom: -4px; width: var(--avatar, 42px); height: var(--avatar, 42px);
+  background: var(--avatar-you, url(wow/avatar-troll.webp)) center / contain no-repeat;
 }
 [data-skin=wow] :is(.msg.user, .msg.event) + .msg.assistant, [data-skin=wow] .messages > .msg.assistant:first-child { position: relative; }
 [data-skin=wow] :is(.msg.user, .msg.event) + .msg.assistant::before, [data-skin=wow] .messages > .msg.assistant:first-child::before {
-  content: ""; position: absolute; left: -56px; top: -6px; width: 42px; height: 42px;
+  content: ""; position: absolute; left: calc(-14px - var(--avatar, 42px)); top: -6px; width: var(--avatar, 42px); height: var(--avatar, 42px);
   background: url(wow/avatar-claude.webp) center / contain no-repeat;
 }
 [data-skin=wow] .tool-name { color: #e9c46a; }
@@ -400,3 +400,8 @@
 [data-skin=wow] .ctx-label { font: 700 10px var(--font-ui); letter-spacing: .06em; text-transform: uppercase; }
 [data-skin=wow] .ctx-track { border-radius: 1px; background: rgb(0 0 0 / .6); box-shadow: 0 0 0 1px rgb(138 106 58 / .6); }
 [data-skin=wow] .ctx-fill { border-radius: 0; background: rgb(254 243 199 / .55); }
+/* A narrow chat (small window, zoomed in): no room beside the messages for portraits */
+@container main (max-width: 440px) {
+  [data-skin=wow] .messages { padding: 0 10px; }
+  [data-skin=wow] .msg.user::after, [data-skin=wow] :is(.msg.user, .msg.event) + .msg.assistant::before, [data-skin=wow] .messages > .msg.assistant:first-child::before { display: none; }
+}

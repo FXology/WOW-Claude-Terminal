@@ -175,6 +175,8 @@ Esc clears it.
 |---|---|
 | Look | WoW or default; the window and taskbar icon follow it |
 | Zoom | 80–150 % of normal size (Ctrl+wheel zooms for now; this one is kept) |
+| Avatar size | The portraits beside the messages (WoW look): off, S, M, L, XL |
+| Your avatar | Horde (troll, orc shaman, hooded orc, Forsaken, blood elf) or the Alliance knight; Claude is the orc |
 | Animations | Like Windows (its *Animation effects*), or off: folding, the marks, the pickaxe |
 | Game sounds, Volume | The WoW look's sounds on or off, and how loud |
 | Sounds folder | Where the app looks for them, how many it found, and a button to open it |
@@ -228,7 +230,7 @@ selection or pastes.
 - **One window.** `wow-claude-terminal.exe --chat <id>` shows that chat in the window already open.
 - **⚔ The WoW look**, styled after the [warcraftcn/ui](https://warcraftcn.com) kit: hinged iron boards for the panels
   and each project, chats on wooden planks, a gold-filigree title bar per project with its emblem in an iron socket,
-  gilded tabs, Claude's questions in a quest panel, Warcraft III buttons, portraits (Claude's orc, your human), the
+  gilded tabs, Claude's questions in a quest panel, Warcraft III buttons, portraits (Claude's orc, yours from the Horde, picked and sized in Settings), the
   quest-giver "!" and "?", item-quality colors for status and class colors for projects. Message text stays in a plain
   font, to read.
 
@@ -298,6 +300,6 @@ along the way mixed in where they play: `$env:WOW_SOUNDS = "<an installed copy>\
 - In `ui/vendor`: [xterm.js](https://github.com/xtermjs/xterm.js) and its fit, unicode11 and webgl addons (MIT),
   [marked](https://github.com/markedjs/marked) (MIT) and [DOMPurify](https://github.com/cure53/DOMPurify) (Apache-2.0).
 - In `ui/wow`: frames, buttons, tabs, panels, parchment, portrait frames and hero portraits from
-  [warcraftcn/ui](https://github.com/TheOrcDev/warcraftcn-ui) (MIT; the two avatars combine its hero portraits with its
-  portrait frames), and the [Cinzel](https://github.com/NDISCOVER/Cinzel) font (SIL Open Font License), each with its
+  [warcraftcn/ui](https://github.com/TheOrcDev/warcraftcn-ui) (MIT; the avatars put its hero portraits in its
+  portrait frames, made by `scripts/make-avatars.py`), and the [Cinzel](https://github.com/NDISCOVER/Cinzel) font (SIL Open Font License), each with its
   license file. The project icons, marks and pickaxe are drawn in this repo. No Blizzard assets ship with the app.

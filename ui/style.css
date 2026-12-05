@@ -679,3 +679,9 @@ dialog.settings::backdrop { background: rgb(0 0 0 / .55); }
 .ctx-meter.high .ctx-pct { color: var(--needs); }
 @container main (max-width: 720px) { .ctx-label { display: none; } }
 @container main (max-width: 440px) { .ctx-meter { display: none; } }
+
+/* Your avatar in Settings: the portraits themselves to pick from (role/aria in the selectors: above both looks' segment rules) */
+.seg.portraits button[role=radio] { width: 36px; height: 36px; padding: 0; font-size: 0; background: transparent center / contain no-repeat; opacity: .55; box-shadow: none; }
+.seg.portraits button[role=radio]:hover { opacity: .9; }
+.seg.portraits button[role=radio][aria-checked=true] { opacity: 1; background: transparent center / contain no-repeat; box-shadow: 0 0 0 2px var(--primary); }
+[data-skin=wow] .seg.portraits button[role=radio][aria-checked=true] { box-shadow: 0 0 0 2px var(--gold); }

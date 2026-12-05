@@ -6,8 +6,12 @@ export const CHOICES = {
   motion: ['system', 'off'], // follow Windows' "Animation effects", or none
   enterKey: ['send', 'newline'], // what Enter does in the message box (Ctrl+Enter does the other)
   poll: [2, 4, 10, 30], // seconds between reads of the chat list
+  avatar: [0, 32, 42, 56, 72], // px of the portraits beside the messages (WoW look); 0 hides them
+  portrait: ['troll', 'shaman', 'hooded-orc', 'forsaken', 'blood-elf', 'alliance'], // yours, ui/wow/avatar-<name>.webp
 };
-const DEFAULTS = { zoom: 100, motion: 'system', enterKey: 'send', poll: 4, volume: 70, slash: true, extras: true, toasts: true };
+// What each portrait shows, for its button's name.
+export const PORTRAITS = { troll: 'Troll', shaman: 'Orc shaman', 'hooded-orc': 'Hooded orc', forsaken: 'Forsaken', 'blood-elf': 'Blood elf', alliance: 'Alliance knight' };
+const DEFAULTS = { zoom: 100, avatar: 42, portrait: 'troll', motion: 'system', enterKey: 'send', poll: 4, volume: 70, slash: true, extras: true, toasts: true };
 
 function read() {
   try { return JSON.parse(localStorage.getItem('settings')) ?? {}; } catch { return {}; }
@@ -63,6 +67,16 @@ export function openSettings(ctx) {
       };
       box.append(b);
     }
+    return box;
+  };
+  // The portraits to pick yours from, as pictures (their names for screen readers and on hover).
+  const portraits = () => {
+    const box = seg(CHOICES.portrait.map((p) => [p, PORTRAITS[p]]), settings.portrait, 'Your avatar', (v) => { settings.portrait = v; changed(); });
+    box.classList.add('portraits');
+    box.querySelectorAll('button').forEach((b, i) => {
+      b.style.backgroundImage = `url(wow/avatar-${CHOICES.portrait[i]}.webp)`;
+      b.title = PORTRAITS[CHOICES.portrait[i]];
+    });
     return box;
   };
   const toggle = (on, label, flip) => {
@@ -143,6 +157,9 @@ export function openSettings(ctx) {
     section('Appearance',
       row('Look', seg([['wow', '⚔ WoW'], ['default', 'Default']], ctx.skin, 'Look', (v) => ctx.setSkin(v))),
       row('Zoom', seg(CHOICES.zoom.map((z) => [z, `${z}%`]), settings.zoom, 'Zoom', (v) => { settings.zoom = v; changed(); })),
+      row('Avatar size', seg([[0, 'Off'], [32, 'S'], [42, 'M'], [56, 'L'], [72, 'XL']], settings.avatar, 'Avatar size', (v) => { settings.avatar = v; changed(); }),
+        'The portraits beside the messages, WoW look'),
+      row('Your avatar', portraits(), 'Horde, or the Alliance knight; Claude is the orc'),
       row('Animations', seg([['system', 'Like Windows'], ['off', 'Off']], settings.motion, 'Animations', (v) => { settings.motion = v; changed(); }),
         'Folding, the marks, the pickaxe')),
     section('Sounds',
