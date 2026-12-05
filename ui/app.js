@@ -68,6 +68,11 @@ function store(name, value) {
   try { localStorage.setItem(name, JSON.stringify(value)); } catch { /* not saved, still works */ }
 }
 const colors = stored('projectColors', {});
+// Kept here, and shared with the Claude usage widget, which reads them: a project has the same color in both.
+function saveColors() {
+  store('projectColors', colors);
+  invoke('share_colors', { colors }).catch(() => {});
+}
 // Colors picked from older palettes move to today's, and a project's color is no longer kept per look (it was, under
 // "wow|<folder>"): one pick for both looks, the WoW one winning.
 const OLD_DEFAULT = ['#e0a458', '#7fb5e8', '#8fd18f', '#d98fd9', '#e88383', '#7fd6cf', '#c9c97a', '#a59af0'];
@@ -77,6 +82,7 @@ for (const [k, hex] of Object.entries(colors).sort(([x], [y]) => x.startsWith('w
   const next = wow ? (hex in OLD_WOW ? PALETTES.wow[OLD_WOW[hex]] : hex) : OLD_DEFAULT.includes(hex) ? PALETTES.default[OLD_DEFAULT.indexOf(hex)] : hex;
   if (wow) { delete colors[k]; colors[k.slice(4)] = next; } else if (!(k in colors) || colors[k] !== next) colors[k] = next;
 }
+invoke('share_colors', { colors }).catch(() => {});
 const collapsed = new Set(stored('collapsed', []));
 // Project icons: 16×16 silhouettes drawn here, used as a mask so they take the project's color. Same in both looks.
 const svg = (d, rule = 'nonzero') =>
@@ -469,7 +475,7 @@ function project(key, group) {
   swatch.setAttribute('aria-label', `Change the color of ${folderName(group.cwd)}`);
   swatch.onclick = () => {
     colors[colorKey(group.cwd)] = palette()[(palette().indexOf(projectColor(group.cwd)) + 1) % palette().length];
-    store('projectColors', colors);
+    saveColors();
     render(true);
   };
   const name = el('button', 'project-name', folderName(group.cwd));
@@ -597,7 +603,7 @@ function projectMenu(key, cwd, x, y) {
       const s = el('button', hex === projectColor(cwd) ? 'menu-color current' : 'menu-color');
       s.style.setProperty('--chat', hex);
       s.title = s.ariaLabel = `Color ${hex}`;
-      s.onclick = () => { play('tick'); close(); colors[colorKey(cwd)] = hex; store('projectColors', colors); render(true); };
+      s.onclick = () => { play('tick'); close(); colors[colorKey(cwd)] = hex; saveColors(); render(true); };
       swatches.append(s);
     }
     const grid = el('div', 'menu-icons');
@@ -1097,7 +1103,7 @@ function resetLayout() {
   collapsed.clear();
   store('collapsed', []);
   for (const k of Object.keys(colors)) delete colors[k];
-  store('projectColors', colors);
+  saveColors();
   for (const k of Object.keys(icons)) delete icons[k];
   store('projectIcons', icons);
   render(true);

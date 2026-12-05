@@ -81,6 +81,7 @@ fn main() {
             chats::startup_chat,
             chats::chat_action,
             chats::usage,
+            chats::share_colors,
             pty::pty_open,
             pty::pty_write,
             pty::pty_resize,

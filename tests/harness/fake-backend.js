@@ -304,6 +304,8 @@
     usage: () => (fake.noUsage ? null : { updated_at: Math.floor(Date.now() / 1000) - 60, rate_limits: {
       five_hour: { used_percentage: 60, resets_at: Math.floor(Date.now() / 1000) + 3 * 3600 },
       seven_day: { used_percentage: 8, resets_at: Math.floor(Date.now() / 1000) + 3 * 86400 } } }),
+    // The project colors shared with the usage widget: kept in the log, not written.
+    share_colors: ({ colors }) => { fake.log.push(['share_colors', Object.keys(colors).length]); },
     // A toast: kept in the log, not shown.
     'plugin:notification|notify': ({ options }) => { fake.log.push(['toast', options.title, options.body, options.extra?.chat]); },
     // The Changes tab: a demo diff (a changed file, a new one, a binary one); outside a repo for the Home project.

@@ -172,6 +172,28 @@ pub fn usage() -> Option<Value> {
     serde_json::from_str(&text).ok()
 }
 
+/// The colors picked for projects here, by folder, saved beside usage.json for the usage widget, which reads them so a
+/// project has the same color in both. Only the real app's: a test build (another identifier) would put its demo picks
+/// over the real ones.
+#[tauri::command]
+pub fn share_colors(app: tauri::AppHandle, colors: std::collections::BTreeMap<String, String>) -> Result<(), String> {
+    if app.config().identifier != "com.fxology.wow-claude-terminal" {
+        return Ok(());
+    }
+    let dir = Path::new(&std::env::var_os("LOCALAPPDATA").ok_or("no LOCALAPPDATA")?).join("ClaudeUsageWidget");
+    write_colors(&dir, colors)
+}
+
+fn write_colors(dir: &Path, colors: std::collections::BTreeMap<String, String>) -> Result<(), String> {
+    let hex = |c: &str| c.len() == 7 && c.starts_with('#') && c[1..].chars().all(|ch| ch.is_ascii_hexdigit());
+    let kept: std::collections::BTreeMap<_, _> = colors.into_iter().filter(|(_, c)| hex(c)).collect();
+    std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    // Written whole, then renamed over the old one: the widget never reads half a file.
+    let tmp = dir.join(format!("project-colors.json.{}.tmp", std::process::id()));
+    std::fs::write(&tmp, serde_json::to_string(&kept).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+    std::fs::rename(&tmp, dir.join("project-colors.json")).map_err(|e| e.to_string())
+}
+
 /// The chat id in `wow-claude-terminal --chat <id>`.
 pub fn chat_arg(args: &[String]) -> Option<String> {
     let i = args.iter().position(|a| a == "--chat")?;
@@ -227,6 +249,15 @@ mod tests {
         assert!(job_state(&config, "../abc123").is_none(), "a chat id never walks out of the jobs folder");
         assert!(job_state(&config, "missing").is_none());
         std::fs::remove_dir_all(&config).unwrap();
+    }
+
+    #[test]
+    fn shares_only_real_colors() {
+        let dir = std::env::temp_dir().join(format!("wow-colors-{}", std::process::id()));
+        let colors = [("d:\\a".to_string(), "#ff6a1a".to_string()), ("d:\\b".to_string(), "url(x)".to_string())].into_iter().collect();
+        write_colors(&dir, colors).unwrap();
+        assert_eq!(std::fs::read_to_string(dir.join("project-colors.json")).unwrap(), r##"{"d:\\a":"#ff6a1a"}"##);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

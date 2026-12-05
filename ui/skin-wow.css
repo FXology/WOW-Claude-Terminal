@@ -385,7 +385,9 @@
 [data-skin=wow] .usage-pct { color: #fff6dc; }
 [data-skin=wow] .usage-when { color: rgb(203 178 135 / .85); }
 [data-skin=wow] .usage-bar { height: 6px; border-radius: 1px; background: linear-gradient(#0b0705, #1a110a); box-shadow: 0 0 0 1px rgb(138 106 58 / .7), inset 0 1px 2px #000; }
-[data-skin=wow] .usage-bar > span { border-radius: 0; background: linear-gradient(#5dff4a, #1eb300); box-shadow: inset 0 1px 0 rgb(255 255 255 / .35); }
-[data-skin=wow] .usage-row.mid .usage-bar > span { background: linear-gradient(#ffb04a, #d86a00); }
-[data-skin=wow] .usage-row.high .usage-bar > span { background: linear-gradient(#ff6a5a, #c4141e); }
+/* Shaded exactly as the usage widget's Warcraft bars: its color x1.7 on top, the color at 45 %, x0.4 below, a bright
+   leading edge (tests/colors.test.mjs checks the two match) */
+[data-skin=wow] .usage-bar > span { border-radius: 0; background: linear-gradient(#33ff00, #1eb300 45%, #0c4700); box-shadow: inset -1px 0 0 rgb(255 255 255 / .6); }
+[data-skin=wow] .usage-row.mid .usage-bar > span { background: linear-gradient(#ffb400, #d86a00 45%, #562a00); }
+[data-skin=wow] .usage-row.high .usage-bar > span { background: linear-gradient(#ff2233, #c4141e 45%, #4e080c); }
 [data-skin=wow] .usage-when.warn { color: var(--needs); }

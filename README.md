@@ -81,6 +81,10 @@ used, a bar (green, orange past 60 %, red past 85 %) and when it resets, or, in 
 so far. Claude Code gives the limits only to a status line, so they show once a status line saves them to
 `%LOCALAPPDATA%\ClaudeUsageWidget\usage.json`, as the widget's `statusline.js` does; with none, the panel stays hidden.
 
+The app and the widget look the same: the same project colors (the colors you pick here are saved beside `usage.json`,
+and the widget uses them), state colors, and usage colors and thresholds, in both looks. `tests/colors.test.mjs` checks
+it against the widget's source.
+
 ### Claude's status, around the prompt
 
 What Claude's console shows around its prompt is here too, placed the way the Claude desktop app's Code tab places it:
@@ -237,6 +241,7 @@ node tests/menu.test.mjs
 node tests/paths.test.mjs
 node tests/changes.test.mjs
 node tests/usage.test.mjs
+node tests/colors.test.mjs   # the same colors as the usage widget (reads its source beside this repo)
 ```
 
 **Icons.** `ui/icons/wow.svg` and `default.svg` are the two looks' icons; the window and taskbar show the current
