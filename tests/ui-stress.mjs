@@ -620,6 +620,46 @@ try {
     return bad;
   });
 
+  await test('rename a chat: right-click, its name all selected in a text box, Enter renames it in Claude Code, Esc keeps it; the open chat stays (both looks)', async () => {
+    const bad = [];
+    await app.eval('localStorage.clear()');
+    await app.reload();
+    await sleep(1200);
+    await app.click("[...document.querySelectorAll('#projects .chat')].find((c) => c.textContent.includes('Water caustics'))"); // the chat on screen
+    await sleep(1200);
+    const row = (id) => "document.querySelector('#projects .chat[data-id=\"" + id + "\"]')";
+    const menuItem = (label) => "[...document.querySelectorAll('.menu button')].find((b) => b.textContent === '" + label + "')";
+    for (const look of ['wow', 'default']) {
+      await setLook(look);
+      await sleep(300);
+      await app.mouse(...(await app.at(row('c3d2e2bf'))), 'right'); // Save files load slowly
+      await sleep(400);
+      if (look === 'default') await sleep(4500); // the list read again while the menu is open: the menu's copy of the chat is old
+      await app.click(menuItem('Rename…'));
+      await sleep(300);
+      const box = await app.eval("(() => { const b = document.activeElement; return b?.classList.contains('rename') ? [b.value, b.selectionStart, b.selectionEnd] : null; })()");
+      if (!box) { bad.push(look + ': no text box focused'); continue; }
+      if (box[1] !== 0 || box[2] !== box[0].length) bad.push(look + ': the name is not all selected ' + JSON.stringify(box));
+      bad.push(...(await fits()).map((p) => look + ' (renaming): ' + p));
+      if (look === 'wow') { // Esc keeps the name
+        await app.key('Escape');
+        await sleep(300);
+        if ((await app.eval(row('c3d2e2bf') + ".querySelector('.chat-name').textContent")) !== box[0]) bad.push('Esc: the name changed');
+        continue;
+      }
+      await app.type('Save loading, 9 s to 0.8 s');
+      await app.key('Enter');
+      await sleep(300);
+      if ((await app.eval(row('c3d2e2bf') + ".querySelector('.chat-name').textContent")) !== 'Save loading, 9 s to 0.8 s') bad.push('not shown at once');
+    }
+    await sleep(3500); // Claude Code takes /rename; the list is read again
+    const log = await app.eval("window.__fake.log.filter((l) => l[0] === 'rename').map((l) => l.slice(1).join('|'))");
+    if (log.join(' / ') !== 'c3d2e2bf|Save loading, 9 s to 0.8 s') bad.push('renamed in Claude Code: ' + JSON.stringify(log));
+    if ((await app.eval(row('c3d2e2bf') + ".querySelector('.chat-name').textContent")) !== 'Save loading, 9 s to 0.8 s') bad.push('the new name did not hold');
+    if ((await app.eval("document.querySelector('#chat-bar .name').textContent")) !== 'Water caustics') bad.push('the open chat changed');
+    return bad;
+  });
+
   await test('middle-click on a chat or a project opens its folder', async () => {
     const bad = [];
     const opened = () => app.eval(`window.__fake.log.filter((l) => l[0] === 'open_link' && l[1]).map((l) => l[1])`);

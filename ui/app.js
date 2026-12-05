@@ -319,6 +319,7 @@ async function load() {
   try {
     const before = new Map(chats.map((c) => [c.id, c.state]));
     chats = await invoke('list_chats');
+    applyRenames();
     toast(before);
     if (!seen) { seen = {}; chats.forEach(markSeen); } // first run: nothing is "new"
     const open = chats.find((c) => c.id === current);
@@ -337,7 +338,7 @@ function refresh() {
 }
 
 function render(force = false) {
-  if (drag?.moved || rolling) return; // mid-drag or mid-roll: the rows stay put; the drop or landing redraws
+  if (drag?.moved || rolling || renaming) return; // mid-drag, mid-roll or mid-rename: the rows stay put; the end redraws
   const sig = JSON.stringify([chats, current, draft?.cwd, query, listView, [...marked], [...views].map(([id, v]) => id + v.mode + !!v.term?.open)]);
   if (!force && sig === shownSig) return;
   shownSig = sig;
@@ -633,6 +634,7 @@ function projectMenu(key, cwd, x, y) {
 // Right-click on a chat: its folder, stop it, remove it from the list (the conversation is kept either way).
 function chatMenu(c, x, y) {
   popup(x, y, (menu, item, close) => {
+  item('Rename…', () => { close(); startRename(c); });
   item('Open folder', () => { close(); invoke('open_link', { target: c.cwd, cwd: '', reveal: false }).catch((e) => say(String(e), true)); }, false, 'openFolder');
   // The chat's color is Claude's own (/color): set it there, so Claude's terminal and this app agree.
   const swatches = el('div', 'menu-colors');
@@ -672,16 +674,70 @@ function chatMenu(c, x, y) {
 }
 
 // Types /color <name> into the chat (opening it if it isn't): Claude records it, the list picks it up.
+// One of Claude Code's own commands typed into a chat (/color, /rename), in turn with the messages going in.
+function slashCommand(c, line) {
+  const v = viewFor(c);
+  v.sending = (v.sending ?? Promise.resolve()).catch(() => {}).then(async () => {
+    const t = v.term?.open ? v.term : reattach(v);
+    await t.ready;
+    await clearPrompt(t, v);
+    await write(t, line); // typed, not pasted: a pasted line is text, not a command
+    await sleep(200);
+    await write(t, '\r');
+  });
+  return v.sending;
+}
+
 async function setChatColor(c, name) {
-  if (!views.has(c.id)) show(c);
-  const t = views.get(c.id).term;
-  await t.ready;
-  await clearPrompt(t, views.get(c.id));
-  await write(t, `/color ${name}`); // typed, not pasted: a pasted line is text, not a command
-  await sleep(200);
-  await write(t, '\r');
+  await slashCommand(c, `/color ${name}`);
   say(`${chatName(c)}: ${name}`);
   setTimeout(() => refresh(), 1500);
+}
+
+// Renaming a chat in the list: its name becomes a text box, all of it selected; Enter (or clicking away) renames it in
+// Claude Code (its own /rename), Esc keeps the name. The new name shows at once and holds until Claude Code reports it.
+let renaming = null; // the chat being renamed: the list isn't redrawn under its text box
+const renamed = new Map(); // chat id -> { name, at }
+// The new names on the list as read, until Claude Code reports them (or a minute passes: then what it reports).
+function applyRenames() {
+  for (const c of chats) {
+    const r = renamed.get(c.id);
+    if (!r) continue;
+    if (c.name === r.name || Date.now() - r.at > 60_000) renamed.delete(c.id);
+    else c.name = r.name;
+  }
+}
+function startRename(c) {
+  const name = document.querySelector(`#projects .chat[data-id="${c.id}"] .chat-name`);
+  if (!name) return;
+  renaming = c.id;
+  const box = el('input', 'rename');
+  Object.assign(box, { value: chatName(c), maxLength: 120, spellcheck: false });
+  box.setAttribute('aria-label', `New name for ${chatName(c)}`);
+  name.replaceWith(box);
+  box.focus();
+  box.select();
+  let done = false;
+  const finish = (save) => {
+    if (done) return;
+    done = true;
+    renaming = null;
+    const next = box.value.replace(/\s+/g, ' ').trim();
+    if (save && next && next !== chatName(c)) {
+      renamed.set(c.id, { name: next, at: Date.now() });
+      applyRenames(); // on the list as it is now (the menu's copy of the chat may be from an older read)
+      play('tick');
+      slashCommand(c, `/rename ${next}`).then(() => { say(`Renamed: ${next}`); setTimeout(() => refresh(), 1500); }, (e) => say(String(e), true));
+    }
+    render(true);
+  };
+  box.addEventListener('keydown', (e) => {
+    e.stopPropagation(); // the list's own keys (search, arrows) stay out of it
+    if (e.key === 'Enter') { e.preventDefault(); finish(true); }
+    if (e.key === 'Escape') { e.preventDefault(); finish(false); }
+  });
+  box.addEventListener('blur', () => finish(true));
+  for (const type of ['click', 'pointerdown', 'dblclick', 'auxclick']) box.addEventListener(type, (e) => e.stopPropagation()); // not opening or dragging the chat
 }
 
 async function newChatAnywhere() {
@@ -744,12 +800,13 @@ function bar(c) {
   $('mode-changes').setAttribute('aria-pressed', String(mode === 'changes'));
 }
 
-function show(c) {
-  current = c.id;
-  if (seen) markSeen(c);
+// A chat's view (its chat and its hidden terminal), made the first time it's needed, shown or not: a rename or a color
+// typed into a chat in the background doesn't switch to it.
+function viewFor(c) {
   let v = views.get(c.id);
   if (!v) {
     const box = el('div', 'view');
+    box.hidden = c.id !== current;
     $('terms').append(box);
     v = { id: c.id, box, chat: null, term: null, mode: 'chat' };
     v.chat = chatView(c, {
@@ -769,6 +826,13 @@ function show(c) {
     // Attached from the start, out of sight: the message box and the answer buttons type into it.
     v.term = attach(c, v);
   }
+  return v;
+}
+
+function show(c) {
+  current = c.id;
+  if (seen) markSeen(c);
+  const v = viewFor(c);
   for (const [id, other] of views) other.box.hidden = id !== c.id;
   $('empty').hidden = true;
   setMode(v.mode);

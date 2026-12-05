@@ -391,3 +391,4 @@
 [data-skin=wow] .usage-row.mid .usage-bar > span { background: linear-gradient(#ffb400, #d86a00 45%, #562a00); }
 [data-skin=wow] .usage-row.high .usage-bar > span { background: linear-gradient(#ff2233, #c4141e 45%, #4e080c); }
 [data-skin=wow] .usage-when.warn { color: var(--needs); }
+[data-skin=wow] .chat .rename { color: var(--amber-text); background: rgb(0 0 0 / .65); border-color: var(--gold); border-radius: 1px; text-shadow: none; }

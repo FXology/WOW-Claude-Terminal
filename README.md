@@ -199,8 +199,9 @@ selection or pastes.
 - **The Terminal tab** is `claude attach` in true color, as in Windows Terminal, for anything the chat view doesn't do.
 - **Chat colors.** A chat's `/color` shows on its name, title and message box; set it from the right-click menu.
 - **Middle-click** a chat or a project to open its folder in Explorer.
-- **Right-click a chat** to open its folder, set its color, mark it unread or read, close it here, stop it, or remove
-  it from the list (two clicks; the conversation is kept).
+- **Right-click a chat** to rename it (its name turns into a text box, all selected: Enter renames it in Claude Code
+  with its own `/rename`, Esc keeps it), open its folder, set its color, mark it unread or read, close it here, stop
+  it, or remove it from the list (two clicks; the conversation is kept).
 - **New chats.** **+ New chat** picks any folder; `+` on a project starts one there. (Claude only starts chats in
   folders you've trusted once in Claude Code.)
 - **One window.** `wow-claude-terminal.exe --chat <id>` shows that chat in the window already open.

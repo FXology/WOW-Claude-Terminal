@@ -205,6 +205,7 @@
     if (text.startsWith('/')) {
       const [cmd, ...rest] = text.split(/\s+/);
       if (cmd === '/color' && COLORS.includes(rest[0])) c.color = rest[0];
+      if (cmd === '/rename' && rest.length) { c.name = rest.join(' '); fake.log.push(['rename', c.id, c.name]); }
       transcript(c.id).push({ role: 'user', time: at(), blocks: [{ type: 'text', text: `<command-name>${cmd}</command-name>\n<command-message>${cmd.slice(1)}</command-message>\n<command-args>${rest.join(' ')}</command-args>` }] });
       return draw(t);
     }

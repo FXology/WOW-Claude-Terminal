@@ -663,3 +663,6 @@ dialog.settings::backdrop { background: rgb(0 0 0 / .55); }
 .usage-row.mid .usage-bar > span { background: var(--needs); }
 .usage-row.high .usage-bar > span { background: var(--failed); }
 @container sidebar (max-width: 200px) { .usage-row { grid-template-columns: 16px minmax(24px, 1fr) 32px; } .usage-when { display: none; } }
+
+/* Renaming a chat: its name as a text box in the row, the same size, its text selected */
+.chat .rename { flex: 1; min-width: 0; margin: -2px 0; padding: 1px 6px; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--working); border-radius: 4px; outline: none; }
