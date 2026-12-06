@@ -254,6 +254,7 @@ function applySkin(next) {
   skin = next;
   store('skin', skin);
   document.documentElement.dataset.skin = skin;
+  if (document.documentElement.dataset.clip) requestAnimationFrame(() => clipChats()); // the look's own frame edge and corners
   windowIcon(skin);
   $('skin').setAttribute('aria-pressed', String(skin === 'wow'));
   for (const v of views.values()) if (v.term) v.term.term.options.theme = TERMINAL_THEMES[skin];
@@ -1175,7 +1176,7 @@ function applySettings() {
 // The window as a floating widget (Settings → Window): no title bar, on top of other windows, see-through around the
 // frames, dragged by them, sized from its corner. Each frame keeps its own size and place (the normal window's comes
 // back as it was), saved as they change. Started in the normal one, the window opens as it always has.
-const WIDGET = { width: 900, height: 620, min: [600, 380], minAlone: [380, 320] };
+const WIDGET = { width: 900, height: 620, min: [600, 380] };
 let frame = null; // the frame the window is in now
 let saveBoundsTimer = 0;
 async function saveBounds(w, which) {
@@ -1208,7 +1209,7 @@ async function applyFrame(next) {
     await w.setDecorations(!widget);
     await w.setShadow(!widget);
     await w.setAlwaysOnTop(widget);
-    await w.setMinSize(new dpi.LogicalSize(...(widget ? (chatsCollapsed ? WIDGET.minAlone : WIDGET.min) : [700, 400])));
+    await w.setMinSize(new dpi.LogicalSize(...(widget ? WIDGET.min : [700, 400])));
     const b = stored(`bounds:${next}`, null);
     if (b?.w) {
       await w.setSize(new dpi.PhysicalSize(b.w, b.h));
@@ -1218,46 +1219,58 @@ async function applyFrame(next) {
       await w.center();
     }
     if (b?.max) await w.maximize();
+    // Folded the old way (the window made narrower by the panel's width): given that width back, once.
+    const shift = stored('chatsShift', 0);
+    if (shift) {
+      localStorage.removeItem('chatsShift');
+      if (widget && chatsCollapsed) {
+        const [p, s] = [await w.outerPosition(), await w.innerSize()];
+        await w.setPosition(new dpi.PhysicalPosition(p.x - shift, p.y));
+        await w.setSize(new dpi.PhysicalSize(s.width + shift, s.height));
+      }
+    }
   } catch (e) { say(`The window couldn't change: ${e}`, true); }
+  clipChats();
 }
-// The widget's chats panel folded away (the arrow on the chat's left edge), for when one chat is all you need: the
-// window gets as much narrower, the chat staying where it is on the screen; unfolding gives the width back.
+// The widget's chats panel folded away (the arrow on the chat's left edge), for when one chat is all you need. The
+// window keeps its size and place: the panel's part of it is clipped out (see-through, clicks go through), so the chat
+// never moves, resizes or flickers.
 let chatsCollapsed = stored('chatsCollapsed', false);
 function showChatsToggle() {
   const t = $('chats-toggle');
   t.textContent = chatsCollapsed ? '›' : '‹';
-  t.title = chatsCollapsed ? 'Show the chats panel' : 'Hide the chats panel: just this chat, a narrower widget';
+  t.title = chatsCollapsed ? 'Show the chats panel' : 'Hide the chats panel: just this chat';
   t.setAttribute('aria-label', chatsCollapsed ? 'Show the chats panel' : 'Hide the chats panel');
   t.setAttribute('aria-expanded', String(!chatsCollapsed));
 }
-async function toggleChats() {
-  const win = window.__TAURI__.window;
-  const w = win?.getCurrentWindow();
-  const dpi = window.__TAURI__.dpi ?? win;
-  const next = !chatsCollapsed;
-  // Physical pixels: the panel and its edge as wide as they are on screen (zoom and display scale included).
-  const shift = next ? Math.round(($('sidebar').getBoundingClientRect().width) * devicePixelRatio) : stored('chatsShift', 0);
+// The window shown from the chat's frame (and its shadow) rightwards while the panel is folded in the widget; whole
+// otherwise. Again when the window or the page changes size (zoom too) or the look changes.
+async function clipChats() {
+  const root = document.documentElement;
+  const on = root.dataset.frame === 'widget' && root.dataset.chats === 'collapsed';
+  const invoke = window.__TAURI__.core?.invoke;
+  if (!invoke) return;
+  const m = document.querySelector('main').getBoundingClientRect();
+  const inset = parseFloat(getComputedStyle(root).getPropertyValue('--inset')) || 0;
+  const left = Math.max(0, Math.floor((Math.min(m.left - inset, $('chats-toggle').getBoundingClientRect().left)) * devicePixelRatio));
+  const radius = root.dataset.skin === 'wow' ? 0 : Math.round(10 * devicePixelRatio); // the plain card's corners
   try {
-    const [p, s] = w ? [await w.outerPosition(), await w.innerSize()] : [];
-    if (next) {
-      chatsCollapsed = true;
-      document.documentElement.dataset.chats = 'collapsed';
-      store('chatsShift', shift);
-      if (w) {
-        await w.setMinSize(new dpi.LogicalSize(...WIDGET.minAlone));
-        await w.setPosition(new dpi.PhysicalPosition(p.x + shift, p.y));
-        await w.setSize(new dpi.PhysicalSize(s.width - shift, s.height));
-      }
-    } else {
-      if (w) {
-        await w.setPosition(new dpi.PhysicalPosition(p.x - shift, p.y));
-        await w.setSize(new dpi.PhysicalSize(s.width + shift, s.height));
-        await w.setMinSize(new dpi.LogicalSize(...WIDGET.min));
-      }
-      chatsCollapsed = false;
-      delete document.documentElement.dataset.chats;
-    }
-  } catch (e) { say(`The window couldn't change: ${e}`, true); }
+    const box = await invoke('clip_window', { left: on ? left : null, height: Math.round(innerHeight * devicePixelRatio), radius });
+    if (box) root.dataset.clip = box.join(','); else delete root.dataset.clip;
+  } catch (e) { say(`The window couldn't fold: ${e}`, true); }
+}
+addEventListener('resize', () => { if (document.documentElement.dataset.clip) clipChats(); });
+async function toggleChats() {
+  const root = document.documentElement;
+  chatsCollapsed = !chatsCollapsed;
+  if (chatsCollapsed) {
+    root.dataset.chats = 'collapsed'; // the panel hidden in its place: nothing else moves
+    await clipChats();
+  } else {
+    delete root.dataset.chats;
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))); // drawn before it's shown
+    await clipChats();
+  }
   store('chatsCollapsed', chatsCollapsed);
   showChatsToggle();
   play('tick');

@@ -75,6 +75,31 @@ fn set_taskbar_icon(window: tauri::WebviewWindow, rgba: Vec<u8>, size: i32) -> R
     Ok(())
 }
 
+/// The floating widget with its chats panel folded away: only the window's part from `left` (physical pixels from its
+/// left edge) rightwards is there; the panel's part is clipped out, not drawn, and clicks go through it to what's under
+/// it. So folding and unfolding never move or resize the window, and the chat in it doesn't stir. Corners rounded by
+/// `radius` (the plain look's card), its foot at `height`. `None`: the whole window again. The box now shown, if any.
+#[tauri::command]
+fn clip_window(window: tauri::WebviewWindow, left: Option<i32>, height: i32, radius: i32) -> Result<Option<[i32; 4]>, String> {
+    use windows::Win32::Foundation::RECT;
+    use windows::Win32::Graphics::Gdi::{CreateRoundRectRgn, GetWindowRgnBox, SetWindowRgn};
+    let hwnd = window.hwnd().map_err(|e| e.to_string())?;
+    unsafe {
+        let Some(left) = left else {
+            SetWindowRgn(hwnd, None, true);
+            return Ok(None);
+        };
+        // Its right edge far out: the window can be made wider (its grip) and still shows whole.
+        let corner = 2 * radius.max(0) + 1;
+        if SetWindowRgn(hwnd, Some(CreateRoundRectRgn(left, 0, 32_000, height + 1, corner, corner)), true) == 0 {
+            return Err("couldn't fold the window".into());
+        }
+        let mut shown = RECT::default();
+        GetWindowRgnBox(hwnd, &mut shown);
+        Ok(Some([shown.left, shown.top, shown.right, shown.bottom]))
+    }
+}
+
 fn main() {
     for var in PARENT_SESSION_VARS {
         std::env::remove_var(var);
@@ -115,6 +140,7 @@ fn main() {
             links::pick_folder,
             changes::git_changes,
             set_taskbar_icon,
+            clip_window,
         ])
         .run(tauri::generate_context!())
         .expect("couldn't start the window");

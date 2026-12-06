@@ -1020,50 +1020,52 @@ try {
     return bad;
   });
 
-  await test('widget: the arrow on the chat\'s left edge folds the chats panel away, the window that much narrower and the chat where it was; kept after a restart; back again (both looks)', async () => {
+  await test('widget: the arrow on the chat\'s left edge folds the chats panel away: the window keeps its size and place, the chat doesn\'t move or resize, the panel\'s part is clipped out; kept after a restart; back again (both looks)', async () => {
     const bad = [];
     await app.eval("localStorage.clear(); localStorage.setItem('settings', JSON.stringify({ frame: 'widget' })); localStorage.setItem('bounds:widget', JSON.stringify({ x: 160, y: 110, w: 1000, h: 640 }))");
     await app.reload();
     await sleep(1800);
-    // Where the chat is on the screen (physical px), the window, the panel.
+    // The window, the chat on the screen (physical px), the panel, the arrow, the clip.
     const at = () => app.eval(`(async () => {
       const w = window.__TAURI__.window.getCurrentWindow();
       const [p, s] = [await w.outerPosition(), await w.innerSize()];
       const m = document.querySelector('main').getBoundingClientRect(), t = document.getElementById('chats-toggle').getBoundingClientRect();
-      return { x: p.x, w: s.width, mainX: Math.round(p.x + m.left * devicePixelRatio), mainW: Math.round(m.width * devicePixelRatio),
-        panel: document.getElementById('sidebar').getBoundingClientRect().width, toggle: t.width > 0, onEdge: Math.abs(t.left - m.left) < 20 && Math.abs((t.top + t.bottom) / 2 - (m.top + m.bottom) / 2) < 30,
-        label: document.getElementById('chats-toggle').getAttribute('aria-label') };
+      return { x: p.x, y: p.y, w: s.width, h: s.height, mainX: Math.round(p.x + m.left * devicePixelRatio), mainW: Math.round(m.width * devicePixelRatio), mainL: Math.round(m.left * devicePixelRatio),
+        panel: getComputedStyle(document.getElementById('sidebar')).visibility, toggle: t.width > 0, onEdge: Math.abs(t.left - m.left) < 20 && Math.abs((t.top + t.bottom) / 2 - (m.top + m.bottom) / 2) < 30,
+        label: document.getElementById('chats-toggle').getAttribute('aria-label'), clip: document.documentElement.dataset.clip ?? '' };
     })()`);
     for (const skin of ['wow', 'default']) {
       await setLook(skin);
-      await sleep(400);
+      await sleep(500);
       const open = await at();
       if (!open.toggle || !open.onEdge) bad.push(`${skin}: no arrow in the middle of the chat's left edge: ${JSON.stringify(open)}`);
+      if (open.clip) bad.push(`${skin}: clipped while open: ${open.clip}`);
       await app.click("document.getElementById('chats-toggle')");
-      await sleep(900);
+      await sleep(700);
       const folded = await at();
-      if (folded.panel !== 0) bad.push(`${skin}: the chats panel still shows`);
-      if (Math.abs(folded.mainX - open.mainX) > 3) bad.push(`${skin}: the chat moved on screen: ${open.mainX} → ${folded.mainX}`);
-      if (Math.abs(folded.mainW - open.mainW) > 3) bad.push(`${skin}: the chat changed width: ${open.mainW} → ${folded.mainW}`);
-      if (folded.w >= open.w - 100) bad.push(`${skin}: the window isn't narrower: ${open.w} → ${folded.w}`);
+      if (folded.panel !== 'hidden') bad.push(`${skin}: the chats panel still shows`);
+      if (folded.x !== open.x || folded.y !== open.y || folded.w !== open.w || folded.h !== open.h) bad.push(`${skin}: the window moved or resized: ${JSON.stringify([open, folded])}`);
+      if (folded.mainX !== open.mainX || folded.mainW !== open.mainW) bad.push(`${skin}: the chat moved or resized: ${open.mainX}+${open.mainW} → ${folded.mainX}+${folded.mainW}`);
+      const left = Number(folded.clip.split(',')[0]);
+      if (!folded.clip || left > folded.mainL || left < folded.mainL - 40) bad.push(`${skin}: the panel's part isn't clipped out at the chat's edge (${folded.mainL}): ${folded.clip}`);
       if (!folded.toggle || !/show/i.test(folded.label)) bad.push(`${skin}: no arrow to unfold it: ${JSON.stringify(folded)}`);
       bad.push(...(await fits()).map((x) => `${skin} folded: ${x}`));
       await app.reload();
       await sleep(1800);
       const again = await at();
-      if (again.panel !== 0 || Math.abs(again.w - folded.w) > 3) bad.push(`${skin}: not kept after a restart: ${JSON.stringify(again)}`);
+      if (again.panel !== 'hidden' || !again.clip || again.w !== open.w || again.mainX !== open.mainX) bad.push(`${skin}: not kept after a restart: ${JSON.stringify(again)}`);
       await app.click("document.getElementById('chats-toggle')");
-      await sleep(900);
+      await sleep(700);
       const back = await at();
-      if (back.panel < 100 || Math.abs(back.w - open.w) > 3 || Math.abs(back.x - open.x) > 3) bad.push(`${skin}: unfolding didn't give the width back: ${JSON.stringify(open)} → ${JSON.stringify(back)}`);
+      if (back.panel !== 'visible' || back.clip || back.w !== open.w || back.x !== open.x || back.mainX !== open.mainX) bad.push(`${skin}: not back as it was: ${JSON.stringify([open, back])}`);
     }
-    // The normal window: no arrow, the panel always there.
+    // The normal window: no arrow, the panel always there, nothing clipped.
     await openSettings();
     await app.click("document.querySelector('dialog.settings [aria-label=\"Window: Normal\"]')");
     await sleep(900);
     await closeSettings();
     const normal = await at();
-    if (normal.toggle || normal.panel < 100) bad.push(`normal window: arrow ${normal.toggle}, panel ${normal.panel}`);
+    if (normal.toggle || normal.panel !== 'visible' || normal.clip) bad.push(`normal window: ${JSON.stringify(normal)}`);
     return bad;
   });
 

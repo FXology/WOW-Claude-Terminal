@@ -749,7 +749,6 @@ dialog.settings::backdrop { background: rgb(0 0 0 / .55); }
 [data-frame=widget][data-shadow][data-skin=wow] body::before { left: var(--inset); width: var(--sidebar-col); }
 [data-frame=widget][data-shadow][data-skin=wow] body::after { left: calc(var(--inset) + var(--sidebar-col)); right: var(--inset); }
 [data-frame=widget][data-shadow][data-skin=wow][data-chats=collapsed] body::before { display: none; }
-[data-frame=widget][data-shadow][data-skin=wow][data-chats=collapsed] body::after { left: var(--inset); }
 [data-frame=widget] #sidebar-resize { left: calc(var(--inset) + var(--sidebar-col) - 4px); top: var(--inset); bottom: var(--inset); }
 [data-frame=widget] #win-controls { top: calc(var(--inset) + 2px); right: calc(var(--inset) + 8px); }
 [data-frame=widget] #win-grip { right: calc(var(--inset) + 2px); bottom: calc(var(--inset) + 2px); }
@@ -763,9 +762,8 @@ dialog.settings::backdrop { background: rgb(0 0 0 / .55); }
   box-shadow: 0 0 0 1px var(--line); opacity: .75;
 }
 [data-frame=widget] #chats-toggle:hover, [data-frame=widget] #chats-toggle:focus-visible { opacity: 1; color: var(--text); }
-[data-frame=widget][data-chats=collapsed] body { grid-template-columns: minmax(0, 1fr); }
-[data-frame=widget][data-chats=collapsed] :is(#sidebar, #sidebar-resize) { display: none; }
-[data-frame=widget][data-chats=collapsed] #chats-toggle { left: calc(var(--inset) + var(--toggle-x, 1px)); }
+/* Folded: the panel hidden where it is (the window clips its part out), so the chat keeps its place and size */
+[data-frame=widget][data-chats=collapsed] :is(#sidebar, #sidebar-resize) { visibility: hidden; }
 
 /* A mod's row wraps left-aligned, like text (its phrases are buttons, which centre by default) */
 .band .st-word { text-align: left; }
