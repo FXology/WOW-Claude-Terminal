@@ -278,9 +278,10 @@
 [data-skin=wow] .scroll::after { right: -21px; }
 
 /* ---- The message box: the kit's textarea panel ---- */
-/* textarea-bg.webp 949×494: ornate iron corners 76. Scale 0.18; the wood between tiles instead of squashing 5×. */
+/* textarea-bg.webp 949×494: ornate iron corners 76, scale 0.18. Only its frame: the wood inside, repeated at that scale,
+   showed a grid of tiles, so it's wood.webp (scripts/make-frame.py) behind it, at the box's width, seamless down. */
 [data-skin=wow] .composer {
-  border: 14px solid transparent; border-image: url(wow/textarea-bg.webp) 76 fill / 14px round; background: none;
+  border: 14px solid transparent; border-image: url(wow/textarea-bg.webp) 76 / 14px round; background: url(wow/wood.webp) center top / 100% auto repeat-y padding-box;
   border-radius: 0; padding: 0 0 0 4px; --edge: 14px;
 }
 [data-skin=wow] .composer-input { color: var(--amber-text); }
@@ -306,8 +307,8 @@
 
 /* ---- Right-click menu: the kit's dropdown ---- */
 [data-skin=wow] .menu, [data-skin=wow] .slash {
-  padding: 4px 0; border: 12px solid transparent; border-image: url(wow/textarea-bg.webp) 76 fill / 12px round;
-  background: none; border-radius: 0; box-shadow: 0 10px 28px rgb(0 0 0 / .6);
+  padding: 4px 0; border: 12px solid transparent; border-image: url(wow/textarea-bg.webp) 76 / 12px round;
+  background: url(wow/wood.webp) center top / 100% auto repeat-y padding-box; border-radius: 0; box-shadow: 0 10px 28px rgb(0 0 0 / .6);
 }
 [data-skin=wow] .slash-item { border-radius: 0; }
 [data-skin=wow] .slash-item.picked, [data-skin=wow] .slash-item:hover { background: rgb(120 53 15 / .35); }
@@ -320,8 +321,8 @@
 
 /* Settings, WoW: the menus' ornate iron frame, gold Cinzel titles, gilded choices */
 [data-skin=wow] dialog.settings {
-  border: 14px solid transparent; border-image: url(wow/textarea-bg.webp) 76 fill / 14px round; border-radius: 0;
-  background: none; box-shadow: 0 24px 60px rgb(0 0 0 / .7);
+  border: 14px solid transparent; border-image: url(wow/textarea-bg.webp) 76 / 14px round; border-radius: 0;
+  background: url(wow/wood.webp) center top / 100% auto repeat-y padding-box; box-shadow: 0 24px 60px rgb(0 0 0 / .7);
 }
 [data-skin=wow] .set-head { border-bottom: 1px solid rgb(138 106 58 / .6); }
 [data-skin=wow] .set-head h2 { font: 700 18px var(--font-title); color: var(--gold); letter-spacing: .05em; text-shadow: 0 1px 2px #000; }

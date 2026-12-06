@@ -160,6 +160,9 @@ button:focus-visible, input:focus-visible, a:focus-visible, summary:focus-visibl
 #status.error { white-space: normal; }
 #status.error { color: var(--failed); }
 #skin { flex: none; padding: 3px 8px; border-radius: 6px; font-size: 12px; color: var(--muted); }
+#frame-toggle { flex: none; padding: 3px 7px; border-radius: 6px; font-size: 13px; color: var(--muted); }
+#frame-toggle:hover { color: var(--text); background: var(--panel-hover); }
+#frame-toggle[aria-pressed=true] { color: var(--gold, var(--text)); }
 /* Game sounds on/off: the WoW look's, and only when there are sounds to play */
 #sound { display: none; flex: none; margin-left: auto; padding: 3px 7px; border-radius: 6px; font-size: 13px; color: var(--gold, var(--text)); }
 [data-skin=wow] #sound:not([hidden]) { display: block; }
@@ -719,7 +722,7 @@ dialog.settings::backdrop { background: rgb(0 0 0 / .55); }
    is one rounded card; the WoW look leaves just its two framed boards, the desktop showing around their iron. */
 [data-frame=widget], [data-frame=widget] body { background: transparent; }
 /* Default: a slim strip on top to drag it by and hold its buttons (the WoW boards' iron does both) */
-[data-frame=widget][data-skin=default] body { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; box-sizing: border-box; padding-top: 26px; }
+[data-frame=widget][data-skin=default] body { background: var(--bg); border-radius: 10px; box-sizing: border-box; padding-top: 26px; }
 #win-controls { position: fixed; z-index: 50; top: 2px; right: 8px; display: flex; gap: 2px; }
 #win-controls button { width: 24px; height: 22px; border-radius: 4px; color: var(--muted); font-size: 13px; line-height: 1; }
 #win-controls button:hover { color: var(--text); background: rgb(255 255 255 / .08); }
@@ -731,14 +734,11 @@ dialog.settings::backdrop { background: rgb(0 0 0 / .55); }
 }
 #win-grip:hover { opacity: 1; }
 
-/* The widget's shadow (Settings → Widget shadow): a soft one around it, in a margin the window keeps for it (--inset) */
+/* The WoW widget's shadow (Settings → Widget shadow), in a margin the window keeps for it (--inset). The default look's
+   plain card needs none. */
 [data-frame=widget] { --inset: 0px; }
-[data-frame=widget][data-shadow] { --inset: 12px; }
-[data-frame=widget][data-shadow] body { padding: var(--inset); box-sizing: border-box; }
-[data-frame=widget][data-shadow][data-skin=default] body {
-  margin: var(--inset); height: calc(100% - 2 * var(--inset)); padding: 26px 0 0;
-  box-shadow: 0 6px 20px rgb(0 0 0 / .5), 0 0 2px rgb(0 0 0 / .6);
-}
+[data-frame=widget][data-shadow][data-skin=wow] { --inset: 12px; }
+[data-frame=widget][data-shadow][data-skin=wow] body { padding: var(--inset); box-sizing: border-box; }
 /* WoW: the shadow follows the iron itself, hinges and all. Cast by a still copy of each board's frame behind it (frame
    only, nothing inside), so the drop-shadow is drawn once and never again while the chat scrolls or works. */
 [data-frame=widget][data-shadow][data-skin=wow] body::before, [data-frame=widget][data-shadow][data-skin=wow] body::after {
@@ -769,3 +769,17 @@ dialog.settings::backdrop { background: rgb(0 0 0 / .55); }
 
 /* A mod's row wraps left-aligned, like text (its phrases are buttons, which centre by default) */
 .band .st-word { text-align: left; }
+
+/* Claude's task list: a blocked task says what it waits on; those not shown are counted. A plain note reads as text. */
+.st-task-blocked { margin-left: 8px; color: var(--muted); font-size: 11px; white-space: nowrap; }
+.st-task-more { color: var(--muted); font-style: italic; }
+.st-note { color: var(--muted); font-size: 12px; line-height: 1.4; }
+
+/* Renaming the open chat on its bar: a pen on hovering the bar, and the name's text box there */
+#chat-rename { flex: none; padding: 0 4px; border-radius: 4px; color: var(--muted); font-size: 13px; opacity: 0; transition: opacity .15s; }
+#chat-bar:hover #chat-rename, #chat-rename:focus-visible { opacity: .8; }
+#chat-rename:hover { opacity: 1; color: var(--text); background: var(--panel-hover); }
+#chat-bar .rename { flex: 0 1 320px; min-width: 120px; padding: 1px 6px; font: inherit; font-size: 14px; color: var(--text); background: var(--bg); border: 1px solid var(--working); border-radius: 4px; outline: none; }
+[data-skin=wow] #chat-bar .rename { color: var(--amber-text); background: rgb(0 0 0 / .65); border-color: var(--gold); border-radius: 1px; font: 700 15px var(--font-title); }
+[data-skin=wow] #chat-rename { color: var(--gold); }
+@container main (max-width: 480px) { #chat-rename { display: none; } } /* a narrow chat: double-click its name instead */

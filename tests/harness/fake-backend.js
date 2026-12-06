@@ -133,7 +133,9 @@
       }
       // Claude's task list while it works, then the mods' rows above the prompt, as the real ones draw them: the caveman
       // dial (its newer look, [ sub ] and [ add ]), someone's pomodoro, ponytail's band.
-      if (c?.state === 'working') lines.push('2/4 tasks done · 1 in progress', '✓ Find where cooldowns live', '✓ Move them onto the character', '■ Build the spells crate', '□ Test a zone change');
+      // (As Claude Code draws it while working: under the working line after a "⎿" and a no-break space, no head, those
+      // not shown counted.)
+      if (c?.state === 'working') lines.push('  ⎿  ✔ Find where cooldowns live', '     ✔ Move them onto the character', '     ◼ Build the spells crate', '     ◻ Test a zone change › blocked by #3', '     … +2 tasks (open)');
       lines.push(`Caveman [ sub ] ${t.dial === null ? 'off' : `${'▰'.repeat(t.dial / 10)}${'▱'.repeat(10 - t.dial / 10)} ${t.dial}% ${t.dial >= 100 ? 'neanderthal' : t.dial > 70 ? 'caveman' : 'terse'}`} [ add ]`);
       lines.push(`Pomodoro  ⏱ 18:42 left   [ ${t.paused ? 'resume' : 'pause'} ]  [ skip ]`);
       const right = (left, rest) => left + ' '.repeat(Math.max(2, w - left.length - rest.length - 1)) + rest;

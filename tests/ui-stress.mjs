@@ -435,8 +435,8 @@ try {
     if ((await app.eval(`${S}.querySelectorAll(':scope > .band:not(.st-tasks)').length`)) !== 3) bad.push(`bands: ${await app.eval(`${S}.children.length`)}`);
     // Claude's task list: one checklist on top, each task's state its own color.
     const tasks = await app.eval(`[...${S}.querySelectorAll(':scope > .st-tasks .st-task')].map((t) => t.className.split(' ')[1] + ':' + t.textContent)`);
-    if (tasks.join('|') !== 'done:✓Find where cooldowns live|done:✓Move them onto the character|active:◉Build the spells crate|todo:○Test a zone change') bad.push(`tasks: ${JSON.stringify(tasks)}`);
-    if ((await app.eval(`${S}.querySelector('.st-count')?.textContent + '|' + ${S}.querySelector('.st-count-sub')?.textContent`)) !== '2 of 4 done|1 in progress') bad.push('tasks count');
+    if (tasks.join('|') !== 'done:✓Find where cooldowns live|done:✓Move them onto the character|active:◉Build the spells crate|todo:○Test a zone changewaits on #3|st-task-more:and 2 more') bad.push(`tasks: ${JSON.stringify(tasks)}`);
+    if ((await app.eval(`${S}.querySelector('.st-count')?.textContent + '|' + ${S}.querySelector('.st-count-sub')?.textContent`)) !== '2 of 6 done|1 in progress') bad.push('tasks count');
     if ((await app.eval(`${S}.firstElementChild.classList.contains('st-tasks')`)) !== true) bad.push('tasks not on top');
     if ((await text('.st-value')) !== '70% terse') bad.push(`dial: ${await text('.st-value')}`);
     if ((await app.eval(`${S}.querySelectorAll('.st-seg.on').length`)) !== 7) bad.push('dial bar not at 7 of 10');
@@ -661,6 +661,46 @@ try {
     if (log.join(' / ') !== 'c3d2e2bf|Save loading, 9 s to 0.8 s') bad.push('renamed in Claude Code: ' + JSON.stringify(log));
     if ((await app.eval(row('c3d2e2bf') + ".querySelector('.chat-name').textContent")) !== 'Save loading, 9 s to 0.8 s') bad.push('the new name did not hold');
     if ((await app.eval("document.querySelector('#chat-bar .name').textContent")) !== 'Water caustics') bad.push('the open chat changed');
+    return bad;
+  });
+
+  await test('rename the open chat on its bar: double-click its name (or the pen), all selected, Enter renames it in Claude Code and on the list, Esc keeps it (both looks)', async () => {
+    const bad = [];
+    await app.eval('localStorage.clear()');
+    await app.reload();
+    await sleep(1200);
+    await app.click("[...document.querySelectorAll('#projects .chat')].find((c) => c.textContent.includes('Boss arena lighting'))");
+    await sleep(1200);
+    const id = await app.eval("[...document.querySelectorAll('#projects .chat')].find((c) => c.textContent.includes('Boss arena lighting')).dataset.id");
+    const focused = "(() => { const b = document.activeElement; return b?.classList.contains('rename') && b.closest('#chat-bar') ? [b.value, b.selectionStart, b.selectionEnd] : null; })()";
+    for (const look of ['wow', 'default']) {
+      await setLook(look);
+      await sleep(300);
+      if (look === 'wow') { // the pen, then Esc keeps the name
+        await app.click("document.getElementById('chat-rename')");
+        await sleep(300);
+        const box = await app.eval(focused);
+        if (!box) { bad.push('wow: the pen gave no text box'); continue; }
+        if (box[1] !== 0 || box[2] !== box[0].length) bad.push('wow: the name is not all selected ' + JSON.stringify(box));
+        bad.push(...(await fits()).map((p) => 'wow (renaming): ' + p));
+        await app.key('Escape');
+        await sleep(300);
+        if ((await app.eval("document.querySelector('#chat-bar .name')?.textContent")) !== box[0]) bad.push('Esc: the bar lost its name');
+        continue;
+      }
+      await app.mouse(...(await app.at("document.querySelector('#chat-bar .name')")), 'left', 2); // double-click
+      await sleep(300);
+      if (!(await app.eval(focused))) { bad.push('default: double-click gave no text box'); continue; }
+      await app.type('Boss arena, warm rim light');
+      await app.key('Enter');
+      await sleep(300);
+      if ((await app.eval("document.querySelector('#chat-bar .name')?.textContent")) !== 'Boss arena, warm rim light') bad.push('the bar: not shown at once');
+    }
+    await sleep(3500); // Claude Code takes /rename; the list is read again
+    const log = await app.eval("window.__fake.log.filter((l) => l[0] === 'rename').map((l) => l.slice(1).join('|'))");
+    if (log.join(' / ') !== id + '|Boss arena, warm rim light') bad.push('renamed in Claude Code: ' + JSON.stringify(log));
+    if ((await app.eval("document.querySelector('#projects .chat[data-id=\"" + id + "\"] .chat-name').textContent")) !== 'Boss arena, warm rim light') bad.push('the list: the new name did not hold');
+    if ((await app.eval("document.querySelector('#chat-bar .name')?.textContent")) !== 'Boss arena, warm rim light') bad.push('the bar: the new name did not hold');
     return bad;
   });
 
@@ -917,7 +957,30 @@ try {
     return bad;
   });
 
-  await test('widget shadow: a soft shadow around the floating widget, inside the window; off in Settings, none (both looks)', async () => {
+  await test('one click: ⧉ in the chats panel\'s foot makes the floating widget, ⧉ among its own buttons brings the window back (both looks)', async () => {
+    const bad = [];
+    await app.eval("localStorage.clear()");
+    await app.reload();
+    await sleep(1800);
+    const state = () => app.eval(`(async () => ({ frame: document.documentElement.dataset.frame, decorated: await window.__TAURI__.window.getCurrentWindow().isDecorated(),
+      saved: JSON.parse(localStorage.getItem('settings') || '{}').frame ?? 'window', pressed: document.getElementById('frame-toggle').getAttribute('aria-pressed'),
+      back: document.getElementById('win-normal').getBoundingClientRect().width > 0 }))()`);
+    for (const skin of ['wow', 'default']) {
+      await setLook(skin);
+      await sleep(300);
+      await app.click("document.getElementById('frame-toggle')");
+      await sleep(1200);
+      const on = await state();
+      if (on.frame !== 'widget' || on.decorated || on.saved !== 'widget' || on.pressed !== 'true' || !on.back) bad.push(`${skin}: the foot's ⧉ didn't make the widget: ${JSON.stringify(on)}`);
+      await app.click("document.getElementById('win-normal')");
+      await sleep(1200);
+      const off = await state();
+      if (off.frame !== 'window' || !off.decorated || off.saved !== 'window' || off.pressed !== 'false' || off.back) bad.push(`${skin}: the widget's ⧉ didn't bring the window back: ${JSON.stringify(off)}`);
+    }
+    return bad;
+  });
+
+  await test('widget shadow: WoW, a soft shadow under the iron, inside the window, off in Settings; the default look a plain card, no border, no shadow', async () => {
     const bad = [];
     await app.eval("localStorage.clear(); localStorage.setItem('settings', JSON.stringify({ frame: 'widget' }))");
     await app.reload();
@@ -929,9 +992,13 @@ try {
       const left = skin === 'wow' ? document.getElementById('sidebar').getBoundingClientRect().left : r.left;
       // WoW: the iron's own shadow (a drop-shadow on the frames' copy behind the boards); default: the card's.
       const shadow = skin === 'wow' ? getComputedStyle(document.body, '::after').filter : getComputedStyle(card).boxShadow;
-      return { shadow: shadow === '' ? 'none' : shadow, gap: [left, r.top, innerWidth - r.right, innerHeight - r.bottom].map(Math.round), controlsIn: c.top >= r.top && c.right <= r.right };
+      return { shadow: shadow === '' ? 'none' : shadow, border: getComputedStyle(document.body).borderTopWidth, gap: [left, r.top, innerWidth - r.right, innerHeight - r.bottom].map(Math.round), controlsIn: c.top >= r.top && c.right <= r.right };
     })()`);
-    for (const skin of ['wow', 'default']) {
+    await setLook('default');
+    await sleep(300);
+    const plain = await look();
+    if (plain.shadow !== 'none' || plain.border !== '0px' || Math.max(...plain.gap) > 1 || !plain.controlsIn) bad.push(`default: not a plain card: ${JSON.stringify(plain)}`);
+    for (const skin of ['wow']) {
       await setLook(skin);
       await sleep(300);
       const on = await look();

@@ -616,8 +616,10 @@ export function chatView(chat, hooks) {
     for (const it of t.items) {
       const li = el('li', `st-task ${it.state}`);
       li.append(el('span', 'st-task-mark', it.state === 'done' ? '✓' : it.state === 'active' ? '◉' : '○'), el('span', 'st-task-text', it.text));
+      if (it.blocked) li.append(el('span', 'st-task-blocked', `waits on ${it.blocked}`));
       list.append(li);
     }
+    if (t.more) list.append(el('li', 'st-task st-task-more', `and ${t.more} more`));
     box.append(head, list);
     return box;
   }
@@ -633,6 +635,8 @@ export function chatView(chat, hooks) {
       if (!prev || t.gap || isKey(t) || isKey(prev.at(-1))) phrases.push([t]);
       else prev.push(t);
     }
+    // One phrase, nothing to press: a note (Claude's, or a mod's line of text), read as text, not as a mod's name.
+    if (phrases.length === 1 && !isKey(phrases[0][0])) return band('st-note', phrases[0].map((w) => w.text).join(' '));
     const box = band('st-generic', ...phrases.map((ws, i) => {
       const key = ws.length === 1 && isKey(ws[0]);
       const b = button(`st-word${key ? ' key' : i === 0 ? ' st-lead' : ''}`, '', null, () => click([Math.round((ws[0].at[0] + ws.at(-1).at[0]) / 2), ws[0].at[1]]));

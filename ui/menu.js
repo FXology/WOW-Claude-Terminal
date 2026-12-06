@@ -42,7 +42,12 @@ export function readSlash(lines) {
 // shortcut: read off the screen like the menus; what it can't place is still in the Terminal tab.
 const SPIN = /^\s*[✻✶✳✢·*✽✱⏺]\s+([A-Z][\w'-]*…)\s*(?:\((.*)\))?\s*$/;
 const TIP = /^\s*[└⎿]\s+Tip:\s*(.+?)\s*$/;
-const TASK = /^\s*([✓✔☑■◼▪□◻☐])\s+(.+?)\s*$/;
+// Claude's task list, as Claude Code draws it: ✔ done, ◼ in progress, ◻ open (√ ■ □ where the font lacks them; ☐ ☒ the
+// older to-do list); the first under the working line after a "⎿"; "… +3 tasks (1 open, 2 done)" for those not shown.
+const TASK = /^\s*(?:⎿\s*)?([✓✔☑☒√■◼▪□◻☐])\s+(.+?)\s*$/;
+const MORE = /^\s*(?:⎿\s*)?(?:…|\.\.\.)\s*\+(\d+)\s+(?:more\s+)?(tasks?|pending|open|done|completed|in progress)\b\s*(?:\((.*)\))?\s*$/i;
+const HEAD = /^\s*(\d+)\/(\d+)\s+tasks?\s+done\b(?:\s*·\s*(\d+)\s+in progress)?/i;
+const isTask = (line) => TASK.test(line) || MORE.test(line) || HEAD.test(line);
 const words = (line, y) => [...line.matchAll(/\S+(?: \S+)*/g)].map((m) => ({ text: m[0], at: [m.index + 1, y + 1], w: m[0].length }));
 const center = (t) => [t.at[0] + Math.floor(t.w / 2), t.at[1]];
 // A row as words ("[ x ]" kept whole, as buttons are drawn), each with the cell to click it and whether a gap leads it.
@@ -63,7 +68,7 @@ export function readStatus(lines) {
     const line = lines[y];
     if (!line.trim()) { if (++blanks >= 2) break; continue; }
     blanks = 0;
-    if (!TIP.test(line)) {
+    if (!TIP.test(line) && !isTask(line)) {
       if (/^\s*(❯|⎿|└)/.test(line)) break;
       // Claude's message goes on under its "● " indented two spaces: the conversation (its slash list, "  /clear …", isn't)
       if (/^ {2}[^\s└⎿/]/.test(line)) break;
@@ -81,20 +86,36 @@ export function readStatus(lines) {
     const tip = TIP.exec(line);
     if (tip && !out.tip) { out.tip = tip[1]; used.add(y); }
   }
-  // Claude's task list: "2/4 tasks done · 1 in progress", then a line per task (✓ done, ■ in progress, □ to do), a long
-  // one going on indented underneath.
-  for (const [y, line] of above) {
-    const head = /^\s*(\d+)\/(\d+)\s+tasks?\s+done\b(?:\s*·\s*(\d+)\s+in progress)?/i.exec(line);
-    if (!head || out.tasks) continue;
-    out.tasks = { done: Number(head[1]), total: Number(head[2]), active: Number(head[3] ?? 0), items: [] };
-    used.add(y);
-    for (let ty = y + 1; ty < p - 1; ty++) {
-      const task = TASK.exec(lines[ty]);
-      if (task) out.tasks.items.push({ state: /[✓✔☑]/.test(task[1]) ? 'done' : /[■◼▪]/.test(task[1]) ? 'active' : 'todo', text: task[2] });
-      else if (out.tasks.items.length && /^\s{3,}\S/.test(lines[ty])) out.tasks.items.at(-1).text += ` ${lines[ty].trim()}`;
+  // Claude's task list, from its top: "2/4 tasks done · 1 in progress" when it's shown on its own (none while Claude
+  // works), a line per task, a long one going on indented underneath, then "… +3 tasks (1 open, 2 done)". The counts
+  // come from the head, or else from the lines and the "+3".
+  for (const [y, line] of [...above].reverse()) {
+    const head = HEAD.exec(line);
+    if (out.tasks || (!head && !TASK.test(line))) continue;
+    const items = [];
+    let more = null;
+    for (let ty = head ? y + 1 : y; ty < p - 1; ty++) {
+      const task = TASK.exec(lines[ty]), rest = MORE.exec(lines[ty]);
+      if (task) {
+        const blocked = /\s+›\s+blocked by\s+(.+)$/.exec(task[2]);
+        items.push({ state: /[✓✔☑☒√]/.test(task[1]) ? 'done' : /[■◼▪]/.test(task[1]) ? 'active' : 'todo', text: blocked ? task[2].slice(0, blocked.index) : task[2], blocked: blocked?.[1] ?? null });
+      } else if (rest) {
+        // "(1 in progress, 2 open)", or one kind alone: "(open)"; the older list's "+3 pending" says it on the line.
+        const kinds = rest[3] ?? rest[2];
+        const n = (kind) => Number(new RegExp(`(\\d+)\\s+${kind}`).exec(kinds)?.[1] ?? (new RegExp(`^\\s*${kind}\\s*$`).test(kinds) ? rest[1] : 0));
+        more = { count: Number(rest[1]), active: n('in progress'), open: n('open') + n('pending'), done: n('done') + n('completed') };
+        used.add(ty);
+        break;
+      } else if (items.length && /^\s{3,}\S/.test(lines[ty]) && !/^\s*(Caveman\b|●)/.test(lines[ty])) items.at(-1).text += ` ${lines[ty].trim()}`;
       else break;
       used.add(ty);
     }
+    if (!items.length && !head) continue;
+    used.add(y);
+    const count = (state) => items.filter((t) => t.state === state).length;
+    out.tasks = head
+      ? { done: Number(head[1]), total: Number(head[2]), active: Number(head[3] ?? 0), items, more: more?.count ?? 0 }
+      : { done: count('done') + (more?.done ?? 0), total: items.length + (more?.count ?? 0), active: count('active') + (more?.active ?? 0), items, more: more?.count ?? 0 };
   }
   // The caveman dial: "Caveman [ - ] ▰▰▰▱▱ 30% brief [ + ]", or as it's drawn now, with [ sub ] and [ add ].
   const middle = (m, y) => [m.index + 1 + Math.floor(m[0].length / 2), y + 1];

@@ -29,6 +29,7 @@
   <footer class="sidebar-foot">
     <span id="status" role="status">Loading chats…</span>
     <button id="sound" hidden aria-pressed="true" title="Game sounds: on or off">♪</button>
+    <button id="frame-toggle" type="button" aria-pressed="false" title="Floating widget: on or off" aria-label="Floating widget">⧉</button>
     <button id="skin" aria-pressed="false" title="WoW look: on or off">⚔ WoW</button>
   </footer>
 </aside>
@@ -37,6 +38,7 @@
 <!-- The floating widget's own controls (Settings → Window): it has no title bar -->
 <div id="win-controls" hidden>
   <button id="win-min" type="button" title="Minimize" aria-label="Minimize">–</button>
+  <button id="win-normal" type="button" title="Back to the normal window" aria-label="Back to the normal window">⧉</button>
   <button id="win-close" type="button" title="Close" aria-label="Close">✕</button>
 </div>
 <div id="win-grip" hidden title="Drag to resize" aria-hidden="true"></div>
@@ -44,7 +46,8 @@
 <main>
   <div id="chat-bar" hidden>
     <span class="dot" aria-hidden="true"></span>
-    <span class="name"></span>
+    <span class="name" title="Double-click to rename"></span>
+    <button id="chat-rename" type="button" title="Rename this chat" aria-label="Rename this chat">✎</button>
     <span class="pill"></span>
     <span class="folder"></span>
     <span class="ctx-meter" hidden><span class="ctx-label">Context</span><span class="ctx-track"><span class="ctx-fill"></span></span><span class="ctx-pct"></span></span>

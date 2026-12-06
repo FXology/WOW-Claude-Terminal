@@ -705,8 +705,9 @@ async function setChatColor(c, name) {
   setTimeout(() => refresh(), 1500);
 }
 
-// Renaming a chat in the list: its name becomes a text box, all of it selected; Enter (or clicking away) renames it in
-// Claude Code (its own /rename), Esc keeps the name. The new name shows at once and holds until Claude Code reports it.
+// Renaming a chat, in the list or on the open chat's bar: its name becomes a text box, all of it selected; Enter (or
+// clicking away) renames it in Claude Code (its own /rename), Esc keeps the name. The new name shows at once and holds
+// until Claude Code reports it.
 let renaming = null; // the chat being renamed: the list isn't redrawn under its text box
 const renamed = new Map(); // chat id -> { name, at }
 // The new names on the list as read, until Claude Code reports them (or a minute passes: then what it reports).
@@ -718,9 +719,8 @@ function applyRenames() {
     else c.name = r.name;
   }
 }
-function startRename(c) {
-  const name = document.querySelector(`#projects .chat[data-id="${c.id}"] .chat-name`);
-  if (!name) return;
+function startRename(c, name = document.querySelector(`#projects .chat[data-id="${c.id}"] .chat-name`)) {
+  if (!name?.isConnected) return;
   renaming = c.id;
   const box = el('input', 'rename');
   Object.assign(box, { value: chatName(c), maxLength: 120, spellcheck: false });
@@ -740,6 +740,8 @@ function startRename(c) {
       play('tick');
       slashCommand(c, `/rename ${next}`).then(() => { say(`Renamed: ${next}`); setTimeout(() => refresh(), 1500); }, (e) => say(String(e), true));
     }
+    box.replaceWith(name); // the bar keeps its own name; the list's row is drawn anew
+    name.textContent = chatName(chats.find((x) => x.id === c.id) ?? c);
     render(true);
   };
   box.addEventListener('keydown', (e) => {
@@ -801,7 +803,8 @@ function bar(c) {
   if (CHAT_COLORS[c.color]) $('chat-bar').style.setProperty('--chat', CHAT_COLORS[c.color]);
   else $('chat-bar').style.removeProperty('--chat');
   $('chat-bar').toggleAttribute('data-color', !!CHAT_COLORS[c.color]);
-  $('chat-bar').querySelector('.name').textContent = chatName(c);
+  const name = $('chat-bar').querySelector('.name');
+  if (name) name.textContent = chatName(c); // none while it's being renamed there
   $('chat-bar').querySelector('.pill').textContent = LABEL[c.state] ?? c.state;
   $('chat-bar').querySelector('.folder').textContent = c.cwd;
   $('chat-bar').querySelector('.folder').title = c.cwd;
@@ -1186,6 +1189,7 @@ async function applyFrame(next) {
   const widget = next === 'widget';
   document.documentElement.dataset.frame = next;
   $('win-controls').hidden = $('win-grip').hidden = !widget;
+  $('frame-toggle').setAttribute('aria-pressed', widget);
   // Dragged by the frames, the bars and the gaps between (only where nothing else is: buttons still click).
   for (const node of [document.body, $('sidebar'), document.querySelector('main'), document.querySelector('#sidebar > header'), $('chat-bar')]) {
     node.toggleAttribute('data-tauri-drag-region', widget);
@@ -1260,9 +1264,21 @@ async function toggleChats() {
 }
 showChatsToggle();
 $('chats-toggle').onclick = toggleChats;
+// The open chat renamed on its bar: double-click its name, or the pen that shows on hovering the bar.
+{
+  const rename = () => { const c = chats.find((x) => x.id === current); if (c) startRename(c, $('chat-bar').querySelector('.name')); };
+  $('chat-bar').querySelector('.name').addEventListener('dblclick', rename);
+  $('chat-rename').onclick = rename;
+}
 {
   const w = window.__TAURI__.window?.getCurrentWindow();
   $('win-min').onclick = () => w?.minimize();
+  $('frame-toggle').onclick = $('win-normal').onclick = () => {
+    settings.frame = settings.frame === 'widget' ? 'window' : 'widget';
+    saveSettings();
+    applySettings();
+    play('tick');
+  };
   $('win-close').onclick = () => w?.close();
   $('win-grip').onpointerdown = (e) => { if (e.button === 0) { e.preventDefault(); w?.startResizeDragging('SouthEast'); } };
   // The widget's place and size, kept as they change (a restart opens it there).

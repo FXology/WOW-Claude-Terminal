@@ -160,7 +160,7 @@ export function openSettings(ctx) {
       row('Window', seg([['window', 'Normal'], ['widget', 'Floating widget']], settings.frame, 'Window', (v) => { settings.frame = v; changed(); }),
         'Floating: no title bar, on top of other windows, see-through around the frames; drag it by its frames. Each keeps its own size and place'),
       row('Widget shadow', toggle(settings.shadow, 'Widget shadow', (on) => { settings.shadow = on; changed(); }),
-        'A soft shadow around the floating widget, to stand out from the desktop'),
+        'WoW look: a soft shadow under the floating widget\'s iron, to stand out from the desktop'),
       row('Zoom', seg(CHOICES.zoom.map((z) => [z, `${z}%`]), settings.zoom, 'Zoom', (v) => { settings.zoom = v; changed(); })),
       row('Avatar size', seg([[0, 'Off'], [32, 'S'], [42, 'M'], [56, 'L'], [72, 'XL']], settings.avatar, 'Avatar size', (v) => { settings.avatar = v; changed(); }),
         'The portraits beside the messages, WoW look'),

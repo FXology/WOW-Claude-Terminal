@@ -201,3 +201,51 @@ assert.equal(answer.caveman.level, 80);
 assert.equal(answer.ponytail.level, 'full');
 assert.deepEqual(answer.rows.map((r) => r.map((t) => t.text).join(' ')), [], "Claude's answer isn't a mod's row");
 console.log("an answer above the mods: ok");
+
+// Claude's task list as Claude Code draws it. While it works: under the working line, no head, the first after "⎿ "
+// and a no-break space, the rest indented; those not shown counted.
+{
+  const nb = '\u00a0';
+  const s = readStatus([
+    '✻ Befuddling… (2m 3s · ↓ 4.1k tokens)',
+    `  ⎿ ${nb}◻ GAS pipeline sample: GA base + sample ability + notify + cue`,
+    '     ◻ Test level + environment',
+    '     ◼ Ability bar UI (GAS driven)',
+    '     ◻ Mixamo cast anims -> retarget to Manny',
+    '     … +3 tasks (1 open, 2 done)',
+    '',
+    'Caveman [ sub ] ▰▰▰▰▰▰▰▰▱▱ 80% caveman [ add ]',
+    '● full  $0.00  0s  0% reuse                 Review  Audit  Board  Details [-]',
+    sep, '❯ ', sep,
+  ]);
+  assert.equal(s.working.verb, 'Befuddling…');
+  assert.deepEqual(s.tasks.items.map((i) => [i.state, i.text]), [
+    ['todo', 'GAS pipeline sample: GA base + sample ability + notify + cue'], ['todo', 'Test level + environment'],
+    ['active', 'Ability bar UI (GAS driven)'], ['todo', 'Mixamo cast anims -> retarget to Manny'],
+  ]);
+  assert.deepEqual([s.tasks.done, s.tasks.total, s.tasks.active, s.tasks.more], [2, 7, 1, 3]);
+  assert.equal(s.rows.length, 0, 'no task is a mod row');
+  assert.equal(s.caveman.level, 80);
+  assert.equal(s.ponytail.level, 'full');
+}
+// On its own (Claude idle): its head, a blocked one, one kind left over.
+{
+  const s = readStatus([
+    '', '  1/5 tasks done · 1 in progress',
+    '  ✔ Find where cooldowns live',
+    '  ◼ Move them onto the character',
+    '  ◻ Test a zone change › blocked by #2',
+    '  … +2 tasks (open)',
+    '', sep, '❯ ', sep,
+  ]);
+  assert.deepEqual([s.tasks.done, s.tasks.total, s.tasks.active, s.tasks.more], [1, 5, 1, 2]);
+  assert.deepEqual(s.tasks.items.at(-1), { state: 'todo', text: 'Test a zone change', blocked: '#2' });
+  assert.equal(s.rows.length, 0);
+}
+// The older to-do list: ☐ to do, ☒ done.
+{
+  const s = readStatus(['✻ Herding… (esc to interrupt · ctrl+t to hide todos)', '  ⎿  ☒ Read the config', '     ☐ Write the test', '', sep, '❯ ', sep]);
+  assert.deepEqual(s.tasks.items.map((i) => i.state), ['done', 'todo']);
+  assert.deepEqual([s.tasks.done, s.tasks.total], [1, 2]);
+}
+console.log("Claude's task list, working and idle: ok");
