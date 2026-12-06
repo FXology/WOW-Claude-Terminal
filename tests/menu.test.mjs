@@ -155,3 +155,97 @@ assert.equal(readStatus(working).rows.length, 0);
 assert.equal(readStatus(opened).rows.length, 0);
 assert.equal(readStatus(['● READY', '', '', '✻ Worked for 3s', '', sep, '❯ ', sep]).rows.length, 0, 'a finished turn is the conversation');
 console.log('status rows: ok');
+
+// The dial as it's drawn now ([ sub ] / [ add ]), and Claude's task list: one checklist, not a row per line.
+const screen = [
+  '● READY', '', '',
+  '2/4 tasks done · 1 in progress',
+  '✓ UGS setup: streams (dev imports engine_5.8, dev_binaries)',
+  '✓ UGS setup: seed + verify engine in PetrolPals workspace',
+  '■ UGS setup: project config (uproject, p4ignore, UGS ini, script,',
+  '    paths, docs)',
+  '□ UGS setup: build engine+project, test, publish first binaries zip',
+  'Caveman [ sub ] ▰▰▰▰▰▰▱▱▱▱ 60% terse [ add ]',
+  '', sep, '❯ ', sep,
+];
+const s5 = readStatus(screen);
+assert.deepEqual([s5.caveman.level, s5.caveman.band], [60, 'terse']);
+assert.equal(screen[9][s5.caveman.less[0] - 1], 'u', 'sub is clicked in its middle');
+assert.equal(screen[9][s5.caveman.more[0] - 1], 'd', 'add too');
+assert.deepEqual([s5.tasks.done, s5.tasks.total, s5.tasks.active], [2, 4, 1]);
+assert.deepEqual(s5.tasks.items.map((t) => t.state), ['done', 'done', 'active', 'todo']);
+assert.equal(s5.tasks.items[2].text, 'UGS setup: project config (uproject, p4ignore, UGS ini, script, paths, docs)', 'a long task goes on underneath');
+assert.equal(s5.rows.length, 0, 'none of it left as plain rows');
+console.log('tasks and the new dial: ok');
+
+const sep2 = '─'.repeat(60);
+const typing = readStatus([
+  'Caveman [ sub ] ▰▰▰▰▰▰▰▰▱▱ 80% caveman [ add ]',
+  '  /clear                Start a new session with empty context',
+  '  /remember-and-clear   Save everything worth keeping from the current',
+  '  /claude-api           Build and debug apps that use the Claude API',
+  sep2, '❯ /clea', sep2,
+]);
+assert.equal(typing.caveman.level, 80);
+assert.deepEqual(typing.rows.map((r) => JSON.stringify(r)), [], "Claude's slash list isn't a mod's band");
+console.log("slash list on Claude's screen: ok");
+
+// A long answer of Claude's right above the mods: its lines go on indented under its "● ", and none is a mod's row.
+const answer = readStatus([
+  '● Mapping is good. Some notes:', '  - Pad: LT/RT = left/right roll, L3/R3 = boost', '  - KB+M: Q/E = track', '', "  What I'd change:", '  - Pad, keep the core', '',
+  'Caveman [ sub ] ▰▰▰▰▰▰▰▰▱▱ 80% caveman [ add ]',
+  '● full  $0.00  13h 44m',
+  '', sep, '❯ ', sep,
+]);
+assert.equal(answer.caveman.level, 80);
+assert.equal(answer.ponytail.level, 'full');
+assert.deepEqual(answer.rows.map((r) => r.map((t) => t.text).join(' ')), [], "Claude's answer isn't a mod's row");
+console.log("an answer above the mods: ok");
+
+// Claude's task list as Claude Code draws it. While it works: under the working line, no head, the first after "⎿ "
+// and a no-break space, the rest indented; those not shown counted.
+{
+  const nb = '\u00a0';
+  const s = readStatus([
+    '✻ Befuddling… (2m 3s · ↓ 4.1k tokens)',
+    `  ⎿ ${nb}◻ GAS pipeline sample: GA base + sample ability + notify + cue`,
+    '     ◻ Test level + environment',
+    '     ◼ Ability bar UI (GAS driven)',
+    '     ◻ Mixamo cast anims -> retarget to Manny',
+    '     … +3 tasks (1 open, 2 done)',
+    '',
+    'Caveman [ sub ] ▰▰▰▰▰▰▰▰▱▱ 80% caveman [ add ]',
+    '● full  $0.00  0s  0% reuse                 Review  Audit  Board  Details [-]',
+    sep, '❯ ', sep,
+  ]);
+  assert.equal(s.working.verb, 'Befuddling…');
+  assert.deepEqual(s.tasks.items.map((i) => [i.state, i.text]), [
+    ['todo', 'GAS pipeline sample: GA base + sample ability + notify + cue'], ['todo', 'Test level + environment'],
+    ['active', 'Ability bar UI (GAS driven)'], ['todo', 'Mixamo cast anims -> retarget to Manny'],
+  ]);
+  assert.deepEqual([s.tasks.done, s.tasks.total, s.tasks.active, s.tasks.more], [2, 7, 1, 3]);
+  assert.equal(s.rows.length, 0, 'no task is a mod row');
+  assert.equal(s.caveman.level, 80);
+  assert.equal(s.ponytail.level, 'full');
+}
+// On its own (Claude idle): its head, a blocked one, one kind left over.
+{
+  const s = readStatus([
+    '', '  1/5 tasks done · 1 in progress',
+    '  ✔ Find where cooldowns live',
+    '  ◼ Move them onto the character',
+    '  ◻ Test a zone change › blocked by #2',
+    '  … +2 tasks (open)',
+    '', sep, '❯ ', sep,
+  ]);
+  assert.deepEqual([s.tasks.done, s.tasks.total, s.tasks.active, s.tasks.more], [1, 5, 1, 2]);
+  assert.deepEqual(s.tasks.items.at(-1), { state: 'todo', text: 'Test a zone change', blocked: '#2' });
+  assert.equal(s.rows.length, 0);
+}
+// The older to-do list: ☐ to do, ☒ done.
+{
+  const s = readStatus(['✻ Herding… (esc to interrupt · ctrl+t to hide todos)', '  ⎿  ☒ Read the config', '     ☐ Write the test', '', sep, '❯ ', sep]);
+  assert.deepEqual(s.tasks.items.map((i) => i.state), ['done', 'todo']);
+  assert.deepEqual([s.tasks.done, s.tasks.total], [1, 2]);
+}
+console.log("Claude's task list, working and idle: ok");
