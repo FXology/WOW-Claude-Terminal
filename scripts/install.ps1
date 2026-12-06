@@ -16,8 +16,12 @@ $dir = if ($Dir) { $Dir } else { Join-Path $env:LOCALAPPDATA 'Programs\WOW Claud
 $exe = Join-Path $dir 'wow-claude-terminal.exe'
 New-Item -ItemType Directory -Force $dir | Out-Null
 # A running copy keeps its file locked but can be renamed: it runs on, and the next start is the new version.
-Remove-Item "$exe.old" -Force -ErrorAction SilentlyContinue
-if (Test-Path $exe) { Move-Item $exe "$exe.old" -Force }
+# Old copies still running (installed over twice before a restart) stay locked: this one gets a name of its own.
+Get-ChildItem "$exe.old*" -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+if (Test-Path $exe) {
+  $old = if (Test-Path "$exe.old") { "$exe.old.$(Get-Date -Format yyyyMMddHHmmss)" } else { "$exe.old" }
+  Move-Item $exe $old -Force
+}
 Copy-Item $built $exe
 if ($Sounds) {
   if (-not (Test-Path $Sounds)) { throw "No such folder: $Sounds" }
