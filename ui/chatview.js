@@ -696,7 +696,12 @@ export function chatView(chat, hooks) {
 
   // ---- The message box ----
   function placeholder() {
-    input.placeholder = menu ? 'Pick an answer above first' : state === 'blocked' ? 'Claude is waiting for your reply…' : 'Message Claude…';
+    const busy = state === 'working' || state === 'running';
+    input.placeholder = menu ? 'Pick an answer above first'
+      : state === 'blocked' ? 'Claude is waiting for your reply…'
+      : busy ? 'Claude is working… type to queue a message'
+      : state === 'done' ? 'Your turn: message Claude…'
+      : 'Message Claude…';
     stop.hidden = sendNow.hidden = !(state === 'working' || state === 'running');
     send.title = stop.hidden ? '' : 'Send when Claude finishes what it is doing (queued)';
     input.disabled = send.disabled = sendNow.disabled = !!menu;

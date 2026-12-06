@@ -697,3 +697,20 @@ dialog.settings::backdrop { background: rgb(0 0 0 / .55); }
 .notice.compacted[open] > summary::after { content: " ⌄"; }
 .notice.compacted[open] { align-self: stretch; display: block; padding: 8px 14px; border-radius: 8px; font-size: 13px; color: var(--text-2); }
 .notice.compacted[open] > summary { margin-bottom: 6px; font-size: 12px; color: var(--muted); }
+
+/* Is Claude working? Said by the message box itself: a light sweeping along its top edge while it works, the edge
+   steady orange while it waits for you; and the state's dot in the chat bar pulses. Still when animations are off. */
+.chat-view:is([data-state=working], [data-state=running], [data-state=blocked]) .composer::before {
+  content: ""; position: absolute; z-index: 1; left: 10px; right: 10px; top: calc(-1 * var(--edge, 1px) - 1px); height: 2px;
+  border-radius: 1px; pointer-events: none;
+}
+.chat-view:is([data-state=working], [data-state=running]) .composer::before {
+  background: linear-gradient(90deg, transparent, var(--working) 35%, #fff 50%, var(--working) 65%, transparent) 0 0 / 35% 100% no-repeat,
+    color-mix(in srgb, var(--working) 30%, transparent);
+  animation: composer-sweep 1.8s ease-in-out infinite;
+}
+.chat-view[data-state=blocked] .composer::before { background: var(--needs); }
+[data-motion=off] .chat-view:is([data-state=working], [data-state=running]) .composer::before { background: var(--working); }
+@keyframes composer-sweep { from { background-position: -54% 0, 0 0; } to { background-position: 154% 0, 0 0; } }
+#chat-bar:is([data-state=working], [data-state=running]) .pill::before { animation: state-pulse 1.2s ease-in-out infinite; }
+@keyframes state-pulse { 50% { opacity: .2; } }

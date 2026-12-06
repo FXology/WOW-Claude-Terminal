@@ -783,6 +783,34 @@ try {
     return bad;
   });
 
+  await test("working or not, at a glance: the message box's edge sweeps while Claude works, orange when it waits, nothing when done; the state's dot pulses; the box says so (both looks)", async () => {
+    const bad = [];
+    await app.eval('localStorage.clear()');
+    await app.reload();
+    await sleep(1500);
+    const look = () => app.eval(`(() => {
+      const v = document.querySelector('.view:not([hidden])');
+      const edge = getComputedStyle(v.querySelector('.composer'), '::before');
+      return { edge: edge.content !== 'none' && edge.content !== 'normal', sweep: edge.animationName, color: edge.backgroundColor,
+        pulse: getComputedStyle(document.querySelector('#chat-bar .pill'), '::before').animationName, text: v.querySelector('.composer-input').placeholder };
+    })()`);
+    for (const skin of ['wow', 'default']) {
+      await setLook(skin);
+      const open = async (name) => { await app.click(`[...document.querySelectorAll('#projects .chat')].find((c) => c.textContent.includes('${name}'))`); await sleep(1000); return look(); };
+      const working = await open('Spell cooldown');
+      if (!working.edge || working.sweep !== 'composer-sweep') bad.push(`${skin}: working, no sweep: ${JSON.stringify(working)}`);
+      if (working.pulse !== 'state-pulse') bad.push(`${skin}: working, the dot doesn't pulse`);
+      if (!/working/i.test(working.text)) bad.push(`${skin}: working, the box says: ${working.text}`);
+      const done = await open('Save files load');
+      if (done.edge || done.pulse === 'state-pulse') bad.push(`${skin}: done, still looks busy: ${JSON.stringify(done)}`);
+      if (!/your turn/i.test(done.text)) bad.push(`${skin}: done, the box says: ${done.text}`);
+      const waits = await open('Inventory drag');
+      if (!waits.edge || waits.sweep === 'composer-sweep') bad.push(`${skin}: waiting for you, no steady edge: ${JSON.stringify(waits)}`);
+      bad.push(...(await fits()).map((x) => `${skin}: ${x}`));
+    }
+    return bad;
+  });
+
   await test('middle-click on a chat or a project opens its folder', async () => {
     const bad = [];
     const opened = () => app.eval(`window.__fake.log.filter((l) => l[0] === 'open_link' && l[1]).map((l) => l[1])`);
