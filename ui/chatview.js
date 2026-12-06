@@ -158,7 +158,8 @@ export function chatView(chat, hooks) {
   hint.append(modeBtn, hintText, statusLine, extrasToggle);
   hint.title = 'Claude Code shortcuts work here: Ctrl+X Ctrl+S send now, Ctrl+X Enter queue, Ctrl+C or Esc stop, Shift+Tab permission mode';
   composer.append(chips, row, hint);
-  // Slash commands: "/…" in the box lists Claude's own suggestions above it (↑↓ pick, Tab completes, Enter runs).
+  // Slash commands: "/…" in the box lists Claude's own suggestions right above it, floating over the bands (↑↓ pick,
+  // Tab completes, Enter runs).
   const slash = el('div', 'slash');
   slash.setAttribute('role', 'listbox');
   slash.setAttribute('aria-label', 'Slash commands');
@@ -168,7 +169,8 @@ export function chatView(chat, hooks) {
   const status = el('div', 'claude-status');
   status.hidden = true;
   const dock = el('div', 'dock');
-  dock.append(ask, slash, status, composer);
+  composer.append(slash);
+  dock.append(ask, status, composer);
   root.append(scroller, dock);
 
   let files = []; // paths waiting to go with the next message
@@ -368,6 +370,13 @@ export function chatView(chat, hooks) {
   function blockNode(b, role) {
     if (b.type === 'text') return role === 'user' ? userText(b.text) : markdown(b.text, false);
     if (b.type === 'tool_use') return toolCard(b);
+    if (b.type === 'compact') {
+      // Claude Code's summary when it compacted the chat: a marker, the summary folded inside.
+      const d = el('details', 'notice compacted');
+      d.title = 'Claude Code summarized the conversation so far to free context; open to read the summary it continues from';
+      d.append(el('summary', '', 'Conversation compacted'), markdown(b.text, false));
+      return d;
+    }
     if (b.type === 'image') return image(b.src);
     if (b.type === 'thinking') {
       const d = el('details', 'thinking');
@@ -929,7 +938,9 @@ export function chatView(chat, hooks) {
       modeBtn.hidden = !mode;
       modeBtn.classList.toggle('risky', /auto|bypass|dangerous/.test(key)); // warning-coloured, as the desktop app does
     },
-    setStatus(next) { showStatus(next); },
+    // While Claude's prompt holds the "/…" typed for suggestions, its screen shows its command list, not the mods'
+    // bands: the bands stay as they were.
+    setStatus(next) { if (!mirrored) showStatus(next); },
     setMenu(next) {
       if (JSON.stringify(next) !== JSON.stringify(menu)) showMenu(next);
     },

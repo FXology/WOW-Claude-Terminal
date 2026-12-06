@@ -165,7 +165,7 @@ export function openSettings(ctx) {
     section('Sounds',
       row('Game sounds', toggle(!ctx.muted, 'Game sounds', (on) => ctx.setMuted(!on)), 'WoW look only'),
       row('Volume', volumeBox),
-      row('Sounds folder', folder, ctx.sounds.count ? ctx.sounds.dir : 'Put .wav files here, or install with -Sounds <folder>')),
+      row('Sounds folder', folder, ctx.sounds.count ? ctx.sounds.dir : 'Put .wav files (and orc.cur) here, or install with -Sounds <folder> -Cursor')),
     section('Message box',
       row('Enter', seg([['send', 'Sends'], ['newline', 'New line']], settings.enterKey, 'Enter', (v) => { settings.enterKey = v; changed(); fillKeys(); }),
         'Ctrl+Enter does the other; Shift+Enter always sends now'),

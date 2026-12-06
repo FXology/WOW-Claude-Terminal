@@ -5,7 +5,7 @@
 //   powershell -ExecutionPolicy Bypass -File scripts\build-test.ps1
 //   node tests/new-user.mjs
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { launch, sleep, REPO, TEST_EXE } from './harness/harness.mjs';
@@ -50,6 +50,8 @@ try {
     if (!out.includes(`Copied ${SOUNDS.length} sounds`)) bad.push(`install said: ${out.trim()}`);
     const copied = readdirSync(join(appDir, 'sounds'));
     if (copied.length !== SOUNDS.length || copied.some((f) => !f.endsWith('.wav'))) bad.push(`sounds folder: ${copied.join(', ')}`);
+    // The orc cursor, as `install.ps1 -Cursor` leaves it (a Windows cursor stands in: the real one is Blizzard's and downloaded).
+    copyFileSync('C:/Windows/Cursors/aero_arrow.cur', join(appDir, 'sounds', 'orc.cur'));
     return bad;
   });
 
@@ -99,7 +101,7 @@ try {
     return bad;
   });
 
-  await check('sounds: found where install put them, and play in the WoW look', async () => {
+  await check('sounds and the orc cursor: found where install put them, and used in the WoW look', async () => {
     const bad = [];
     await app.click("document.getElementById('settings-open')");
     await sleep(500);
@@ -109,6 +111,13 @@ try {
     await sleep(300);
     if ((await app.eval('document.documentElement.dataset.skin')) !== 'wow') await app.click("document.getElementById('skin')");
     await sleep(400);
+    // The orc cursor: everywhere in the WoW look, loaded; an I-beam in the message box.
+    const cursor = await app.eval("getComputedStyle(document.body).cursor");
+    if (!cursor.includes('orc.cur')) bad.push(`the cursor: ${cursor}`);
+    const loads = await app.eval(`new Promise((ok) => { const i = new Image(); i.onload = () => ok(true); i.onerror = () => ok(false); i.src = getComputedStyle(document.body).cursor.split('"')[1] ?? ''; })`);
+    if (!loads) bad.push("the cursor file doesn't load");
+    const typing = await app.eval("getComputedStyle(document.querySelector('.composer-input') ?? document.querySelector('#search')).cursor");
+    if (typing !== 'text') bad.push(`where you type: ${typing}`);
     // What plays (the real playback: a stand-in is silent): each play() has to start.
     await app.eval(`(() => {
       window.__played = []; window.__playErr = null;

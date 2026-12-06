@@ -141,8 +141,9 @@ export function readStatus(lines) {
       out.ponytail = { level: levels.find((l) => l.current)?.label ?? '', levels, buttons, metrics, opened: true };
     }
   }
-  // Every other row there (anyone's mods), top to bottom; rules drawn inside a band are left out.
-  out.rows = above.filter(([y, l]) => !used.has(y) && !/^[\s─━═—-]+$/.test(l)).reverse().map(([y, l]) => rowOf(l, y));
+  // Every other row there (anyone's mods), top to bottom; rules drawn inside a band are left out, and so is Claude's own
+  // list of slash commands ("/clear   Start a new session…"), shown while "/…" is in its prompt.
+  out.rows = above.filter(([y, l]) => !used.has(y) && !/^[\s─━═—-]+$/.test(l) && !/^\s*\/[\w:.-]+(\s{2,}\S|\s*$)/.test(l)).reverse().map(([y, l]) => rowOf(l, y));
   // The status line under the prompt box (not the mode line, Claude's own).
   for (let y = p + 2; y < lines.length; y++) {
     const l = lines[y].trim();

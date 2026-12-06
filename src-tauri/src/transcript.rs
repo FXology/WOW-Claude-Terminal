@@ -176,11 +176,17 @@ fn entry(line: &[u8]) -> Option<Value> {
     if v["isSidechain"] == true || v["isMeta"] == true {
         return None;
     }
-    let blocks: Vec<Value> = match &v["message"]["content"] {
+    let mut blocks: Vec<Value> = match &v["message"]["content"] {
         Value::String(s) => text_block(s).into_iter().collect(),
         Value::Array(items) => items.iter().filter_map(block).collect(),
         _ => return None,
     };
+    // The summary Claude Code writes when it compacts the conversation: stored as a message of yours, but it's Claude's
+    // notes to itself; one block, shown folded as a marker.
+    if v["isCompactSummary"] == true {
+        let text = blocks.iter().filter_map(|b| b["text"].as_str()).collect::<Vec<_>>().join("\n\n");
+        blocks = vec![json!({ "type": "compact", "text": text })];
+    }
     (!blocks.is_empty()).then(|| json!({ "uuid": v["uuid"], "role": role, "time": v["timestamp"], "blocks": blocks }))
 }
 
@@ -319,6 +325,17 @@ mod tests {
             line(json!({"type":"assistant","uuid":"a2","message":{"content":[{"type":"text","text":"done"}]}})),
         ]
         .concat()
+    }
+
+    #[test]
+    fn a_compaction_summary_is_one_marker_not_a_message() {
+        let summary = line(json!({"type":"user","uuid":"s","isCompactSummary":true,"message":{"content":"This session is being continued...\n\nSummary:\n1. x"}}));
+        let e = entry(summary.as_bytes()).unwrap();
+        assert_eq!(e["blocks"].as_array().unwrap().len(), 1);
+        assert_eq!(e["blocks"][0]["type"], "compact");
+        assert!(e["blocks"][0]["text"].as_str().unwrap().contains("Summary:"));
+        let mine = line(json!({"type":"user","uuid":"m","message":{"content":"hi"}}));
+        assert_eq!(entry(mine.as_bytes()).unwrap()["blocks"][0]["type"], "text", "only the summary");
     }
 
     #[test]

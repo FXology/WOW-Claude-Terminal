@@ -180,6 +180,11 @@ let muted = stored('muted', false);
 invoke('sounds').then((found) => {
   soundFiles = found.files;
   soundsDir = found.dir;
+  // The orc gauntlet, as the widget has it (WoW look; only when it's been fetched: it's Blizzard's).
+  if (found.cursor) {
+    document.documentElement.style.setProperty('--cursor', `url("${convertFileSrc(found.cursor)}")`);
+    document.documentElement.dataset.cursor = '';
+  }
   $('sound').hidden = !Object.keys(found.files).length; // no sounds: no switch
 }).catch(() => {});
 function setMuted(next) {

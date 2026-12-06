@@ -3,9 +3,10 @@
 #   powershell -ExecutionPolicy Bypass -File scripts\install.ps1
 # -Sounds <folder> also copies game sounds (.wav, named like the Claude usage widget's) into the app's sounds folder;
 # none ship with the app (they're Blizzard's), e.g. -Sounds D:\path\to\ClaudeUsageWidget\sounds
+# -Cursor fetches the orc gauntlet cursor (Blizzard's too) the widget uses, from warcraftcn/ui at a fixed commit, checked.
 # -Dir <folder> installs there instead, as a portable copy: no shortcuts, no notification name (the tests use it).
 # -Exe <file> installs another build (the tests install the UI-test build, which keeps its own settings).
-param([string]$Sounds, [string]$Dir, [string]$Exe)
+param([string]$Sounds, [string]$Dir, [string]$Exe, [switch]$Cursor)
 $ErrorActionPreference = 'Stop'
 $built = if ($Exe) { $Exe } else { Join-Path $PSScriptRoot '..\src-tauri\target\release\wow-claude-terminal.exe' }
 if (-not (Test-Path $built)) { throw 'Build it first: cd src-tauri; cargo build --release' }
@@ -24,6 +25,18 @@ if ($Sounds) {
   New-Item -ItemType Directory -Force $to | Out-Null
   Copy-Item (Join-Path $Sounds '*.wav') $to -Force
   "Copied $(@(Get-ChildItem $to -Filter *.wav).Count) sounds into $to."
+}
+if ($Cursor) {
+  $to = Join-Path $dir 'sounds'
+  New-Item -ItemType Directory -Force $to | Out-Null
+  $cur = Join-Path $to 'orc.cur'
+  $url = 'https://raw.githubusercontent.com/TheOrcDev/warcraftcn-ui/c4cff745817de3d135ef56716338e6b3fa5fc7c4/components/ui/warcraftcn/assets/cursors/orc.cur'
+  Invoke-WebRequest -UseBasicParsing $url -OutFile "$cur.part"
+  if ((Get-FileHash "$cur.part" -Algorithm SHA256).Hash -ne 'D2974B616A208F4D8DE9EDEE08DA0229C74E48D0D184032EB160585F36071956') {
+    Remove-Item "$cur.part"; throw 'The cursor download is not the expected file; nothing installed.'
+  }
+  Move-Item "$cur.part" $cur -Force
+  "Installed the orc cursor: $cur"
 }
 
 if ($portable) { "Installed $exe (portable: no shortcuts)."; return }

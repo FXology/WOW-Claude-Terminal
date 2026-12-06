@@ -316,8 +316,12 @@ main { display: flex; flex-direction: column; min-width: 0; container: main / in
 /* ---- Bottom dock: Claude's question, then the message box ---- */
 .dock { flex: none; padding: 0 32px 16px; }
 .dock > * { max-width: 780px; margin: 0 auto; }
-/* Claude's slash-command suggestions, above the message box */
-.dock > .slash { margin: 0 auto 6px; }
+/* Claude's slash-command suggestions: on the message box's top edge, floating over the bands (--edge: the box's border) */
+.composer { position: relative; }
+.composer > .slash {
+  position: absolute; z-index: 6; left: calc(-1 * var(--edge, 1px)); right: calc(-1 * var(--edge, 1px)); bottom: calc(100% + var(--edge, 1px) + 6px);
+  max-height: min(320px, 45vh); overflow-y: auto;
+}
 .slash { display: flex; flex-direction: column; padding: 4px; background: var(--panel-hover); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgb(0 0 0 / .35); }
 .slash-item { display: flex; align-items: baseline; gap: 14px; padding: 6px 10px; border-radius: 6px; text-align: left; }
 .slash-item.picked, .slash-item:hover { background: var(--line); }
@@ -345,7 +349,7 @@ main { display: flex; flex-direction: column; min-width: 0; container: main / in
 .composer:focus-within { border-color: #3d4250; }
 .composer-row { display: flex; align-items: flex-end; gap: 8px; }
 .composer-input {
-  flex: 1; min-height: 22px; max-height: 220px; padding: 5px 0; resize: none; border: 0; outline: 0;
+  flex: 1; min-height: 22px; max-height: 220px; padding: 5px 0; resize: none; border: 0; outline: 0; box-sizing: border-box; /* grow() sets the height to scrollHeight, padding included */
   background: none; color: var(--text); font: 14px/1.5 var(--font-ui);
 }
 .composer-input::placeholder { color: var(--muted); }
@@ -685,3 +689,11 @@ dialog.settings::backdrop { background: rgb(0 0 0 / .55); }
 .seg.portraits button[role=radio]:hover { opacity: .9; }
 .seg.portraits button[role=radio][aria-checked=true] { opacity: 1; background: transparent center / contain no-repeat; box-shadow: 0 0 0 2px var(--primary); }
 [data-skin=wow] .seg.portraits button[role=radio][aria-checked=true] { box-shadow: 0 0 0 2px var(--gold); }
+
+/* "Conversation compacted": a marker like Stopped; open, Claude's summary at full width */
+.notice.compacted > summary { cursor: pointer; list-style: none; }
+.notice.compacted > summary::-webkit-details-marker { display: none; }
+.notice.compacted > summary::after { content: " ›"; }
+.notice.compacted[open] > summary::after { content: " ⌄"; }
+.notice.compacted[open] { align-self: stretch; display: block; padding: 8px 14px; border-radius: 8px; font-size: 13px; color: var(--text-2); }
+.notice.compacted[open] > summary { margin-bottom: 6px; font-size: 12px; color: var(--muted); }

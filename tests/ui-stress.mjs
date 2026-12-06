@@ -729,6 +729,60 @@ try {
     return bad;
   });
 
+  await test("slash list: right above the message box, floating over the bands (they don't move), both looks", async () => {
+    const bad = [];
+    await app.eval('localStorage.clear()');
+    await app.reload();
+    await sleep(1500);
+    for (const look of ['wow', 'default']) {
+      await setLook(look);
+      await app.click("[...document.querySelectorAll('#projects .chat')].find((c) => c.textContent.includes('Spell cooldown'))");
+      await sleep(1200);
+      const box = (sel) => app.eval(`(() => { const r = document.querySelector('.view:not([hidden]) ${sel}')?.getBoundingClientRect(); return r && !document.querySelector('.view:not([hidden]) ${sel}').hidden ? { top: r.top, bottom: r.bottom, left: r.left, right: r.right } : null; })()`);
+      const before = await box('.claude-status');
+      await app.click("document.querySelector('.view:not([hidden]) .composer-input')");
+      await app.type('/');
+      await sleep(900);
+      const list = await box('.slash');
+      const input = await box('.composer');
+      const after = await box('.claude-status');
+      if (!list) { bad.push(`${look}: no slash list`); continue; }
+      if (input.top - list.bottom < 0 || input.top - list.bottom > 12) bad.push(`${look}: the list ends ${Math.round(input.top - list.bottom)}px above the box`);
+      if (Math.abs(list.left - input.left) > 2 || Math.abs(list.right - input.right) > 2) bad.push(`${look}: the list isn't as wide as the box`);
+      if (before && after && Math.abs(before.top - after.top) > 1) bad.push(`${look}: the bands moved ${Math.round(after.top - before.top)}px`);
+      const onTop = await app.eval(`(() => { const r = document.querySelector('.view:not([hidden]) .slash').getBoundingClientRect(); const hit = document.elementFromPoint(r.left + r.width / 2, r.top + 12); return !!hit?.closest('.slash'); })()`);
+      if (!onTop) bad.push(`${look}: something covers the list`);
+      await app.key('Escape');
+      await app.eval("(() => { const i = document.querySelector('.view:not([hidden]) .composer-input'); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); })()");
+      await sleep(300);
+    }
+    return bad;
+  });
+
+  await test('a compacted chat: one "Conversation compacted" line, the summary folded inside, not a message of yours (both looks)', async () => {
+    const bad = [];
+    for (const look of ['wow', 'default']) {
+      await setLook(look);
+      await app.click("[...document.querySelectorAll('#projects .chat')].find((c) => c.textContent.includes('Save files load'))");
+      await sleep(1200);
+      const r = await app.eval(`(() => {
+        const v = document.querySelector('.view:not([hidden])');
+        const d = v.querySelector('.compacted');
+        return d && { inEvent: !!d.closest('.msg.event'), mine: [...v.querySelectorAll('.msg.user')].some((m) => m.textContent.includes('ran out of context')), open: d.open, label: d.querySelector('summary').textContent, h: d.getBoundingClientRect().height };
+      })()`);
+      if (!r) { bad.push(`${look}: no compacted marker`); continue; }
+      if (!r.inEvent || r.mine) bad.push(`${look}: shown as a message of yours`);
+      if (r.open || r.label !== 'Conversation compacted' || r.h > 40) bad.push(`${look}: not a folded one-line marker: ${JSON.stringify(r)}`);
+      await app.click("document.querySelector('.view:not([hidden]) .compacted > summary')");
+      await sleep(300);
+      const opened = await app.eval("(() => { const d = document.querySelector('.view:not([hidden]) .compacted'); return d.open && d.querySelector('.md, .markdown, strong') !== null && d.textContent.includes('Primary request'); })()");
+      if (!opened) bad.push(`${look}: opening it doesn't show the summary`);
+      bad.push(...(await fits()).map((x) => `${look}: ${x}`));
+      await app.click("document.querySelector('.view:not([hidden]) .compacted > summary')");
+    }
+    return bad;
+  });
+
   await test('middle-click on a chat or a project opens its folder', async () => {
     const bad = [];
     const opened = () => app.eval(`window.__fake.log.filter((l) => l[0] === 'open_link' && l[1]).map((l) => l[1])`);

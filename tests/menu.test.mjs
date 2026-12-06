@@ -177,3 +177,15 @@ assert.deepEqual(s5.tasks.items.map((t) => t.state), ['done', 'done', 'active', 
 assert.equal(s5.tasks.items[2].text, 'UGS setup: project config (uproject, p4ignore, UGS ini, script, paths, docs)', 'a long task goes on underneath');
 assert.equal(s5.rows.length, 0, 'none of it left as plain rows');
 console.log('tasks and the new dial: ok');
+
+const sep2 = '─'.repeat(60);
+const typing = readStatus([
+  'Caveman [ sub ] ▰▰▰▰▰▰▰▰▱▱ 80% caveman [ add ]',
+  '  /clear                Start a new session with empty context',
+  '  /remember-and-clear   Save everything worth keeping from the current',
+  '  /claude-api           Build and debug apps that use the Claude API',
+  sep2, '❯ /clea', sep2,
+]);
+assert.equal(typing.caveman.level, 80);
+assert.deepEqual(typing.rows.map((r) => JSON.stringify(r)), [], "Claude's slash list isn't a mod's band");
+console.log("slash list on Claude's screen: ok");

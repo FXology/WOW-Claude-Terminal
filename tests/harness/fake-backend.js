@@ -66,6 +66,8 @@
         ...tool('Bash', { command: 'cargo build -p spells', description: 'Build the spells crate' }, '   Compiling spells v0.4.2\n    Finished dev [unoptimized] target(s) in 6.81s'),
       ],
       c3d2e2bf: [
+        // Claude Code compacted this chat once: its summary, stored as a message of yours.
+        { role: 'user', time: at(), blocks: [{ type: 'compact', text: 'This session is being continued from a previous conversation that ran out of context. The summary below covers the earlier portion of the conversation.\n\nSummary:\n1. **Primary request:** make loading saves fast.\n2. **Found so far:** saves are 210 MB of pretty-printed JSON.' }] },
         you('Loading a save takes 9 seconds. Find out why.'),
         ...tool('Bash', { command: 'cargo run --release --bin profile-load -- saves/big.sav', description: 'Profile loading a large save' }, 'parse_json      6.92 s\nrebuild_world   1.71 s\nother           0.41 s'),
         said('Almost all of it is JSON parsing (6.9 s of 9). The save is 210 MB of pretty-printed JSON.\n\n**Fix:** saves are now written as compact binary (bincode), with a one-time converter for old saves:\n\n| | before | after |\n|---|---|---|\n| size | 210 MB | 31 MB |\n| load | 9.0 s | 0.8 s |\n\nOld saves still load; they convert on first save.'),

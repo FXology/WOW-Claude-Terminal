@@ -33,7 +33,8 @@ sound. Its game sounds are © Blizzard Entertainment, used under the
    agent view starts), grouped by their folder. No chats yet? **+ New chat**, pick a folder, say what the chat should
    do, Enter.
 4. **Click a chat** to read it and talk to it. ⚔ WoW at the bottom switches the look; ⚙ (or Ctrl+,) opens Settings.
-5. **Optional:** game sounds for the WoW look (`install.ps1 -Sounds <folder>`, see [Sounds](#sounds)), and the Claude
+5. **Optional:** game sounds and the orc cursor for the WoW look (`install.ps1 -Sounds <folder> -Cursor`, see
+   [Sounds](#sounds)), and the Claude
    usage widget opens its chats here (`wow-claude-terminal.exe --chat <id>` reuses the open window).
 
 ## A tour
@@ -241,6 +242,9 @@ character sheet when a project unrolls or rolls up, menu sounds, your bags for O
 and a removed one. None ship with the app (they're Blizzard's): it plays the `.wav` files in its `sounds` folder,
 named like the widget's. `install.ps1 -Sounds <folder>` copies them in (for example from the widget's `sounds` folder);
 Settings shows the folder and opens it. ♪ in the footer, or Settings, turns them off.
+
+The widget's orc gauntlet cursor too: `install.ps1 -Cursor` fetches it (from warcraftcn/ui at a fixed commit, checked)
+into the same folder, and the WoW look uses it everywhere but where you type.
 
 ## How it works
 
