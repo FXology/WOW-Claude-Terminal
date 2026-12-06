@@ -102,6 +102,8 @@ try {
       }
       await app.click(`document.querySelector('dialog.settings [aria-label="Avatar size: M"]')`);
       await app.click(`document.querySelector('dialog.settings [aria-label="Your avatar: Troll"]')`);
+      await app.click(`document.querySelector('dialog.settings [aria-label="Window: Normal"]')`);
+      await sleep(600);
       await app.click(`document.querySelector('dialog.settings [aria-label="Zoom: 100%"]')`);
       await sleep(300);
       await closeSettings();
@@ -862,6 +864,139 @@ try {
       if (Math.abs(where.x - 120) > 2 || Math.abs(where.y - 90) > 2) bad.push(`${look}: the widget didn't open where it was left: ${where.x},${where.y}`);
       await pick('Normal');
     }
+    return bad;
+  });
+
+  await test('the pickaxe mines: lifted slowly, smashed down fast, sparks at the hit that stay inside the icon (WoW)', async () => {
+    const bad = [];
+    await setLook('wow');
+    await sleep(500);
+    // Every frame of one swing (all its animations paused and stepped): where each spark is, its shadows included.
+    const r = await app.eval(`(() => {
+      const m = document.querySelector('#projects .need.work');
+      if (!m) return { none: true };
+      const anims = document.getAnimations().filter((a) => a.effect?.target === m || a.effect?.target?.parentElement === m);
+      const names = [...new Set(anims.map((a) => a.animationName))];
+      const box = m.getBoundingClientRect();
+      const out = [], angle = [];
+      let lit = 0, firstLit = null;
+      const pick = m.querySelector('.pick');
+      for (let t = 0; t <= 1200; t += 10) {
+        anims.forEach((a) => { a.pause(); a.currentTime = t; });
+        const p = new DOMMatrix(getComputedStyle(pick).transform === 'none' ? undefined : getComputedStyle(pick).transform);
+        angle.push([t, Math.atan2(p.b, p.a) * 180 / Math.PI]);
+        for (const pseudo of ['::before', '::after']) {
+          const cs = getComputedStyle(m, pseudo);
+          if (parseFloat(cs.opacity) < 0.05) continue;
+          lit++;
+          firstLit ??= t;
+          const mt = new DOMMatrix(cs.transform === 'none' ? undefined : cs.transform);
+          const size = parseFloat(cs.width), cx = parseFloat(cs.left) + size / 2, cy = parseFloat(cs.top) + size / 2;
+          const dots = [[0, 0], ...[...cs.boxShadow.matchAll(/(-?[\\d.]+)px (-?[\\d.]+)px/g)].map((d) => [+d[1], +d[2]])];
+          for (const [dx, dy] of dots) {
+            const x = cx + mt.e + dx * mt.a, y = cy + mt.f + dy * mt.d, half = size * mt.a / 2;
+            if (x - half < 0 || y - half < 0 || x + half > box.width || y + half > box.height) out.push(\`\${pseudo} at \${t} ms: \${x.toFixed(1)},\${y.toFixed(1)}\`);
+          }
+        }
+      }
+      anims.forEach((a) => a.play());
+      // The top of the swing (most raised), and the hit after it (most lowered).
+      const top = angle.reduce((a, b) => (b[1] < a[1] ? b : a));
+      const hit = angle.filter(([t]) => t > top[0]).reduce((a, b) => (b[1] > a[1] ? b : a));
+      const down = angle.filter(([t, a]) => t > top[0] && a > top[1] + 2)[0]?.[0] ?? top[0]; // when the smash starts
+      return { names, out: out.slice(0, 4), lit, firstLit, top, hit, lift: top[0], smash: hit[0] - down, still: getComputedStyle(m).animationName };
+    })()`);
+    if (r.none) return ['no working chat with a pickaxe'];
+    if (r.still !== 'none') bad.push(`the icon itself moves (${r.still}): only the pick should`);
+    for (const n of ['pick-swing', 'spark-left', 'spark-right']) if (!r.names.includes(n)) bad.push(`no ${n}: ${r.names.join(', ')}`);
+    if (!r.lit) bad.push('the sparks never show');
+    if (r.lift < 450) bad.push(`the lift isn't slow: ${r.lift} ms up`);
+    if (r.smash > 120) bad.push(`the smash isn't fast: ${r.smash} ms down`);
+    if (r.firstLit === null || Math.abs(r.firstLit - r.hit[0]) > 30) bad.push(`the sparks don't fly at the hit: hit ${r.hit[0]} ms, sparks ${r.firstLit} ms`);
+    bad.push(...r.out.map((o) => `a spark leaves the icon: ${o}`));
+    return bad;
+  });
+
+  await test('widget shadow: a soft shadow around the floating widget, inside the window; off in Settings, none (both looks)', async () => {
+    const bad = [];
+    await app.eval("localStorage.clear(); localStorage.setItem('settings', JSON.stringify({ frame: 'widget' }))");
+    await app.reload();
+    await sleep(1800);
+    const look = () => app.eval(`(() => {
+      const skin = document.documentElement.dataset.skin;
+      const card = document.querySelector(skin === 'wow' ? 'main' : 'body');
+      const r = card.getBoundingClientRect(), c = document.getElementById('win-controls').getBoundingClientRect();
+      const left = skin === 'wow' ? document.getElementById('sidebar').getBoundingClientRect().left : r.left;
+      // WoW: the iron's own shadow (a drop-shadow on the frames' copy behind the boards); default: the card's.
+      const shadow = skin === 'wow' ? getComputedStyle(document.body, '::after').filter : getComputedStyle(card).boxShadow;
+      return { shadow: shadow === '' ? 'none' : shadow, gap: [left, r.top, innerWidth - r.right, innerHeight - r.bottom].map(Math.round), controlsIn: c.top >= r.top && c.right <= r.right };
+    })()`);
+    for (const skin of ['wow', 'default']) {
+      await setLook(skin);
+      await sleep(300);
+      const on = await look();
+      if (on.shadow === 'none') bad.push(`${skin}: no shadow`);
+      if (Math.min(...on.gap) < 8) bad.push(`${skin}: no room for the shadow: ${on.gap}`);
+      if (!on.controlsIn) bad.push(`${skin}: the window's buttons are off the widget`);
+      bad.push(...(await fits()).map((x) => `${skin} shadow: ${x}`));
+      await openSettings();
+      await app.click("document.querySelector('dialog.settings [aria-label=\"Widget shadow\"]')");
+      await sleep(300);
+      await closeSettings();
+      const off = await look();
+      if (off.shadow !== 'none' || Math.max(...off.gap) > 1) bad.push(`${skin}: shadow off: ${JSON.stringify(off)}`);
+      await openSettings();
+      await app.click("document.querySelector('dialog.settings [aria-label=\"Widget shadow\"]')");
+      await sleep(300);
+      await closeSettings();
+    }
+    return bad;
+  });
+
+  await test('widget: the arrow on the chat\'s left edge folds the chats panel away, the window that much narrower and the chat where it was; kept after a restart; back again (both looks)', async () => {
+    const bad = [];
+    await app.eval("localStorage.clear(); localStorage.setItem('settings', JSON.stringify({ frame: 'widget' })); localStorage.setItem('bounds:widget', JSON.stringify({ x: 160, y: 110, w: 1000, h: 640 }))");
+    await app.reload();
+    await sleep(1800);
+    // Where the chat is on the screen (physical px), the window, the panel.
+    const at = () => app.eval(`(async () => {
+      const w = window.__TAURI__.window.getCurrentWindow();
+      const [p, s] = [await w.outerPosition(), await w.innerSize()];
+      const m = document.querySelector('main').getBoundingClientRect(), t = document.getElementById('chats-toggle').getBoundingClientRect();
+      return { x: p.x, w: s.width, mainX: Math.round(p.x + m.left * devicePixelRatio), mainW: Math.round(m.width * devicePixelRatio),
+        panel: document.getElementById('sidebar').getBoundingClientRect().width, toggle: t.width > 0, onEdge: Math.abs(t.left - m.left) < 20 && Math.abs((t.top + t.bottom) / 2 - (m.top + m.bottom) / 2) < 30,
+        label: document.getElementById('chats-toggle').getAttribute('aria-label') };
+    })()`);
+    for (const skin of ['wow', 'default']) {
+      await setLook(skin);
+      await sleep(400);
+      const open = await at();
+      if (!open.toggle || !open.onEdge) bad.push(`${skin}: no arrow in the middle of the chat's left edge: ${JSON.stringify(open)}`);
+      await app.click("document.getElementById('chats-toggle')");
+      await sleep(900);
+      const folded = await at();
+      if (folded.panel !== 0) bad.push(`${skin}: the chats panel still shows`);
+      if (Math.abs(folded.mainX - open.mainX) > 3) bad.push(`${skin}: the chat moved on screen: ${open.mainX} → ${folded.mainX}`);
+      if (Math.abs(folded.mainW - open.mainW) > 3) bad.push(`${skin}: the chat changed width: ${open.mainW} → ${folded.mainW}`);
+      if (folded.w >= open.w - 100) bad.push(`${skin}: the window isn't narrower: ${open.w} → ${folded.w}`);
+      if (!folded.toggle || !/show/i.test(folded.label)) bad.push(`${skin}: no arrow to unfold it: ${JSON.stringify(folded)}`);
+      bad.push(...(await fits()).map((x) => `${skin} folded: ${x}`));
+      await app.reload();
+      await sleep(1800);
+      const again = await at();
+      if (again.panel !== 0 || Math.abs(again.w - folded.w) > 3) bad.push(`${skin}: not kept after a restart: ${JSON.stringify(again)}`);
+      await app.click("document.getElementById('chats-toggle')");
+      await sleep(900);
+      const back = await at();
+      if (back.panel < 100 || Math.abs(back.w - open.w) > 3 || Math.abs(back.x - open.x) > 3) bad.push(`${skin}: unfolding didn't give the width back: ${JSON.stringify(open)} → ${JSON.stringify(back)}`);
+    }
+    // The normal window: no arrow, the panel always there.
+    await openSettings();
+    await app.click("document.querySelector('dialog.settings [aria-label=\"Window: Normal\"]')");
+    await sleep(900);
+    await closeSettings();
+    const normal = await at();
+    if (normal.toggle || normal.panel < 100) bad.push(`normal window: arrow ${normal.toggle}, panel ${normal.panel}`);
     return bad;
   });
 

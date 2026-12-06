@@ -52,22 +52,22 @@
 [data-skin=wow] button:focus-visible, [data-skin=wow] a:focus-visible, [data-skin=wow] summary:focus-visible { outline-color: var(--amber); }
 
 /* ---- Sidebar: the kit's card, a hinged wooden board ---- */
-/* card-bg.webp 560×720: iron sides 52, top (hinges) 64, bottom 48. Scale 0.5. Only the frame comes from it: its
+/* card-frame.webp (scripts/make-frame.py: the kit's card-bg.webp, its sides made to repeat without a seam) 560×1160: iron sides 52, top (hinges) 64, bottom 48. Scale 0.5. Only the frame comes from it: its
    middle tiled sideways would show a seam, so the planks are their own texture (planks.webp, cut from its middle and
    mirrored to tile seamlessly), as wide as the panel and repeating down it. */
 [data-skin=wow] #sidebar {
   border: solid transparent; border-width: 32px 26px 24px;
-  border-image: url(wow/card-bg.webp) 64 52 48 / 32px 26px 24px round;
+  border-image: url(wow/card-frame.webp) 64 52 48 / 32px 26px 24px round;
   background: url(wow/planks.webp) top left / 100% auto repeat-y; background-origin: padding-box; background-clip: padding-box;
 }
 /* Content keeps clear of the board's iron edges */
 [data-skin=wow] #sidebar > header { height: 40px; padding: 0 2px 0 10px; border-bottom: 1px solid rgb(138 106 58 / .6); }
 [data-skin=wow] .title { font: 700 16px var(--font-title); letter-spacing: .05em; text-transform: none; color: var(--gold); text-shadow: 0 1px 2px #000, 0 0 10px rgb(255 209 0 / .25); }
-/* Each project a hinged iron board (card-bg.webp, the app's own frame, scale 0.34) holding its chats as planks,
+/* Each project a hinged iron board (card-frame.webp, the app's own frame, scale 0.34) holding its chats as planks,
    its title on the kit's gold-filigree bar (accordion-header.webp 2716×406, stretched a little to 34px). */
 [data-skin=wow] .project {
   margin: 0 2px 10px; padding: 0 2px; border: solid transparent; border-width: 22px 17px 16px;
-  border-image: url(wow/card-bg.webp) 64 52 48 / 22px 17px 16px round; background: rgb(10 7 4 / .7); background-clip: padding-box;
+  border-image: url(wow/card-frame.webp) 64 52 48 / 22px 17px 16px round; background: rgb(10 7 4 / .7); background-clip: padding-box;
 }
 [data-skin=wow] .project-head {
   height: 34px; margin: 0; padding: 0 6px 4px;
@@ -122,9 +122,18 @@
 }
 @keyframes need-bob { 50% { transform: translateY(-2px); } }
 [data-skin=wow] .need.unread { animation: none; } /* "?" waits calmly; only "!" (needs you) bobs */
-/* Working: a pickaxe (drawn here), iron head and wooden handle, swinging from the grip; outlined by its wrapper's filter */
-[data-skin=wow] .need.work { width: 18px; height: 18px; margin-right: 6px; transform-origin: 12% 90%; animation: pick-swing 1.1s ease-in-out infinite;
+/* Working: a pickaxe (drawn here), iron head and wooden handle, mining: raised, a short wind-up, a fast strike, a jolt on
+   the rock and a few sparks off it, inside the icon's own 18 px (they burst from its lower right corner, where the
+   point lands, and die within 5 px). Only the pick swings; the icon and its outline (the wrapper's filter) stay put. */
+[data-skin=wow] .need.work { width: 18px; height: 18px; margin-right: 6px; animation: none;
   filter: drop-shadow(0 0 .6px #000) drop-shadow(0 0 .6px #000) drop-shadow(0 1px 0 #000) drop-shadow(0 0 4px rgb(255 214 150 / .4)); }
+[data-skin=wow] .need.work .pick { transform-origin: 12% 90%; animation: pick-swing 1.2s infinite; }
+[data-skin=wow] .need.work::before, [data-skin=wow] .need.work::after {
+  content: ""; position: absolute; left: 13px; top: 14.5px; width: 1.6px; height: 1.6px; border-radius: 50%; opacity: 0;
+  background: #fffbe6; box-shadow: -2px .5px 0 -.1px #ffd36a, 1px -1.5px 0 -.2px #ffe9a8, -1px -2.5px 0 -.3px #ffb030;
+  animation: spark-left 1.2s infinite;
+}
+[data-skin=wow] .need.work::after { left: 14px; top: 15px; box-shadow: 1.5px .5px 0 -.1px #ffc04a, .5px -1.5px 0 -.2px #fff3c4; animation-name: spark-right; }
 /* Bright enough to read on dark wood: polished iron, light oak */
 [data-skin=wow] .pick.handle { background: linear-gradient(#d29a58, #8f5d2c); }
 [data-skin=wow] .pick.head { background: linear-gradient(135deg, #fff, #e4ded0 50%, #b5afa2); }
@@ -132,8 +141,28 @@
 [data-skin=wow] .marks .need { margin: 0; }
 [data-skin=wow] .fold { color: rgb(214 170 84 / .85); font-size: 11px; text-shadow: 0 1px 0 #000; }
 [data-skin=wow] .count { font: 600 12px var(--font-ui); color: var(--muted); text-shadow: 0 1px 0 #000; }
-@keyframes pick-swing { 0%, 100% { transform: rotate(-16deg); } 45% { transform: rotate(10deg); } }
-@media (prefers-reduced-motion: reduce) { [data-skin=wow] .need.work { animation: none; } }
+@keyframes pick-swing {
+  0% { transform: rotate(10deg); animation-timing-function: cubic-bezier(.45, 0, .4, 1); } /* on the rock: lifted slowly */
+  54% { transform: rotate(-26deg); animation-timing-function: ease-out; } /* up */
+  62% { transform: rotate(-29deg); animation-timing-function: cubic-bezier(.75, 0, 1, .35); } /* a held breath, then down hard */
+  70% { transform: rotate(12deg); animation-timing-function: ease-out; } /* smash */
+  74% { transform: rotate(5deg); animation-timing-function: ease-in; } /* the rock kicks it back */
+  79% { transform: rotate(10deg); } /* and it rests there */
+  100% { transform: rotate(10deg); }
+}
+@keyframes spark-left {
+  0%, 69% { opacity: 0; transform: none; }
+  70.5% { opacity: 1; transform: scale(1.3); }
+  88% { opacity: 0; transform: translate(-5px, -6px) scale(.5); }
+  100% { opacity: 0; }
+}
+@keyframes spark-right {
+  0%, 70% { opacity: 0; transform: none; }
+  71.5% { opacity: 1; transform: scale(1.2); }
+  86% { opacity: 0; transform: translate(1.5px, -5px) scale(.5); }
+  100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { [data-skin=wow] .need.work .pick { animation: none; } }
 @media (prefers-reduced-motion: reduce) { [data-skin=wow] .need { animation: none; } }
 /* Search: the kit's riveted iron input frame (input-frame.webp 2048×400, border 72, scale 0.125; rivets repeat). */
 [data-skin=wow] .search { padding: 8px 2px 6px 4px; }
@@ -171,11 +200,11 @@
 [data-skin=wow] #new-chat { height: 30px; padding: 0 10px; font-size: 13px; }
 [data-skin=wow] .older { height: 30px; padding: 0 16px; font-size: 12px; }
 
-/* ---- The chat area: the same hinged iron board as the chats panel (card-bg.webp, its frame only, scale 0.5);
+/* ---- The chat area: the same hinged iron board as the chats panel (card-frame.webp, its frame only, scale 0.5);
    the chat bar is a wooden header inside it, as the panel's "Chats" header is. ---- */
 [data-skin=wow] main {
   border: solid transparent; border-width: 32px 26px 24px;
-  border-image: url(wow/card-bg.webp) 64 52 48 / 32px 26px 24px round;
+  border-image: url(wow/card-frame.webp) 64 52 48 / 32px 26px 24px round;
   background: #110c08; background-clip: padding-box;
 }
 [data-skin=wow] #chat-bar {
@@ -310,7 +339,7 @@
 [data-skin=wow] .settings .small { border-radius: 1px; border-color: rgb(138 106 58 / .6); color: var(--amber-text); }
 [data-skin=wow] .keys dt { color: var(--gold); }
 /* A very narrow chat area: smaller Chat/Terminal/Changes tabs */
-@container main (max-width: 440px) {
+@container main (max-width: 580px) {
   [data-skin=wow] .modes button { min-width: 0; padding: 0 4px; font-size: 11px; letter-spacing: .02em; }
   /* three gold tabs and the close button in ~235px: thinner frames, Changes as "±" (still named Changes for screen readers) */
   [data-skin=wow] .modes { gap: 2px; }
@@ -411,6 +440,9 @@
 [data-skin=wow][data-cursor] :is(input, textarea, [contenteditable=true], .xterm-screen, .xterm-screen *) { cursor: text; }
 [data-skin=wow] .notice.compacted[open] { border: 1px solid #3a2c1a; border-image: none; background: rgb(6 4 3 / .75); padding: 8px 14px; }
 /* The floating widget, WoW: the window's buttons and grip on the main board's iron, gold */
-[data-frame=widget][data-skin=wow] #win-controls { top: 5px; right: 30px; }
+[data-frame=widget][data-skin=wow] #win-controls { top: calc(var(--inset) + 5px); right: calc(var(--inset) + 30px); }
 [data-frame=widget][data-skin=wow] #win-controls button { color: var(--gold); text-shadow: 0 1px 0 #000; }
-[data-frame=widget][data-skin=wow] #win-grip { right: 6px; bottom: 6px; --muted: var(--gold); }
+[data-frame=widget][data-skin=wow] #win-grip { right: calc(var(--inset) + 6px); bottom: calc(var(--inset) + 6px); --muted: var(--gold); }
+/* The chats panel's arrow, WoW: a small iron tab on the main board's left iron */
+[data-frame=widget][data-skin=wow] #chats-toggle { --toggle-x: 4px; width: 16px; border-radius: 0 3px 3px 0; background: linear-gradient(90deg, #3a2a17, #20160c);
+  color: var(--gold); box-shadow: inset 0 0 0 1px rgb(138 106 58 / .8), 0 2px 4px rgb(0 0 0 / .6); text-shadow: 0 1px 0 #000; opacity: .9; }

@@ -305,5 +305,6 @@ along the way mixed in where they play: `$env:WOW_SOUNDS = "<an installed copy>\
   [marked](https://github.com/markedjs/marked) (MIT) and [DOMPurify](https://github.com/cure53/DOMPurify) (Apache-2.0).
 - In `ui/wow`: frames, buttons, tabs, panels, parchment, portrait frames and hero portraits from
   [warcraftcn/ui](https://github.com/TheOrcDev/warcraftcn-ui) (MIT; the avatars put its hero portraits in its
-  portrait frames, made by `scripts/make-avatars.py`), and the [Cinzel](https://github.com/NDISCOVER/Cinzel) font (SIL Open Font License), each with its
+  portrait frames, made by `scripts/make-avatars.py`; the boards' frame, `card-frame.webp`, is its card made to repeat without a
+  seam by `scripts/make-frame.py`), and the [Cinzel](https://github.com/NDISCOVER/Cinzel) font (SIL Open Font License), each with its
   license file. The project icons, marks and pickaxe are drawn in this repo. No Blizzard assets ship with the app.

@@ -189,3 +189,15 @@ const typing = readStatus([
 assert.equal(typing.caveman.level, 80);
 assert.deepEqual(typing.rows.map((r) => JSON.stringify(r)), [], "Claude's slash list isn't a mod's band");
 console.log("slash list on Claude's screen: ok");
+
+// A long answer of Claude's right above the mods: its lines go on indented under its "● ", and none is a mod's row.
+const answer = readStatus([
+  '● Mapping is good. Some notes:', '  - Pad: LT/RT = left/right roll, L3/R3 = boost', '  - KB+M: Q/E = track', '', "  What I'd change:", '  - Pad, keep the core', '',
+  'Caveman [ sub ] ▰▰▰▰▰▰▰▰▱▱ 80% caveman [ add ]',
+  '● full  $0.00  13h 44m',
+  '', sep, '❯ ', sep,
+]);
+assert.equal(answer.caveman.level, 80);
+assert.equal(answer.ponytail.level, 'full');
+assert.deepEqual(answer.rows.map((r) => r.map((t) => t.text).join(' ')), [], "Claude's answer isn't a mod's row");
+console.log("an answer above the mods: ok");

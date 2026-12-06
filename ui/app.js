@@ -1159,6 +1159,7 @@ $('refresh').onclick = () => refresh();
 const REPO = 'https://github.com/FXology/WOW-Claude-Terminal';
 let poller = 0;
 function applySettings() {
+  document.documentElement.toggleAttribute('data-shadow', settings.shadow);
   applyFrame(settings.frame);
   document.documentElement.dataset.motion = settings.motion;
   document.documentElement.style.setProperty('--avatar', `${settings.avatar}px`);
@@ -1171,7 +1172,7 @@ function applySettings() {
 // The window as a floating widget (Settings → Window): no title bar, on top of other windows, see-through around the
 // frames, dragged by them, sized from its corner. Each frame keeps its own size and place (the normal window's comes
 // back as it was), saved as they change. Started in the normal one, the window opens as it always has.
-const WIDGET = { width: 900, height: 620, min: [600, 380] };
+const WIDGET = { width: 900, height: 620, min: [600, 380], minAlone: [380, 320] };
 let frame = null; // the frame the window is in now
 let saveBoundsTimer = 0;
 async function saveBounds(w, which) {
@@ -1191,7 +1192,9 @@ async function applyFrame(next) {
   }
   const win = window.__TAURI__.window;
   const w = win?.getCurrentWindow();
-  if (!w || next === frame || (frame === null && !widget)) { frame = next; return; }
+  if (!w || next === frame) { frame = next; return; }
+  // Started in the normal frame: as it opened, unless the page was reloaded with the widget's frame still on.
+  if (frame === null && !widget && await w.isDecorated().catch(() => true)) { frame = next; return; }
   const was = frame;
   frame = next;
   const dpi = window.__TAURI__.dpi ?? win;
@@ -1201,18 +1204,62 @@ async function applyFrame(next) {
     await w.setDecorations(!widget);
     await w.setShadow(!widget);
     await w.setAlwaysOnTop(widget);
-    await w.setMinSize(new dpi.LogicalSize(...(widget ? WIDGET.min : [700, 400])));
+    await w.setMinSize(new dpi.LogicalSize(...(widget ? (chatsCollapsed ? WIDGET.minAlone : WIDGET.min) : [700, 400])));
     const b = stored(`bounds:${next}`, null);
     if (b?.w) {
       await w.setSize(new dpi.PhysicalSize(b.w, b.h));
       await w.setPosition(new dpi.PhysicalPosition(b.x, b.y));
-    } else if (widget) {
-      await w.setSize(new dpi.LogicalSize(WIDGET.width, WIDGET.height));
+    } else {
+      await w.setSize(new dpi.LogicalSize(...(widget ? [WIDGET.width, WIDGET.height] : [1400, 900]))); // as tauri.conf.json opens it
       await w.center();
     }
     if (b?.max) await w.maximize();
   } catch (e) { say(`The window couldn't change: ${e}`, true); }
 }
+// The widget's chats panel folded away (the arrow on the chat's left edge), for when one chat is all you need: the
+// window gets as much narrower, the chat staying where it is on the screen; unfolding gives the width back.
+let chatsCollapsed = stored('chatsCollapsed', false);
+function showChatsToggle() {
+  const t = $('chats-toggle');
+  t.textContent = chatsCollapsed ? '›' : '‹';
+  t.title = chatsCollapsed ? 'Show the chats panel' : 'Hide the chats panel: just this chat, a narrower widget';
+  t.setAttribute('aria-label', chatsCollapsed ? 'Show the chats panel' : 'Hide the chats panel');
+  t.setAttribute('aria-expanded', String(!chatsCollapsed));
+}
+async function toggleChats() {
+  const win = window.__TAURI__.window;
+  const w = win?.getCurrentWindow();
+  const dpi = window.__TAURI__.dpi ?? win;
+  const next = !chatsCollapsed;
+  // Physical pixels: the panel and its edge as wide as they are on screen (zoom and display scale included).
+  const shift = next ? Math.round(($('sidebar').getBoundingClientRect().width) * devicePixelRatio) : stored('chatsShift', 0);
+  try {
+    const [p, s] = w ? [await w.outerPosition(), await w.innerSize()] : [];
+    if (next) {
+      chatsCollapsed = true;
+      document.documentElement.dataset.chats = 'collapsed';
+      store('chatsShift', shift);
+      if (w) {
+        await w.setMinSize(new dpi.LogicalSize(...WIDGET.minAlone));
+        await w.setPosition(new dpi.PhysicalPosition(p.x + shift, p.y));
+        await w.setSize(new dpi.PhysicalSize(s.width - shift, s.height));
+      }
+    } else {
+      if (w) {
+        await w.setPosition(new dpi.PhysicalPosition(p.x - shift, p.y));
+        await w.setSize(new dpi.PhysicalSize(s.width + shift, s.height));
+        await w.setMinSize(new dpi.LogicalSize(...WIDGET.min));
+      }
+      chatsCollapsed = false;
+      delete document.documentElement.dataset.chats;
+    }
+  } catch (e) { say(`The window couldn't change: ${e}`, true); }
+  store('chatsCollapsed', chatsCollapsed);
+  showChatsToggle();
+  play('tick');
+}
+showChatsToggle();
+$('chats-toggle').onclick = toggleChats;
 {
   const w = window.__TAURI__.window?.getCurrentWindow();
   $('win-min').onclick = () => w?.minimize();

@@ -12,7 +12,7 @@ export const CHOICES = {
 };
 // What each portrait shows, for its button's name.
 export const PORTRAITS = { troll: 'Troll', shaman: 'Orc shaman', 'hooded-orc': 'Hooded orc', forsaken: 'Forsaken', 'blood-elf': 'Blood elf', alliance: 'Alliance knight' };
-const DEFAULTS = { zoom: 100, frame: 'window', avatar: 42, portrait: 'troll', motion: 'system', enterKey: 'send', poll: 4, volume: 70, slash: true, extras: true, toasts: true };
+const DEFAULTS = { zoom: 100, frame: 'window', shadow: true, avatar: 42, portrait: 'troll', motion: 'system', enterKey: 'send', poll: 4, volume: 70, slash: true, extras: true, toasts: true };
 
 function read() {
   try { return JSON.parse(localStorage.getItem('settings')) ?? {}; } catch { return {}; }
@@ -23,7 +23,7 @@ export function clean(raw) {
   const s = { ...DEFAULTS };
   for (const [key, options] of Object.entries(CHOICES)) if (options.includes(raw?.[key])) s[key] = raw[key];
   if (Number.isFinite(raw?.volume)) s.volume = Math.round(Math.min(100, Math.max(0, raw.volume)));
-  for (const key of ['slash', 'extras', 'toasts']) if (typeof raw?.[key] === 'boolean') s[key] = raw[key];
+  for (const key of ['slash', 'extras', 'toasts', 'shadow']) if (typeof raw?.[key] === 'boolean') s[key] = raw[key];
   return s;
 }
 
@@ -159,6 +159,8 @@ export function openSettings(ctx) {
       row('Look', seg([['wow', '⚔ WoW'], ['default', 'Default']], ctx.skin, 'Look', (v) => ctx.setSkin(v))),
       row('Window', seg([['window', 'Normal'], ['widget', 'Floating widget']], settings.frame, 'Window', (v) => { settings.frame = v; changed(); }),
         'Floating: no title bar, on top of other windows, see-through around the frames; drag it by its frames. Each keeps its own size and place'),
+      row('Widget shadow', toggle(settings.shadow, 'Widget shadow', (on) => { settings.shadow = on; changed(); }),
+        'A soft shadow around the floating widget, to stand out from the desktop'),
       row('Zoom', seg(CHOICES.zoom.map((z) => [z, `${z}%`]), settings.zoom, 'Zoom', (v) => { settings.zoom = v; changed(); })),
       row('Avatar size', seg([[0, 'Off'], [32, 'S'], [42, 'M'], [56, 'L'], [72, 'XL']], settings.avatar, 'Avatar size', (v) => { settings.avatar = v; changed(); }),
         'The portraits beside the messages, WoW look'),

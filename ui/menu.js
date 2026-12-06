@@ -65,6 +65,8 @@ export function readStatus(lines) {
     blanks = 0;
     if (!TIP.test(line)) {
       if (/^\s*(❯|⎿|└)/.test(line)) break;
+      // Claude's message goes on under its "● " indented two spaces: the conversation (its slash list, "  /clear …", isn't)
+      if (/^ {2}[^\s└⎿/]/.test(line)) break;
       if (/^\s*[●⏺]\s/.test(line) && !/^\s*●\s+(off|lite|full|ultra)\b/.test(line) && !/\S {3,}\S/.test(line)) break;
       if (/^\s*[✻✶✳✢·*✽✱]\s/.test(line) && !SPIN.test(line)) break;
     }
