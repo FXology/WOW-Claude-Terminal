@@ -410,3 +410,7 @@
 [data-skin=wow][data-cursor], [data-skin=wow][data-cursor] * { cursor: var(--cursor), auto; }
 [data-skin=wow][data-cursor] :is(input, textarea, [contenteditable=true], .xterm-screen, .xterm-screen *) { cursor: text; }
 [data-skin=wow] .notice.compacted[open] { border: 1px solid #3a2c1a; border-image: none; background: rgb(6 4 3 / .75); padding: 8px 14px; }
+/* The floating widget, WoW: the window's buttons and grip on the main board's iron, gold */
+[data-frame=widget][data-skin=wow] #win-controls { top: 5px; right: 30px; }
+[data-frame=widget][data-skin=wow] #win-controls button { color: var(--gold); text-shadow: 0 1px 0 #000; }
+[data-frame=widget][data-skin=wow] #win-grip { right: 6px; bottom: 6px; --muted: var(--gold); }

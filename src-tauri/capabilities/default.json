@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "The main window: core IPC, setting its zoom (Settings → Zoom), its icon following the look, toasts and flashing its taskbar button when a chat needs you; the app's own commands are allowed by default.",
+  "description": "The main window: core IPC, setting its zoom (Settings → Zoom), its icon following the look, its frame (Settings → Window: the floating widget has none, stays on top, is moved and sized by the app), toasts and flashing its taskbar button when a chat needs you; the app's own commands are allowed by default.",
   "windows": [
     "main"
   ],
@@ -10,6 +10,19 @@
     "core:webview:allow-set-webview-zoom",
     "core:window:allow-request-user-attention",
     "core:window:allow-set-icon",
+    "core:window:allow-set-decorations",
+    "core:window:allow-set-shadow",
+    "core:window:allow-set-always-on-top",
+    "core:window:allow-set-min-size",
+    "core:window:allow-set-size",
+    "core:window:allow-set-position",
+    "core:window:allow-center",
+    "core:window:allow-maximize",
+    "core:window:allow-unmaximize",
+    "core:window:allow-minimize",
+    "core:window:allow-close",
+    "core:window:allow-start-dragging",
+    "core:window:allow-start-resize-dragging",
     "notification:allow-notify"
   ]
 }

@@ -1159,6 +1159,7 @@ $('refresh').onclick = () => refresh();
 const REPO = 'https://github.com/FXology/WOW-Claude-Terminal';
 let poller = 0;
 function applySettings() {
+  applyFrame(settings.frame);
   document.documentElement.dataset.motion = settings.motion;
   document.documentElement.style.setProperty('--avatar', `${settings.avatar}px`);
   document.documentElement.style.setProperty('--avatar-you', `url(wow/avatar-${settings.portrait}.webp)`);
@@ -1167,6 +1168,62 @@ function applySettings() {
   poller = setInterval(() => { if (!document.hidden || settings.toasts) refresh(); }, settings.poll * 1000);
   for (const v of views.values()) v.chat.refreshHint();
 }
+// The window as a floating widget (Settings → Window): no title bar, on top of other windows, see-through around the
+// frames, dragged by them, sized from its corner. Each frame keeps its own size and place (the normal window's comes
+// back as it was), saved as they change. Started in the normal one, the window opens as it always has.
+const WIDGET = { width: 900, height: 620, min: [600, 380] };
+let frame = null; // the frame the window is in now
+let saveBoundsTimer = 0;
+async function saveBounds(w, which) {
+  try {
+    const max = which === 'window' && await w.isMaximized();
+    const [p, s] = [await w.outerPosition(), await w.innerSize()]; // setSize sets the inner size, setPosition the outer
+    store(`bounds:${which}`, max ? { ...stored(`bounds:${which}`, {}), max } : { x: p.x, y: p.y, w: s.width, h: s.height });
+  } catch { /* not kept: it opens where it would have */ }
+}
+async function applyFrame(next) {
+  const widget = next === 'widget';
+  document.documentElement.dataset.frame = next;
+  $('win-controls').hidden = $('win-grip').hidden = !widget;
+  // Dragged by the frames, the bars and the gaps between (only where nothing else is: buttons still click).
+  for (const node of [document.body, $('sidebar'), document.querySelector('main'), document.querySelector('#sidebar > header'), $('chat-bar')]) {
+    node.toggleAttribute('data-tauri-drag-region', widget);
+  }
+  const win = window.__TAURI__.window;
+  const w = win?.getCurrentWindow();
+  if (!w || next === frame || (frame === null && !widget)) { frame = next; return; }
+  const was = frame;
+  frame = next;
+  const dpi = window.__TAURI__.dpi ?? win;
+  try {
+    if (was) await saveBounds(w, was);
+    if (widget && await w.isMaximized()) await w.unmaximize();
+    await w.setDecorations(!widget);
+    await w.setShadow(!widget);
+    await w.setAlwaysOnTop(widget);
+    await w.setMinSize(new dpi.LogicalSize(...(widget ? WIDGET.min : [700, 400])));
+    const b = stored(`bounds:${next}`, null);
+    if (b?.w) {
+      await w.setSize(new dpi.PhysicalSize(b.w, b.h));
+      await w.setPosition(new dpi.PhysicalPosition(b.x, b.y));
+    } else if (widget) {
+      await w.setSize(new dpi.LogicalSize(WIDGET.width, WIDGET.height));
+      await w.center();
+    }
+    if (b?.max) await w.maximize();
+  } catch (e) { say(`The window couldn't change: ${e}`, true); }
+}
+{
+  const w = window.__TAURI__.window?.getCurrentWindow();
+  $('win-min').onclick = () => w?.minimize();
+  $('win-close').onclick = () => w?.close();
+  $('win-grip').onpointerdown = (e) => { if (e.button === 0) { e.preventDefault(); w?.startResizeDragging('SouthEast'); } };
+  // The widget's place and size, kept as they change (a restart opens it there).
+  const later = () => { if (frame !== 'widget') return; clearTimeout(saveBoundsTimer); saveBoundsTimer = setTimeout(() => saveBounds(w, 'widget'), 400); };
+  w?.onMoved(later);
+  w?.onResized(later);
+}
+
 async function showSettings() {
   const version = await window.__TAURI__.app?.getVersion().catch(() => '');
   play('menuOpen');

@@ -6,12 +6,13 @@ export const CHOICES = {
   motion: ['system', 'off'], // follow Windows' "Animation effects", or none
   enterKey: ['send', 'newline'], // what Enter does in the message box (Ctrl+Enter does the other)
   poll: [2, 4, 10, 30], // seconds between reads of the chat list
+  frame: ['window', 'widget'], // a normal window, or the floating widget (no title bar, on top, see-through edges)
   avatar: [0, 32, 42, 56, 72], // px of the portraits beside the messages (WoW look); 0 hides them
   portrait: ['troll', 'shaman', 'hooded-orc', 'forsaken', 'blood-elf', 'alliance'], // yours, ui/wow/avatar-<name>.webp
 };
 // What each portrait shows, for its button's name.
 export const PORTRAITS = { troll: 'Troll', shaman: 'Orc shaman', 'hooded-orc': 'Hooded orc', forsaken: 'Forsaken', 'blood-elf': 'Blood elf', alliance: 'Alliance knight' };
-const DEFAULTS = { zoom: 100, avatar: 42, portrait: 'troll', motion: 'system', enterKey: 'send', poll: 4, volume: 70, slash: true, extras: true, toasts: true };
+const DEFAULTS = { zoom: 100, frame: 'window', avatar: 42, portrait: 'troll', motion: 'system', enterKey: 'send', poll: 4, volume: 70, slash: true, extras: true, toasts: true };
 
 function read() {
   try { return JSON.parse(localStorage.getItem('settings')) ?? {}; } catch { return {}; }
@@ -156,6 +157,8 @@ export function openSettings(ctx) {
   body.append(
     section('Appearance',
       row('Look', seg([['wow', '⚔ WoW'], ['default', 'Default']], ctx.skin, 'Look', (v) => ctx.setSkin(v))),
+      row('Window', seg([['window', 'Normal'], ['widget', 'Floating widget']], settings.frame, 'Window', (v) => { settings.frame = v; changed(); }),
+        'Floating: no title bar, on top of other windows, see-through around the frames; drag it by its frames. Each keeps its own size and place'),
       row('Zoom', seg(CHOICES.zoom.map((z) => [z, `${z}%`]), settings.zoom, 'Zoom', (v) => { settings.zoom = v; changed(); })),
       row('Avatar size', seg([[0, 'Off'], [32, 'S'], [42, 'M'], [56, 'L'], [72, 'XL']], settings.avatar, 'Avatar size', (v) => { settings.avatar = v; changed(); }),
         'The portraits beside the messages, WoW look'),

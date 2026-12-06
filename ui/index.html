@@ -34,6 +34,12 @@
 </aside>
 <div id="sidebar-resize" role="separator" aria-orientation="vertical" aria-label="Resize the chats panel" tabindex="0"
   title="Drag to resize · double-click to reset"></div>
+<!-- The floating widget's own controls (Settings → Window): it has no title bar -->
+<div id="win-controls" hidden>
+  <button id="win-min" type="button" title="Minimize" aria-label="Minimize">–</button>
+  <button id="win-close" type="button" title="Close" aria-label="Close">✕</button>
+</div>
+<div id="win-grip" hidden title="Drag to resize" aria-hidden="true"></div>
 <main>
   <div id="chat-bar" hidden>
     <span class="dot" aria-hidden="true"></span>

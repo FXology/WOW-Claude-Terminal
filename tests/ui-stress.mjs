@@ -811,6 +811,60 @@ try {
     return bad;
   });
 
+  await test('floating widget: no title bar, on top, see-through around the frames, own buttons and grip; kept after a restart; Normal brings the window back as it was (both looks)', async () => {
+    const bad = [];
+    await app.eval('localStorage.clear()');
+    await app.reload();
+    await sleep(1500);
+    const win = () => app.eval(`(async () => {
+      const w = window.__TAURI__.window.getCurrentWindow();
+      const [p, s] = [await w.outerPosition(), await w.outerSize()];
+      const css = (sel, prop) => getComputedStyle(document.querySelector(sel))[prop];
+      const shown = (id) => !document.getElementById(id).hidden && document.getElementById(id).getBoundingClientRect().width > 0;
+      return { decorated: await w.isDecorated(), top: await w.isAlwaysOnTop(), x: p.x, y: p.y, w: s.width, h: s.height,
+        frame: document.documentElement.dataset.frame, html: css('html', 'backgroundColor'), body: css('body', 'backgroundColor'),
+        controls: shown('win-controls'), grip: shown('win-grip'), drag: document.querySelector('main').hasAttribute('data-tauri-drag-region') };
+    })()`);
+    const pick = async (label) => { await openSettings(); await app.click(`document.querySelector('dialog.settings [aria-label="Window: ${label}"]')`); await sleep(900); await closeSettings(); await sleep(300); };
+    const normal = await win();
+    if (!normal.decorated || normal.top || normal.controls || normal.drag) bad.push(`normal at first: ${JSON.stringify(normal)}`);
+    for (const look of ['wow', 'default']) {
+      await setLook(look);
+      await pick('Floating widget');
+      const w = await win();
+      if (w.decorated) bad.push(`${look}: the widget has a title bar`);
+      if (!w.top) bad.push(`${look}: the widget isn't on top`);
+      if (!w.controls || !w.grip || !w.drag) bad.push(`${look}: buttons ${w.controls}, grip ${w.grip}, drag ${w.drag}`);
+      if (w.html !== 'rgba(0, 0, 0, 0)') bad.push(`${look}: the window behind the page isn't see-through: ${w.html}`);
+      if (look === 'wow' && w.body !== 'rgba(0, 0, 0, 0)') bad.push(`wow: the gaps around the frames aren't see-through: ${w.body}`);
+      if (w.w >= normal.w && w.h >= normal.h) bad.push(`${look}: the widget is as big as the window (${w.w}×${w.h})`);
+      // Its buttons clear of the chat bar's, and every part fits.
+      await app.click("[...document.querySelectorAll('#projects .chat')].find((c) => c.textContent.includes('Spell cooldown'))");
+      await sleep(800);
+      const clash = await app.eval("(() => { const a = document.getElementById('win-controls').getBoundingClientRect(); return [...document.querySelectorAll('#chat-bar button:not([hidden])')].filter((b) => { const r = b.getBoundingClientRect(); return r.width && r.left < a.right && r.right > a.left && r.top < a.bottom && r.bottom > a.top; }).map((b) => b.textContent.trim()); })()");
+      if (clash.length) bad.push(`${look}: the window's buttons cover ${clash.join(', ')}`);
+      bad.push(...(await fits()).map((x) => `${look} widget: ${x}`));
+      // Moved, then a restart: still the widget, where it was.
+      await app.eval("window.__TAURI__.window.getCurrentWindow().setPosition(new window.__TAURI__.dpi.PhysicalPosition(120, 90))");
+      await sleep(900);
+      await app.reload();
+      await sleep(1800);
+      const again = await win();
+      if (again.decorated || again.frame !== 'widget') bad.push(`${look}: after a restart: ${JSON.stringify(again)}`);
+      await pick('Normal');
+      const back = await win();
+      if (!back.decorated || back.top || back.controls) bad.push(`${look}: back to normal: ${JSON.stringify(back)}`);
+      if (Math.abs(back.w - normal.w) > 2 || Math.abs(back.h - normal.h) > 2 || Math.abs(back.x - normal.x) > 2 || Math.abs(back.y - normal.y) > 2) {
+        bad.push(`${look}: the normal window didn't come back as it was: ${normal.x},${normal.y} ${normal.w}×${normal.h} → ${back.x},${back.y} ${back.w}×${back.h}`);
+      }
+      await pick('Floating widget');
+      const where = await win();
+      if (Math.abs(where.x - 120) > 2 || Math.abs(where.y - 90) > 2) bad.push(`${look}: the widget didn't open where it was left: ${where.x},${where.y}`);
+      await pick('Normal');
+    }
+    return bad;
+  });
+
   await test('middle-click on a chat or a project opens its folder', async () => {
     const bad = [];
     const opened = () => app.eval(`window.__fake.log.filter((l) => l[0] === 'open_link' && l[1]).map((l) => l[1])`);

@@ -714,3 +714,19 @@ dialog.settings::backdrop { background: rgb(0 0 0 / .55); }
 @keyframes composer-sweep { from { background-position: -54% 0, 0 0; } to { background-position: 154% 0, 0 0; } }
 #chat-bar:is([data-state=working], [data-state=running]) .pill::before { animation: state-pulse 1.2s ease-in-out infinite; }
 @keyframes state-pulse { 50% { opacity: .2; } }
+
+/* The floating widget (Settings → Window): the window is see-through where the page paints nothing. The default look
+   is one rounded card; the WoW look leaves just its two framed boards, the desktop showing around their iron. */
+[data-frame=widget], [data-frame=widget] body { background: transparent; }
+/* Default: a slim strip on top to drag it by and hold its buttons (the WoW boards' iron does both) */
+[data-frame=widget][data-skin=default] body { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; box-sizing: border-box; padding-top: 26px; }
+#win-controls { position: fixed; z-index: 50; top: 2px; right: 8px; display: flex; gap: 2px; }
+#win-controls button { width: 24px; height: 22px; border-radius: 4px; color: var(--muted); font-size: 13px; line-height: 1; }
+#win-controls button:hover { color: var(--text); background: rgb(255 255 255 / .08); }
+#win-controls #win-close:hover { color: #fff; background: #c42b1c; }
+#win-grip {
+  position: fixed; z-index: 50; right: 2px; bottom: 2px; width: 14px; height: 14px; cursor: nwse-resize;
+  background: linear-gradient(135deg, transparent 50%, var(--muted) 50% 58%, transparent 58% 70%, var(--muted) 70% 78%, transparent 78%);
+  opacity: .6;
+}
+#win-grip:hover { opacity: 1; }
