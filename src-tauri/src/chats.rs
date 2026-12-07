@@ -61,6 +61,20 @@ struct Raw {
     state: Option<String>,
     cwd: Option<String>,
     session_id: Option<String>,
+    status: Option<String>,
+}
+
+/// What a chat is doing now. `state` is its job's last recorded one and goes stale: a chat reopened, or a turn ended by a
+/// usage limit, can stay "working" while it sits idle at its prompt. A chat whose process is running also has a live
+/// `status` (busy, waiting for you, idle), and that wins.
+fn live_state(state: Option<String>, status: Option<&str>) -> String {
+    let state = state.unwrap_or_default();
+    match status {
+        Some("busy") => "working".into(),
+        Some("waiting") => "blocked".into(),
+        Some("idle") if state == "working" || state == "running" => "done".into(),
+        _ => state,
+    }
 }
 
 /// The id goes on a command line (`claude attach <id>`), so only plain ones pass.
@@ -105,7 +119,7 @@ fn parse(json: &str) -> Result<Vec<Chat>, String> {
             let id = r.id.filter(|id| plain(id))?;
             Some(Chat {
                 name: short_name(r.name.as_deref().unwrap_or("")),
-                state: r.state.unwrap_or_default(),
+                state: live_state(r.state, r.status.as_deref()),
                 cwd: r.cwd.unwrap_or_default(),
                 session_id: r.session_id.unwrap_or_default(),
                 color: None,
@@ -258,6 +272,20 @@ mod tests {
         );
         assert_eq!(chats[1].name, "");
         assert!(parse("not json").is_err());
+    }
+
+    #[test]
+    fn a_running_chats_live_status_wins_over_its_stale_state() {
+        let json = r#"[
+            {"id":"a1","kind":"background","state":"working","status":"idle","pid":1},
+            {"id":"a2","kind":"background","state":"done","status":"busy","pid":2},
+            {"id":"a3","kind":"background","state":"working","status":"waiting","pid":3},
+            {"id":"a4","kind":"background","state":"blocked","status":"idle","pid":4},
+            {"id":"a5","kind":"background","state":"working"},
+            {"id":"a6","kind":"background","state":"stopped"}
+        ]"#;
+        let states: Vec<String> = parse(json).unwrap().into_iter().map(|c| c.state).collect();
+        assert_eq!(states, ["done", "working", "blocked", "blocked", "working", "stopped"]);
     }
 
     #[test]
