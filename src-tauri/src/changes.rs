@@ -104,8 +104,9 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let d = dir.to_str().unwrap();
         let run = |args: &[&str]| {
-            let out = Command::new("git").arg("-C").arg(d).args(args).output().unwrap();
-            assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
+            // No window: a release test binary is a GUI app, so git would get a console of its own, and closing it kills git.
+            let out = Command::new("git").arg("-C").arg(d).args(args).creation_flags(CREATE_NO_WINDOW).output().unwrap();
+            assert!(out.status.success(), "git {args:?} ({}): {}", out.status, String::from_utf8_lossy(&out.stderr));
         };
         run(&["init", "-q"]);
         std::fs::write(dir.join("a.txt"), "one\ntwo\n").unwrap();
