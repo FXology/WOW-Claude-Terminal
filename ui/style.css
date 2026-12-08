@@ -102,6 +102,14 @@ button:focus-visible, input:focus-visible, a:focus-visible, summary:focus-visibl
 .project-add { position: absolute; right: 4px; top: 50%; translate: 0 -50%; opacity: 0; }
 .project-head:hover .project-add, .project-add:focus-visible { opacity: 1; }
 .project-head:hover .count, .project-head:focus-within .count { visibility: hidden; }
+/* Default look: the header a band in the project's color, in line with its chats and a size up from them, so it reads
+   as the group's title, apart from the chats, and as a button (a click folds it) */
+[data-skin=default] .project-head {
+  height: 32px; margin: 0 6px 3px; padding: 0 8px 0 2px; border-radius: 6px;
+  background: color-mix(in srgb, var(--project) 13%, transparent); transition: background .12s;
+}
+[data-skin=default] .project-head:hover { background: color-mix(in srgb, var(--project) 24%, transparent); }
+[data-skin=default] .project-name { font-size: 14px; font-weight: 700; cursor: pointer; }
 
 .chat {
   position: relative; display: flex; align-items: center; gap: 10px;
