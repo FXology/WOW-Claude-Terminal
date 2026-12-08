@@ -5,8 +5,10 @@ import { FitAddon } from './vendor/addon-fit.mjs';
 import { Unicode11Addon } from './vendor/addon-unicode11.mjs';
 import { WebglAddon } from './vendor/addon-webgl.mjs';
 import { chatView } from './chatview.js';
-import { readMenu, readMode, readSlash } from './menu.js';
-import { settings, openSettings } from './settings.js';
+import { changesView } from './changes.js';
+import { WINDOWS, describe as describeLimit } from './usage.js';
+import { readMenu, readMode, readSlash, readStatus } from './menu.js';
+import { settings, openSettings, save as saveSettings } from './settings.js';
 
 const { invoke, Channel, convertFileSrc } = window.__TAURI__.core;
 
@@ -28,9 +30,12 @@ const TERMINAL_THEMES = {
   },
 };
 const PALETTES = {
-  default: ['#e0a458', '#7fb5e8', '#8fd18f', '#d98fd9', '#e88383', '#7fd6cf', '#c9c97a', '#a59af0'],
-  // WoW class colors, the dark ones lifted to read on wood (Warlock, Death Knight: Lc ≥ 50 on #2b1f14).
-  wow: ['#c69b6d', '#f48cba', '#aad372', '#fff468', '#3fc7eb', '#9395fc', '#00ff98', '#ff7c0a', '#c77dff', '#ff7077'],
+  // The same order in both looks (orange, blue, green, yellow, pink, teal, violet, khaki, red, cyan), so a project keeps its
+  // color when the look changes; each look its own shades. Here signal colors, uneven on purpose, not a pastel rainbow.
+  default: ['#ff6a1a', '#3b82ff', '#2bd45b', '#e8d44d', '#ff3e8a', '#00c2b8', '#a46bff', '#c9a27a', '#ea4f3d', '#3fc7eb'],
+  // WoW: class colors (Druid, Shaman lifted to read on wood, Hunter, Rogue, Paladin, Monk, epic, Warrior, Death Knight
+  // lifted, Mage).
+  wow: ['#ff7c0a', '#2a8cff', '#aad372', '#fff468', '#f48cba', '#00ff98', '#b04dff', '#c69b6d', '#e8364f', '#3fc7eb'],
 };
 const ORDER = { blocked: 0, failed: 1, working: 2, running: 2, done: 3, stopped: 4 };
 const LABEL = { blocked: 'needs input', failed: 'failed', working: 'working', running: 'working', done: 'done', stopped: 'stopped' };
@@ -44,6 +49,7 @@ let inflight = null;
 let draft = null; // { cwd, text } while a new-chat box is open
 let seq = 0;
 let query = ''; // the search box: words every shown chat must match
+let listView = stored('listView', 'project') === 'state' ? 'state' : 'project'; // grouped by project, or by state (the switch above the list)
 let drag = null; // { item, y, moved } while a chat or project is held to reorder
 let rolling = null; // a project's chats rolling up or down (toggleFold)
 
@@ -62,6 +68,21 @@ function store(name, value) {
   try { localStorage.setItem(name, JSON.stringify(value)); } catch { /* not saved, still works */ }
 }
 const colors = stored('projectColors', {});
+// Kept here, and shared with the Claude usage widget, which reads them: a project has the same color in both.
+function saveColors() {
+  store('projectColors', colors);
+  invoke('share_colors', { colors }).catch(() => {});
+}
+// Colors picked from older palettes move to today's, and a project's color is no longer kept per look (it was, under
+// "wow|<folder>"): one pick for both looks, the WoW one winning.
+const OLD_DEFAULT = ['#e0a458', '#7fb5e8', '#8fd18f', '#d98fd9', '#e88383', '#7fd6cf', '#c9c97a', '#a59af0'];
+const OLD_WOW = { '#c69b6d': 7, '#f48cba': 4, '#aad372': 2, '#fff468': 3, '#3fc7eb': 9, '#9395fc': 1, '#00ff98': 5, '#ff7c0a': 0, '#c77dff': 6, '#ff7077': 8 };
+for (const [k, hex] of Object.entries(colors).sort(([x], [y]) => x.startsWith('wow|') - y.startsWith('wow|'))) { // the WoW picks last: they win
+  const wow = k.startsWith('wow|');
+  const next = wow ? (hex in OLD_WOW ? PALETTES.wow[OLD_WOW[hex]] : hex) : OLD_DEFAULT.includes(hex) ? PALETTES.default[OLD_DEFAULT.indexOf(hex)] : hex;
+  if (wow) { delete colors[k]; colors[k.slice(4)] = next; } else if (!(k in colors) || colors[k] !== next) colors[k] = next;
+}
+invoke('share_colors', { colors }).catch(() => {});
 const collapsed = new Set(stored('collapsed', []));
 // Project icons: 16×16 silhouettes drawn here, used as a mask so they take the project's color. Same in both looks.
 const svg = (d, rule = 'nonzero') =>
@@ -135,6 +156,7 @@ const order = stored('order', { projects: [], chats: [] });
 for (const k of ['projects', 'chats']) order[k] = Array.isArray(order[k]) ? order[k].filter((x) => typeof x === 'string') : [];
 const rank = (list, key) => list.indexOf(key);
 let skin = document.documentElement.dataset.skin === 'wow' ? 'wow' : 'default'; // set by skin.js before the first paint
+if (skin !== 'wow') windowIcon(skin); // the exe's icon is the WoW one
 
 // Game sounds in the WoW look, as the Claude usage widget plays them: WoW interface sounds where they fit, a Warcraft III
 // orc line where one is missing ([own, stand-ins]). None ship with the app (they're Blizzard's): it plays the .wav files
@@ -158,6 +180,11 @@ let muted = stored('muted', false);
 invoke('sounds').then((found) => {
   soundFiles = found.files;
   soundsDir = found.dir;
+  // The orc gauntlet, as the widget has it (WoW look; only when it's been fetched: it's Blizzard's).
+  if (found.cursor) {
+    document.documentElement.style.setProperty('--cursor', `url("${convertFileSrc(found.cursor)}")`);
+    document.documentElement.dataset.cursor = '';
+  }
   $('sound').hidden = !Object.keys(found.files).length; // no sounds: no switch
 }).catch(() => {});
 function setMuted(next) {
@@ -193,20 +220,42 @@ const folderName = (cwd) =>
   (/^[A-Za-z]:[\\/]Users[\\/][^\\/]+[\\/]?$/i.test(cwd) ? 'Home' : cwd.split(/[\\/]/).filter(Boolean).pop()) || cwd || '(no folder)';
 const chatName = (c) => c.name || c.id;
 // A project's chosen color belongs to the skin it was chosen in (the default skin's keys predate skins).
-const colorKey = (cwd) => (skin === 'default' ? '' : `${skin}|`) + folderKey(cwd);
+const colorKey = (cwd) => folderKey(cwd); // one color for both looks (see projectColor)
 const palette = () => PALETTES[skin];
 
 function projectColor(cwd) {
-  if (colors[colorKey(cwd)]) return colors[colorKey(cwd)];
+  const picked = colors[colorKey(cwd)];
+  if (picked) {
+    // Picked in either look: the same place in this look's palette (a color from neither stays as it is).
+    for (const p of Object.values(PALETTES)) if (p.includes(picked)) return palette()[p.indexOf(picked)];
+    return picked;
+  }
   let h = 0;
   for (const ch of folderKey(cwd)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   return palette()[h % palette().length];
+}
+
+// The window's icon (title bar and taskbar button) follows the look: the look's SVG drawn at 64 px, handed over as pixels.
+// The exe's own icon (Explorer, the Start menu, notifications) stays the WoW one: it's fixed when the app is built.
+async function windowIcon(look) {
+  try {
+    const img = new Image();
+    img.src = `icons/${look}.svg`;
+    await img.decode();
+    const g = Object.assign(document.createElement('canvas'), { width: 64, height: 64 }).getContext('2d');
+    g.drawImage(img, 0, 0, 64, 64);
+    const rgba = new Uint8Array(g.getImageData(0, 0, 64, 64).data.buffer);
+    await window.__TAURI__.window.getCurrentWindow().setIcon(await window.__TAURI__.image.Image.new(rgba, 64, 64)); // title bar
+    await invoke('set_taskbar_icon', { rgba: [...rgba], size: 64 }); // taskbar button
+  } catch { /* the exe's icon stays */ }
 }
 
 function applySkin(next) {
   skin = next;
   store('skin', skin);
   document.documentElement.dataset.skin = skin;
+  if (document.documentElement.dataset.clip) requestAnimationFrame(() => clipChats()); // the look's own frame edge and corners
+  windowIcon(skin);
   $('skin').setAttribute('aria-pressed', String(skin === 'wow'));
   for (const v of views.values()) if (v.term) v.term.term.options.theme = TERMINAL_THEMES[skin];
   render(true);
@@ -233,9 +282,51 @@ function summary() {
   return short ? [short, `${short} · ${chats.length} chats`] : [`${chats.length} chats`, `${chats.length} chats`];
 }
 
+// A chat that starts waiting for you, finishes or fails while the window is in the background: a Windows toast (a
+// click on it opens the chat) and the taskbar button flashes. Only changes seen between two reads, never at start.
+const RUNNING = new Set(['working', 'running']);
+function toast(before) {
+  if (!settings.toasts || document.hasFocus()) return;
+  let any = false;
+  for (const c of chats) {
+    const was = before.get(c.id);
+    if (!was || was === c.state) continue;
+    const why = c.state === 'blocked' ? 'needs your input' : RUNNING.has(was) && c.state === 'done' ? 'finished'
+      : RUNNING.has(was) && c.state === 'failed' ? 'failed' : '';
+    if (!why) continue;
+    any = true;
+    invoke('plugin:notification|notify', { options: { title: chatName(c), body: `${folderName(c.cwd)} · ${why}`, extra: { chat: c.id } } })
+      .catch((e) => say(`Couldn't show a notification: ${e}`, true));
+  }
+  if (any) window.__TAURI__.window?.getCurrentWindow().requestUserAttention(2).catch(() => {}); // 2: informational
+}
+
+// The plan's usage limits (5-hour, weekly) at the bottom of the chats panel, as the usage widget shows them: the
+// percentage, a bar, and when it resets, or when it fills first at this pace. None saved by a status line: hidden.
+async function loadUsage() {
+  const u = await invoke('usage').catch(() => null);
+  const box = $('usage');
+  const rows = WINDOWS.map(([key, label, short, span]) => [short, describeLimit(u?.rate_limits?.[key], label, span)]).filter(([, d]) => d).map(([short, d]) => {
+    const row = el('div', `usage-row ${d.level}`); // one line: 5h ▬▬▬▭ 73% full ~17:54
+    row.title = d.title;
+    const bar = el('div', 'usage-bar');
+    const fill = el('span');
+    fill.style.width = `${d.used}%`;
+    bar.append(fill);
+    row.append(el('span', 'usage-label', short), bar, el('span', 'usage-pct', d.pct), el('span', d.warn ? 'usage-when warn' : 'usage-when', d.when));
+    return row;
+  });
+  box.hidden = !rows.length;
+  box.replaceChildren(...rows);
+}
+
 async function load() {
+  loadUsage();
   try {
+    const before = new Map(chats.map((c) => [c.id, c.state]));
     chats = await invoke('list_chats');
+    applyRenames();
+    toast(before);
     if (!seen) { seen = {}; chats.forEach(markSeen); } // first run: nothing is "new"
     const open = chats.find((c) => c.id === current);
     if (open?.doneAt && seen[open.id] !== open.doneAt && !marked.has(open.id)) markSeen(open); // finished while you watched
@@ -253,8 +344,8 @@ function refresh() {
 }
 
 function render(force = false) {
-  if (drag?.moved || rolling) return; // mid-drag or mid-roll: the rows stay put; the drop or landing redraws
-  const sig = JSON.stringify([chats, current, draft?.cwd, query, [...marked], [...views].map(([id, v]) => id + v.mode + !!v.term?.open)]);
+  if (drag?.moved || rolling || renaming) return; // mid-drag, mid-roll or mid-rename: the rows stay put; the end redraws
+  const sig = JSON.stringify([chats, current, draft?.cwd, query, listView, [...marked], [...views].map(([id, v]) => id + v.mode + !!v.term?.open)]);
   if (!force && sig === shownSig) return;
   shownSig = sig;
   for (const [id, v] of views) {
@@ -263,6 +354,15 @@ function render(force = false) {
     v.chat.setColor(CHAT_COLORS[c?.color] ?? '');
   }
 
+  if (listView === 'state') {
+    const shown = chats.filter(matches);
+    // A new chat being typed keeps its folder's section on top while it has no chat yet.
+    const typing = draft ? [project(folderKey(draft.cwd), { cwd: draft.cwd, chats: [] })] : [];
+    $('projects').replaceChildren(...typing, ...stateGroups(shown));
+    if (query && !shown.length) $('projects').append(el('div', 'no-match', `No chats match "${query}"`));
+    if (current) bar(chats.find((c) => c.id === current));
+    return;
+  }
   const groups = new Map();
   for (const c of chats.filter(matches)) {
     const key = folderKey(c.cwd);
@@ -275,6 +375,48 @@ function render(force = false) {
   $('projects').replaceChildren(...sorted.map(([key, g]) => project(key, g)));
   if (query && !groups.size) $('projects').append(el('div', 'no-match', `No chats match "${query}"`));
   if (current) bar(chats.find((c) => c.id === current));
+}
+
+// By state: who waits for you, what's working, what's ready for more, what's closed. Each chat keeps its project's
+// color (an edge and a tag with its icon), and within a group they stay together by project, in the projects' order.
+const STATE_GROUPS = [
+  ['waiting', 'Waiting for you', (c) => c.state === 'blocked', '!'],
+  ['working', 'Working', (c) => c.state === 'working' || c.state === 'running', 'work'],
+  ['active', 'Active', (c) => c.state === 'done', ''],
+  ['closed', 'Closed', () => true, ''], // stopped, failed, anything else
+];
+function stateGroups(list) {
+  const placed = new Set();
+  return STATE_GROUPS.map(([id, label, has, sign]) => {
+    const members = list.filter((c) => !placed.has(c) && has(c));
+    members.forEach((c) => placed.add(c));
+    return members.length ? stateSection(id, label, sign, members) : null;
+  }).filter(Boolean);
+}
+function stateSection(id, label, sign, members) {
+  const key = `state:${id}`;
+  const section = el('section', `project state-group state-${id}`);
+  section.dataset.key = key;
+  section.classList.toggle('collapsed', collapsed.has(key));
+  const fold = el('span', 'fold', '▸');
+  fold.setAttribute('aria-hidden', 'true');
+  fold.onclick = () => toggleFold(key);
+  const badge = el('span', 'swatch state-badge');
+  badge.append(sign ? mark(sign) : el('span', 'glyph'));
+  const name = el('button', 'project-name', label);
+  name.title = 'Click to fold';
+  name.onclick = () => toggleFold(key);
+  const head = el('div', 'project-head');
+  head.append(fold, badge, name, el('span', 'count', String(members.length)));
+  section.append(head);
+  if (!collapsed.has(key) || query) {
+    members.sort((a, b) => rank(order.projects, folderKey(a.cwd)) - rank(order.projects, folderKey(b.cwd))
+      || folderName(a.cwd).localeCompare(folderName(b.cwd)) || rank(order.chats, a.id) - rank(order.chats, b.id));
+    const list = el('div', 'chats');
+    list.append(...members.map((c) => chatRow(c, true)));
+    section.append(list);
+  }
+  return section;
 }
 
 // Every word of the search is somewhere in the chat's name, project, folder or status.
@@ -340,7 +482,7 @@ function project(key, group) {
   swatch.setAttribute('aria-label', `Change the color of ${folderName(group.cwd)}`);
   swatch.onclick = () => {
     colors[colorKey(group.cwd)] = palette()[(palette().indexOf(projectColor(group.cwd)) + 1) % palette().length];
-    store('projectColors', colors);
+    saveColors();
     render(true);
   };
   const name = el('button', 'project-name', folderName(group.cwd));
@@ -356,6 +498,7 @@ function project(key, group) {
   };
   const head = el('div', 'project-head');
   head.oncontextmenu = (e) => { e.preventDefault(); projectMenu(key, group.cwd, e.clientX, e.clientY); };
+  middleOpens(head, group.cwd);
   const fold = el('span', 'fold', '▸'); // a fixed column, turned down when open; the name is the button
   fold.setAttribute('aria-hidden', 'true');
   fold.onclick = name.onclick;
@@ -377,7 +520,7 @@ function project(key, group) {
   if (!collapsed.has(key) || query) { // a search shows its matches in folded projects too
     group.chats.sort((a, b) => rank(order.chats, a.id) - rank(order.chats, b.id) || (ORDER[a.state] ?? 5) - (ORDER[b.state] ?? 5));
     const list = el('div', 'chats'); // what folding rolls up
-    list.append(...group.chats.map(chatRow));
+    list.append(...group.chats.map((c) => chatRow(c)));
     section.append(list);
   }
   return section;
@@ -385,11 +528,12 @@ function project(key, group) {
 
 // Claude Code's /color names, as light tints that read on dark backgrounds (contrast ≥ 7:1 on #16171a).
 const CHAT_COLORS = {
-  red: '#f87171', orange: '#fb923c', yellow: '#facc15', green: '#4ade80',
-  cyan: '#22d3ee', blue: '#60a5fa', purple: '#c084fc', pink: '#f472b6',
+  red: '#ff3b3b', orange: '#ff7a00', yellow: '#ffd400', green: '#2bd45b',
+  cyan: '#00c8e0', blue: '#3b82ff', purple: '#a46bff', pink: '#ff3e9a',
 };
 
-function chatRow(c) {
+// byState: in the state view, where the row carries its project's color and a tag naming it.
+function chatRow(c, byState = false) {
   const row = el('button', 'chat');
   row.dataset.id = c.id;
   row.dataset.state = c.state;
@@ -399,15 +543,41 @@ function chatRow(c) {
   }
   row.classList.toggle('active', c.id === current);
   row.classList.toggle('open', views.has(c.id));
-  row.title = `${chatName(c)}\n${LABEL[c.state] ?? c.state}\n${c.cwd}`;
+  row.title = `${chatName(c)}\n${LABEL[c.state] ?? c.state}\n${c.cwd}${c.context != null ? `\nContext: ${Math.round(c.context)}% used` : ''}`;
   row.append(el('span', 'dot'), el('span', 'chat-name', chatName(c)));
+  // How full its context is: a hairline along the row's foot, grey, orange from 80 % (Claude compacts soon).
+  if (c.context != null) {
+    const ctx = el('span', c.context >= 80 ? 'ctx-line high' : 'ctx-line');
+    ctx.style.setProperty('--ctx', `${Math.min(100, c.context)}%`);
+    row.append(ctx);
+  }
+  if (byState) {
+    row.classList.add('by-state');
+    row.style.setProperty('--project', projectColor(c.cwd));
+    const tag = el('span', 'chat-project');
+    tag.classList.toggle('icon', !!ICONS[icons[folderKey(c.cwd)]]);
+    tag.append(glyph(icons[folderKey(c.cwd)]), el('span', 'chat-project-name', folderName(c.cwd)));
+    row.append(tag);
+  }
   // Claude waits for you: a "!" at the row's end, like a quest giver's; finished and not seen yet: a "?"; working: a pickaxe.
   const kind = c.state === 'blocked' ? '!' : c.state === 'working' || c.state === 'running' ? 'work' : unread(c) ? '?' : '';
   if (kind) row.append(mark(kind));
   if (kind === '?') row.title += '\nfinished, not read yet';
   row.onclick = () => { if (c.id !== current) play('openChat'); show(c); };
   row.oncontextmenu = (e) => { e.preventDefault(); chatMenu(c, e.clientX, e.clientY); };
+  middleOpens(row, c.cwd);
   return row;
+}
+
+// Middle-click on a chat or a project header: its folder in Explorer, as Open folder in their right-click menus.
+function middleOpens(node, cwd) {
+  node.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); }); // not the page's autoscroll
+  node.addEventListener('auxclick', (e) => {
+    if (e.button !== 1) return;
+    e.preventDefault();
+    play('openFolder');
+    invoke('open_link', { target: cwd, cwd: '', reveal: false }).catch((err) => say(String(err), true));
+  });
 }
 
 // A right-click menu at (x, y); fill(menu, item, close) puts in what it offers.
@@ -446,7 +616,7 @@ function projectMenu(key, cwd, x, y) {
       const s = el('button', hex === projectColor(cwd) ? 'menu-color current' : 'menu-color');
       s.style.setProperty('--chat', hex);
       s.title = s.ariaLabel = `Color ${hex}`;
-      s.onclick = () => { play('tick'); close(); colors[colorKey(cwd)] = hex; store('projectColors', colors); render(true); };
+      s.onclick = () => { play('tick'); close(); colors[colorKey(cwd)] = hex; saveColors(); render(true); };
       swatches.append(s);
     }
     const grid = el('div', 'menu-icons');
@@ -476,6 +646,7 @@ function projectMenu(key, cwd, x, y) {
 // Right-click on a chat: its folder, stop it, remove it from the list (the conversation is kept either way).
 function chatMenu(c, x, y) {
   popup(x, y, (menu, item, close) => {
+  item('Rename…', () => { close(); startRename(c); });
   item('Open folder', () => { close(); invoke('open_link', { target: c.cwd, cwd: '', reveal: false }).catch((e) => say(String(e), true)); }, false, 'openFolder');
   // The chat's color is Claude's own (/color): set it there, so Claude's terminal and this app agree.
   const swatches = el('div', 'menu-colors');
@@ -515,16 +686,72 @@ function chatMenu(c, x, y) {
 }
 
 // Types /color <name> into the chat (opening it if it isn't): Claude records it, the list picks it up.
+// One of Claude Code's own commands typed into a chat (/color, /rename), in turn with the messages going in.
+function slashCommand(c, line) {
+  const v = viewFor(c);
+  v.sending = (v.sending ?? Promise.resolve()).catch(() => {}).then(async () => {
+    const t = v.term?.open ? v.term : reattach(v);
+    await t.ready;
+    await clearPrompt(t, v);
+    await write(t, line); // typed, not pasted: a pasted line is text, not a command
+    await sleep(200);
+    await write(t, '\r');
+  });
+  return v.sending;
+}
+
 async function setChatColor(c, name) {
-  if (!views.has(c.id)) show(c);
-  const t = views.get(c.id).term;
-  await t.ready;
-  await clearPrompt(t, views.get(c.id));
-  await write(t, `/color ${name}`); // typed, not pasted: a pasted line is text, not a command
-  await sleep(200);
-  await write(t, '\r');
+  await slashCommand(c, `/color ${name}`);
   say(`${chatName(c)}: ${name}`);
   setTimeout(() => refresh(), 1500);
+}
+
+// Renaming a chat, in the list or on the open chat's bar: its name becomes a text box, all of it selected; Enter (or
+// clicking away) renames it in Claude Code (its own /rename), Esc keeps the name. The new name shows at once and holds
+// until Claude Code reports it.
+let renaming = null; // the chat being renamed: the list isn't redrawn under its text box
+const renamed = new Map(); // chat id -> { name, at }
+// The new names on the list as read, until Claude Code reports them (or a minute passes: then what it reports).
+function applyRenames() {
+  for (const c of chats) {
+    const r = renamed.get(c.id);
+    if (!r) continue;
+    if (c.name === r.name || Date.now() - r.at > 60_000) renamed.delete(c.id);
+    else c.name = r.name;
+  }
+}
+function startRename(c, name = document.querySelector(`#projects .chat[data-id="${c.id}"] .chat-name`)) {
+  if (!name?.isConnected) return;
+  renaming = c.id;
+  const box = el('input', 'rename');
+  Object.assign(box, { value: chatName(c), maxLength: 120, spellcheck: false });
+  box.setAttribute('aria-label', `New name for ${chatName(c)}`);
+  name.replaceWith(box);
+  box.focus();
+  box.select();
+  let done = false;
+  const finish = (save) => {
+    if (done) return;
+    done = true;
+    renaming = null;
+    const next = box.value.replace(/\s+/g, ' ').trim();
+    if (save && next && next !== chatName(c)) {
+      renamed.set(c.id, { name: next, at: Date.now() });
+      applyRenames(); // on the list as it is now (the menu's copy of the chat may be from an older read)
+      play('tick');
+      slashCommand(c, `/rename ${next}`).then(() => { say(`Renamed: ${next}`); setTimeout(() => refresh(), 1500); }, (e) => say(String(e), true));
+    }
+    box.replaceWith(name); // the bar keeps its own name; the list's row is drawn anew
+    name.textContent = chatName(chats.find((x) => x.id === c.id) ?? c);
+    render(true);
+  };
+  box.addEventListener('keydown', (e) => {
+    e.stopPropagation(); // the list's own keys (search, arrows) stay out of it
+    if (e.key === 'Enter') { e.preventDefault(); finish(true); }
+    if (e.key === 'Escape') { e.preventDefault(); finish(false); }
+  });
+  box.addEventListener('blur', () => finish(true));
+  for (const type of ['click', 'pointerdown', 'dblclick', 'auxclick']) box.addEventListener(type, (e) => e.stopPropagation()); // not opening or dragging the chat
 }
 
 async function newChatAnywhere() {
@@ -577,21 +804,33 @@ function bar(c) {
   if (CHAT_COLORS[c.color]) $('chat-bar').style.setProperty('--chat', CHAT_COLORS[c.color]);
   else $('chat-bar').style.removeProperty('--chat');
   $('chat-bar').toggleAttribute('data-color', !!CHAT_COLORS[c.color]);
-  $('chat-bar').querySelector('.name').textContent = chatName(c);
+  const name = $('chat-bar').querySelector('.name');
+  if (name) name.textContent = chatName(c); // none while it's being renamed there
   $('chat-bar').querySelector('.pill').textContent = LABEL[c.state] ?? c.state;
   $('chat-bar').querySelector('.folder').textContent = c.cwd;
   $('chat-bar').querySelector('.folder').title = c.cwd;
+  // Its context use, labeled: how much of Claude's context window the conversation takes.
+  const meter = $('chat-bar').querySelector('.ctx-meter');
+  meter.hidden = c.context == null;
+  if (c.context != null) {
+    meter.classList.toggle('high', c.context >= 80);
+    meter.querySelector('.ctx-fill').style.width = `${Math.min(100, c.context)}%`;
+    meter.querySelector('.ctx-pct').textContent = `${Math.round(c.context)}%`;
+    meter.title = `Context: ${Math.round(c.context)}% of Claude's context window used by this chat. Near full, Claude compacts the conversation (summarizes the start).`;
+  }
   const mode = views.get(c.id)?.mode;
   $('mode-chat').setAttribute('aria-pressed', String(mode === 'chat'));
   $('mode-terminal').setAttribute('aria-pressed', String(mode === 'terminal'));
+  $('mode-changes').setAttribute('aria-pressed', String(mode === 'changes'));
 }
 
-function show(c) {
-  current = c.id;
-  if (seen) markSeen(c);
+// A chat's view (its chat and its hidden terminal), made the first time it's needed, shown or not: a rename or a color
+// typed into a chat in the background doesn't switch to it.
+function viewFor(c) {
   let v = views.get(c.id);
   if (!v) {
     const box = el('div', 'view');
+    box.hidden = c.id !== current;
     $('terms').append(box);
     v = { id: c.id, box, chat: null, term: null, mode: 'chat' };
     v.chat = chatView(c, {
@@ -601,7 +840,9 @@ function show(c) {
       key: (seq) => keys(v, [seq]),
       keys: (seqs) => keys(v, seqs),
       prefs: () => settings,
+      setPref: (key, value) => { settings[key] = value; saveSettings(); applySettings(); },
       suggest: (text, onList) => suggestFor(v, text, onList),
+      click: (at, times) => clickAt(v, at, times),
       choose: (menu, option) => choose(v, menu, option),
     });
     box.append(v.chat.el);
@@ -609,17 +850,34 @@ function show(c) {
     // Attached from the start, out of sight: the message box and the answer buttons type into it.
     v.term = attach(c, v);
   }
+  return v;
+}
+
+function show(c) {
+  current = c.id;
+  if (seen) markSeen(c);
+  const v = viewFor(c);
   for (const [id, other] of views) other.box.hidden = id !== c.id;
   $('empty').hidden = true;
   setMode(v.mode);
 }
 
-// The chat view, or Claude's own terminal view of the same chat.
+// The chat view, Claude's own terminal view of the same chat, or what changed in its folder (git).
 function setMode(mode) {
   const v = views.get(current);
   if (!v) return;
   v.mode = mode;
   v.chat.el.hidden = mode !== 'chat';
+  if (mode === 'changes' && !v.changes) {
+    const c = chats.find((x) => x.id === v.id);
+    v.changes = changesView(c, {
+      refer: (text) => { setMode('chat'); v.chat.insert(text); }, // a clicked line, to point Claude at it
+      open: (path) => invoke('open_link', { target: path, cwd: c.cwd, reveal: false }).catch((e) => say(String(e), true)),
+    });
+    v.box.append(v.changes.el);
+  }
+  if (v.changes) v.changes.el.hidden = mode !== 'changes';
+  if (mode === 'changes') v.changes.refresh();
   if (mode === 'terminal' && !v.term?.open) reattach(v);
   v.term?.el.classList.toggle('offscreen', mode !== 'terminal');
   if (mode === 'terminal') requestAnimationFrame(() => { v.term.fit.fit(); v.term.term.focus(); });
@@ -670,7 +928,14 @@ function suggestFor(v, text, onList) {
   return typed;
 }
 
-async function sendTo(v, pastes, now = false) {
+// Messages go into a chat's terminal one at a time: each waits for Claude to take the one before (keys from two sends
+// interleaving would glue them or lose one).
+function sendTo(v, pastes, now = false) {
+  v.sending = (v.sending ?? Promise.resolve()).catch(() => {}).then(() => sendOne(v, pastes, now));
+  return v.sending;
+}
+
+async function sendOne(v, pastes, now) {
   const t = v.term?.open ? v.term : reattach(v);
   await t.ready;
   await v.mirroring;
@@ -684,10 +949,20 @@ async function sendTo(v, pastes, now = false) {
     await write(t, `\x1b[200~${text.replace(/\r?\n/g, '\r')}\x1b[201~`);
     await sleep(150);
   }
-  if (!now) return write(t, '\r');
-  await write(t, '\x18');
-  await sleep(60);
-  await write(t, '\x13');
+  // Busy, Claude can take a while to show a paste; a send pressed before it lands goes out empty and leaves the text in
+  // its box, where the next message gets glued on. So: wait for the text, press, and press once more if it stays.
+  const until = async (ok, ms) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(100)) if (ok()) return true; return ok(); };
+  await until(() => typedPrompt(t.term), 2000);
+  for (let i = 0; i < 2; i++) {
+    if (now) {
+      await write(t, '\x18');
+      await sleep(60);
+      await write(t, '\x13');
+    } else {
+      await write(t, '\r');
+    }
+    if (await until(() => !typedPrompt(t.term), 2500)) return;
+  }
 }
 
 // Claude puts an interrupted message back in its prompt, and the Terminal tab can leave text there: anything the
@@ -732,6 +1007,8 @@ function grayCell(cell) {
 // Diagnostics: the open chat's hidden terminal screen as text, and what counts as typed in its prompt (read-only).
 window.wowScreen = () => { const t = views.get(current)?.term?.term; return t ? screenLines(t) : []; };
 window.wowPrompt = () => { const t = views.get(current)?.term?.term; return t ? typedPrompt(t) : ''; };
+Object.defineProperty(window, '__wowTerm', { get: () => views.get(current)?.term?.term }); // tests: the open chat's hidden terminal
+window.wowKeys = (seqs) => { const v = views.get(current); return v ? keys(v, seqs) : null; }; // tests: raw keys to it
 
 async function keys(v, seqs) {
   const t = v.term?.open ? v.term : reattach(v);
@@ -739,6 +1016,19 @@ async function keys(v, seqs) {
   for (const seq of seqs) {
     await write(t, seq);
     await sleep(60);
+  }
+}
+
+// A click on Claude's screen at [column, row] (from 1), as a mouse in its console sends it: "focused" first (Claude
+// asks for focus reports and ignores the mouse until it has taken one in, as a terminal sends when clicked into: a
+// moment, so it goes 300 ms ahead), the pointer moving there, then a press and a release (SGR mouse reports, which its
+// buttons and mods' buttons answer). times: that many, a beat apart.
+async function clickAt(v, [x, y], times = 1) {
+  await keys(v, ['\x1b[I']);
+  await sleep(300);
+  for (let i = 0; i < times; i++) {
+    await keys(v, [`\x1b[<35;${x};${y}M`, `\x1b[<0;${x};${y}M`, `\x1b[<0;${x};${y}m`]);
+    await sleep(140);
   }
 }
 
@@ -815,7 +1105,9 @@ function attach(c, v) {
         scan = setTimeout(() => {
           const lines = screenLines(term);
           v.chat.setMenu(readMenu(lines));
-          v.chat.setMode(readMode(lines));
+          // No mode line but "? for shortcuts": the default mode; neither (a dialog, a busy screen): unknown, keep the last.
+          v.chat.setMode(readMode(lines) || (lines.some((l) => /\?\s+for shortcuts/.test(l)) ? 'manual' : null));
+          v.chat.setStatus(readStatus(lines));
         }, 200);
       });
     }
@@ -871,12 +1163,143 @@ $('refresh').onclick = () => refresh();
 const REPO = 'https://github.com/FXology/WOW-Claude-Terminal';
 let poller = 0;
 function applySettings() {
+  document.documentElement.toggleAttribute('data-shadow', settings.shadow);
+  applyFrame(settings.frame);
   document.documentElement.dataset.motion = settings.motion;
+  document.documentElement.style.setProperty('--avatar', `${settings.avatar}px`);
+  document.documentElement.style.setProperty('--avatar-you', `url(wow/avatar-${settings.portrait}.webp)`);
   window.__TAURI__.webview?.getCurrentWebview().setZoom(settings.zoom / 100).catch(() => {});
   clearInterval(poller);
-  poller = setInterval(() => { if (!document.hidden) refresh(); }, settings.poll * 1000);
+  poller = setInterval(() => { if (!document.hidden || settings.toasts) refresh(); }, settings.poll * 1000);
   for (const v of views.values()) v.chat.refreshHint();
 }
+// The window as a floating widget (Settings → Window): no title bar, on top of other windows, see-through around the
+// frames, dragged by them, sized from its corner. Each frame keeps its own size and place (the normal window's comes
+// back as it was), saved as they change. Started in the normal one, the window opens as it always has.
+const WIDGET = { width: 900, height: 620, min: [600, 380] };
+let frame = null; // the frame the window is in now
+let saveBoundsTimer = 0;
+async function saveBounds(w, which) {
+  try {
+    const max = which === 'window' && await w.isMaximized();
+    const [p, s] = [await w.outerPosition(), await w.innerSize()]; // setSize sets the inner size, setPosition the outer
+    store(`bounds:${which}`, max ? { ...stored(`bounds:${which}`, {}), max } : { x: p.x, y: p.y, w: s.width, h: s.height });
+  } catch { /* not kept: it opens where it would have */ }
+}
+async function applyFrame(next) {
+  const widget = next === 'widget';
+  document.documentElement.dataset.frame = next;
+  $('win-controls').hidden = $('win-grip').hidden = !widget;
+  $('frame-toggle').setAttribute('aria-pressed', widget);
+  // Dragged by the frames, the bars and the gaps between (only where nothing else is: buttons still click).
+  for (const node of [document.body, $('sidebar'), document.querySelector('main'), document.querySelector('#sidebar > header'), $('chat-bar')]) {
+    node.toggleAttribute('data-tauri-drag-region', widget);
+  }
+  const win = window.__TAURI__.window;
+  const w = win?.getCurrentWindow();
+  if (!w || next === frame) { frame = next; return; }
+  // Started in the normal frame: as it opened, unless the page was reloaded with the widget's frame still on.
+  if (frame === null && !widget && await w.isDecorated().catch(() => true)) { frame = next; return; }
+  const was = frame;
+  frame = next;
+  const dpi = window.__TAURI__.dpi ?? win;
+  try {
+    if (was) await saveBounds(w, was);
+    if (widget && await w.isMaximized()) await w.unmaximize();
+    await w.setDecorations(!widget);
+    await w.setShadow(!widget);
+    await w.setAlwaysOnTop(widget);
+    await w.setMinSize(new dpi.LogicalSize(...(widget ? WIDGET.min : [700, 400])));
+    const b = stored(`bounds:${next}`, null);
+    if (b?.w) {
+      await w.setSize(new dpi.PhysicalSize(b.w, b.h));
+      await w.setPosition(new dpi.PhysicalPosition(b.x, b.y));
+    } else {
+      await w.setSize(new dpi.LogicalSize(...(widget ? [WIDGET.width, WIDGET.height] : [1400, 900]))); // as tauri.conf.json opens it
+      await w.center();
+    }
+    if (b?.max) await w.maximize();
+    // Folded the old way (the window made narrower by the panel's width): given that width back, once.
+    const shift = stored('chatsShift', 0);
+    if (shift) {
+      localStorage.removeItem('chatsShift');
+      if (widget && chatsCollapsed) {
+        const [p, s] = [await w.outerPosition(), await w.innerSize()];
+        await w.setPosition(new dpi.PhysicalPosition(p.x - shift, p.y));
+        await w.setSize(new dpi.PhysicalSize(s.width + shift, s.height));
+      }
+    }
+  } catch (e) { say(`The window couldn't change: ${e}`, true); }
+  clipChats();
+}
+// The widget's chats panel folded away (the arrow on the chat's left edge), for when one chat is all you need. The
+// window keeps its size and place: the panel's part of it is clipped out (see-through, clicks go through), so the chat
+// never moves, resizes or flickers.
+let chatsCollapsed = stored('chatsCollapsed', false);
+function showChatsToggle() {
+  const t = $('chats-toggle');
+  t.textContent = chatsCollapsed ? '›' : '‹';
+  t.title = chatsCollapsed ? 'Show the chats panel' : 'Hide the chats panel: just this chat';
+  t.setAttribute('aria-label', chatsCollapsed ? 'Show the chats panel' : 'Hide the chats panel');
+  t.setAttribute('aria-expanded', String(!chatsCollapsed));
+}
+// The window shown from the chat's frame (and its shadow) rightwards while the panel is folded in the widget; whole
+// otherwise. Again when the window or the page changes size (zoom too) or the look changes.
+async function clipChats() {
+  const root = document.documentElement;
+  const on = root.dataset.frame === 'widget' && root.dataset.chats === 'collapsed';
+  const invoke = window.__TAURI__.core?.invoke;
+  if (!invoke) return;
+  const m = document.querySelector('main').getBoundingClientRect();
+  const inset = parseFloat(getComputedStyle(root).getPropertyValue('--inset')) || 0;
+  const left = Math.max(0, Math.floor((Math.min(m.left - inset, $('chats-toggle').getBoundingClientRect().left)) * devicePixelRatio));
+  const radius = root.dataset.skin === 'wow' ? 0 : Math.round(10 * devicePixelRatio); // the plain card's corners
+  try {
+    const box = await invoke('clip_window', { left: on ? left : null, height: Math.round(innerHeight * devicePixelRatio), radius });
+    if (box) root.dataset.clip = box.join(','); else delete root.dataset.clip;
+  } catch (e) { say(`The window couldn't fold: ${e}`, true); }
+}
+addEventListener('resize', () => { if (document.documentElement.dataset.clip) clipChats(); });
+async function toggleChats() {
+  const root = document.documentElement;
+  chatsCollapsed = !chatsCollapsed;
+  if (chatsCollapsed) {
+    root.dataset.chats = 'collapsed'; // the panel hidden in its place: nothing else moves
+    await clipChats();
+  } else {
+    delete root.dataset.chats;
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))); // drawn before it's shown
+    await clipChats();
+  }
+  store('chatsCollapsed', chatsCollapsed);
+  showChatsToggle();
+  play('tick');
+}
+showChatsToggle();
+$('chats-toggle').onclick = toggleChats;
+// The open chat renamed on its bar: double-click its name, or the pen that shows on hovering the bar.
+{
+  const rename = () => { const c = chats.find((x) => x.id === current); if (c) startRename(c, $('chat-bar').querySelector('.name')); };
+  $('chat-bar').querySelector('.name').addEventListener('dblclick', rename);
+  $('chat-rename').onclick = rename;
+}
+{
+  const w = window.__TAURI__.window?.getCurrentWindow();
+  $('win-min').onclick = () => w?.minimize();
+  $('frame-toggle').onclick = $('win-normal').onclick = () => {
+    settings.frame = settings.frame === 'widget' ? 'window' : 'widget';
+    saveSettings();
+    applySettings();
+    play('tick');
+  };
+  $('win-close').onclick = () => w?.close();
+  $('win-grip').onpointerdown = (e) => { if (e.button === 0) { e.preventDefault(); w?.startResizeDragging('SouthEast'); } };
+  // The widget's place and size, kept as they change (a restart opens it there).
+  const later = () => { if (frame !== 'widget') return; clearTimeout(saveBoundsTimer); saveBoundsTimer = setTimeout(() => saveBounds(w, 'widget'), 400); };
+  w?.onMoved(later);
+  w?.onResized(later);
+}
+
 async function showSettings() {
   const version = await window.__TAURI__.app?.getVersion().catch(() => '');
   play('menuOpen');
@@ -899,7 +1322,7 @@ function resetLayout() {
   collapsed.clear();
   store('collapsed', []);
   for (const k of Object.keys(colors)) delete colors[k];
-  store('projectColors', colors);
+  saveColors();
   for (const k of Object.keys(icons)) delete icons[k];
   store('projectIcons', icons);
   render(true);
@@ -911,12 +1334,13 @@ $('new-chat').onclick = () => newChatAnywhere().catch((e) => say(String(e), true
 $('close-view').onclick = () => { play('closeChat'); closeView(); };
 $('mode-chat').onclick = () => setMode('chat');
 $('mode-terminal').onclick = () => setMode('terminal');
+$('mode-changes').onclick = () => setMode('changes');
 
 // Drag to reorder: a chat within its project, a project by its header; remembered. Pointer events, not HTML
 // drag-and-drop, which Tauri's file drop takes over on Windows. Off while searching (only part of the list shows).
 let swallowClick = false;
 $('projects').addEventListener('pointerdown', (e) => {
-  if (e.button !== 0 || query) return;
+  if (e.button !== 0 || query || listView === 'state') return; // by state the order comes from the projects'
   const item = e.target.closest('.chat') ?? e.target.closest('.project-head')?.parentElement;
   if (item) drag = { item, y: e.clientY, moved: false };
 });
@@ -959,6 +1383,19 @@ const drop = () => {
 addEventListener('pointerup', drop);
 addEventListener('pointercancel', drop);
 $('projects').addEventListener('click', (e) => { if (swallowClick) { e.stopPropagation(); e.preventDefault(); } }, true);
+
+// The view switch above the list: by project, or by state. One click; remembered.
+function setListView(next) {
+  listView = next;
+  store('listView', next);
+  $('view-project').setAttribute('aria-checked', String(next === 'project'));
+  $('view-state').setAttribute('aria-checked', String(next === 'state'));
+  render(true);
+}
+$('view-project').onclick = () => { if (listView !== 'project') { play('tick'); setListView('project'); } };
+$('view-state').onclick = () => { if (listView !== 'state') { play('tick'); setListView('state'); } };
+$('view-project').setAttribute('aria-checked', String(listView === 'project'));
+$('view-state').setAttribute('aria-checked', String(listView === 'state'));
 
 // Search: filters as you type; Enter opens the first match, Esc clears; Ctrl+F from anywhere comes here.
 $('search').addEventListener('input', () => { query = $('search').value.trim(); render(true); });
@@ -1027,7 +1464,11 @@ window.__TAURI__.event.listen('open-chat', async (e) => {
     await refresh();
     c = chats.find((x) => x.id === e.payload);
   }
-  if (c) show(c);
+  if (!c) return;
+  show(c);
+  // Its link here ended (the chat fell asleep, or was restarted): attaching again wakes it, e.g. to reach it by phone.
+  const v = views.get(c.id);
+  if (v && !v.term?.open) reattach(v);
 });
 
 const first = await invoke('startup_chat');

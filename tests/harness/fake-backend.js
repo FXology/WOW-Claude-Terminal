@@ -66,6 +66,8 @@
         ...tool('Bash', { command: 'cargo build -p spells', description: 'Build the spells crate' }, '   Compiling spells v0.4.2\n    Finished dev [unoptimized] target(s) in 6.81s'),
       ],
       c3d2e2bf: [
+        // Claude Code compacted this chat once: its summary, stored as a message of yours.
+        { role: 'user', time: at(), blocks: [{ type: 'compact', text: 'This session is being continued from a previous conversation that ran out of context. The summary below covers the earlier portion of the conversation.\n\nSummary:\n1. **Primary request:** make loading saves fast.\n2. **Found so far:** saves are 210 MB of pretty-printed JSON.' }] },
         you('Loading a save takes 9 seconds. Find out why.'),
         ...tool('Bash', { command: 'cargo run --release --bin profile-load -- saves/big.sav', description: 'Profile loading a large save' }, 'parse_json      6.92 s\nrebuild_world   1.71 s\nother           0.41 s'),
         said('Almost all of it is JSON parsing (6.9 s of 9). The save is 210 MB of pretty-printed JSON.\n\n**Fix:** saves are now written as compact binary (bincode), with a one-time converter for old saves:\n\n| | before | after |\n|---|---|---|\n| size | 210 MB | 31 MB |\n| load | 9.0 s | 0.8 s |\n\nOld saves still load; they convert on first save.'),
@@ -125,7 +127,24 @@
       q.options.forEach((o, i) => lines.push(`${i + 1 === t.pick ? ' ❯ ' : '   '}${i + 1}. ${o}`));
       lines.push('');
     } else {
-      if (c?.state === 'working') lines.push('✻ Working… (esc to interrupt)', '');
+      if (c?.state === 'working') {
+        const secs = Math.max(1, Math.round((Date.now() - (c.since ?? Date.now())) / 1000));
+        lines.push(`✻ Befuddling… (${secs}s · ↓ ${(0.4 + secs * 0.07).toFixed(1)}k tokens · thinking with high effort)`, '  ⎿  Tip: Use /theme to change the color theme');
+      }
+      // Claude's task list while it works, then the mods' rows above the prompt, as the real ones draw them: the caveman
+      // dial (its newer look, [ sub ] and [ add ]), someone's pomodoro, ponytail's band.
+      // (As Claude Code draws it while working: under the working line after a "⎿" and a no-break space, no head, those
+      // not shown counted.)
+      if (c?.state === 'working') lines.push('  ⎿  ✔ Find where cooldowns live', '     ✔ Move them onto the character', '     ◼ Build the spells crate', '     ◻ Test a zone change › blocked by #3', '     … +2 tasks (open)');
+      lines.push(`Caveman [ sub ] ${t.dial === null ? 'off' : `${'▰'.repeat(t.dial / 10)}${'▱'.repeat(10 - t.dial / 10)} ${t.dial}% ${t.dial >= 100 ? 'neanderthal' : t.dial > 70 ? 'caveman' : 'terse'}`} [ add ]`);
+      lines.push(`Pomodoro  ⏱ 18:42 left   [ ${t.paused ? 'resume' : 'pause'} ]  [ skip ]`);
+      const right = (left, rest) => left + ' '.repeat(Math.max(2, w - left.length - rest.length - 1)) + rest;
+      if (!t.ponyOpen) lines.push(right(`● ${t.pony}  $1.24  last $0.31  4m 12s  12% reuse`, 'Review  Audit  Board  Details [-]'));
+      else {
+        lines.push(right(['off', 'lite', 'full', 'ultra'].map((l) => (l === t.pony ? `[ ${l} ]` : l)).join(' '), 'Copy Review Audit Board Compact [-]'),
+          '', '─'.repeat(w - 4), '', 'cost'.padEnd(25) + 'tokens'.padEnd(25) + 'agent time',
+          '$1.24'.padEnd(25) + '84.1k'.padEnd(25) + '4m 12s', 'last $0.31 · ⌀ $0.25'.padEnd(25) + '2.9k out · 5 turns'.padEnd(25) + '⌀ 50s / turn', '');
+      }
       if (t.prompt.startsWith('/') && !/\s/.test(t.prompt)) {
         const q = t.prompt.slice(1).toLowerCase();
         const fits = (name) => { let i = 0; for (const ch of name.slice(1)) if (ch === q[i]) i++; return i === q.length; };
@@ -135,7 +154,23 @@
       lines.push(rule, `❯\u00a0${t.prompt}`, rule);
     }
     lines.push('  Opus 5.5 · ctx 18%', MODES[t.mode] ? `  ⏵⏵ ${MODES[t.mode]} (shift+tab to cycle)` : '  ? for shortcuts');
+    t.lines = lines; // where things are, for mouse clicks
     return lines;
+  }
+  // A mouse click at [column, row] (from 1): what's under it on the last screen, as the mods' buttons answer.
+  function clickAt(t, x, y) {
+    const line = t.lines?.[y - 1] ?? '';
+    const on = (text) => { const i = line.indexOf(text); return i >= 0 && x - 1 >= i && x - 1 < i + text.length; };
+    if (line.startsWith('Caveman')) {
+      if (on('[ sub ]')) t.dial = t.dial === null || t.dial === 0 ? null : t.dial - 10;
+      if (on('[ add ]')) t.dial = Math.min(100, (t.dial ?? 0) + 10);
+    } else if (line.startsWith('Pomodoro')) {
+      if (on('[ pause ]') || on('[ resume ]')) t.paused = !t.paused;
+    } else if (on('Details')) t.ponyOpen = true;
+    else if (on('Compact')) t.ponyOpen = false;
+    else if (on(`● ${t.pony}`)) t.ponyOpen = true; // the level opens the four levels
+    else for (const l of ['off', 'lite', 'full', 'ultra']) if (t.ponyOpen && on(l)) t.pony = l;
+    fake.log.push(['click', x, y, line.slice(0, 20)]);
   }
   const draw = (t) => t.out.onmessage?.({ kind: 'data', data: `\x1b[2J\x1b[H${screen(t).join('\r\n')}` });
   const drawChat = (id) => { for (const t of terms.values()) if (t.chatId === id) draw(t); };
@@ -146,6 +181,7 @@
     if (!c) return;
     clearTimeout(c.timer);
     c.state = 'working';
+    c.since = Date.now();
     drawChat(id);
     c.timer = setTimeout(() => {
       const reply = prompt.length > 70 ? `${prompt.slice(0, 67)}…` : prompt;
@@ -163,15 +199,23 @@
     const c = chatOf(t.chatId);
     const text = t.prompt.trim();
     t.prompt = '';
+    if (c && !text && now && c.queued) { // send now with nothing typed: the queue goes at once, the work stops
+      const q = c.queued;
+      c.queued = '';
+      transcript(c.id).push(you(q));
+      return work(c.id, q);
+    }
     if (!c || !text) return draw(t);
     if (text.startsWith('/')) {
       const [cmd, ...rest] = text.split(/\s+/);
       if (cmd === '/color' && COLORS.includes(rest[0])) c.color = rest[0];
+      if (cmd === '/rename' && rest.length) { c.name = rest.join(' '); fake.log.push(['rename', c.id, c.name]); }
       transcript(c.id).push({ role: 'user', time: at(), blocks: [{ type: 'text', text: `<command-name>${cmd}</command-name>\n<command-message>${cmd.slice(1)}</command-message>\n<command-args>${rest.join(' ')}</command-args>` }] });
       return draw(t);
     }
     if (c.state === 'working' && !now) { c.queued = text; return draw(t); } // queued until Claude finishes
-    transcript(c.id).push(you(text));
+    // Sent now while it works: Claude takes it mid-turn, and its transcript has it only as a queued_command attachment.
+    transcript(c.id).push(c.state === 'working' ? { ...you(text), queued: true } : you(text));
     work(c.id, text);
   }
   function interrupt(t) {
@@ -195,21 +239,25 @@
     const asking = c?.state === 'blocked' && c.question;
     let rest = data;
     while (rest) {
+      const mouse = /^\x1b\[<(\d+);(\d+);(\d+)([Mm])/.exec(rest); // SGR mouse: act on the press
+      if (mouse) { if (mouse[4] === 'M' && mouse[1] === '0') clickAt(t, Number(mouse[2]), Number(mouse[3])); rest = rest.slice(mouse[0].length); continue; } // a left press; moves (35) don't click
       const paste = /^\x1b\[200~([\s\S]*?)\x1b\[201~/.exec(rest);
       if (paste) { t.prompt += paste[1].replace(/\r/g, '\n'); rest = rest.slice(paste[0].length); continue; }
-      const seq = ['\x1b[A', '\x1b[B', '\x1b[Z', '\x18\x13'].find((s) => rest.startsWith(s)) ?? rest[0];
+      const seq = ['\x1b[A', '\x1b[B', '\x1b[Z', '\x18\x13', '\x1b[I', '\x1b[O'].find((s) => rest.startsWith(s)) ?? rest[0];
       rest = rest.slice(seq.length);
+      if (seq === '\x1b[I' || seq === '\x1b[O') continue; // focus reports
       if (asking && (seq === '\x1b[A' || seq === '\x1b[B')) t.pick = Math.min(c.question.options.length, Math.max(1, t.pick + (seq === '\x1b[B' ? 1 : -1)));
       else if (asking && seq === '\r') answer(t);
       else if (asking && seq === '\x1b') { c.question = null; c.state = 'done'; }
       else if (seq === '\x1b[Z') t.mode = (t.mode + 1) % MODES.length;
-      else if (seq === '\x18\x13') submit(t, true);
+      else if (seq === '\x18\x13' || (seq === '\x13' && t.chord)) submit(t, true); // the chord, whole or in two writes
       else if (seq === '\r') submit(t, false);
       else if (seq === '\x7f') t.prompt = t.prompt.slice(0, -1);
       else if (seq === '\x03') { if (c?.state === 'working') interrupt(t); else t.prompt = ''; }
       else if (seq === '\x1b') interrupt(t);
       else if (seq === '\x18' || seq === '\x13') { /* half a chord */ }
       else if (seq >= ' ') t.prompt += seq;
+      t.chord = seq === '\x18'; // Ctrl+X starts a chord; the next key ends it
     }
     draw(t);
   }
@@ -219,10 +267,13 @@
     const all = transcript(id);
     return { entries: all.slice(from), start: 0, end: all.length, file: `demo:${id}` };
   };
+  // How full each demo chat's context is (one near full, one without a status line's numbers).
+  const CONTEXT = { a1f0c0de: 34, b2e1d1ce: 86, c3d2e2bf: 12, d4c3f3a0: 58, e5b4a491: 21, f6a5b582: 47, '07968673': 9, 18879764: 15, 29768855: 63, '3a659946': 27, '4b54aa37': 40, '6d32cc19': 18 };
   const handlers = {
     list_chats: () => fake.data.chats.map((c) => ({
       id: c.id, name: c.name, state: c.state, cwd: c.cwd, sessionId: `${c.id}-session`, color: c.color ?? null,
       doneAt: c.state === 'done' ? c.doneAt ?? '' : '',
+      context: CONTEXT[c.id] ?? null,
     })),
     chat_history: ({ chatId }) => {
       if (!chatOf(chatId)) throw 'No transcript for this chat on this computer.';
@@ -231,7 +282,7 @@
     chat_tail: ({ chatId, from }) => pageOf(chatId, from),
     startup_chat: () => null,
     pty_open: ({ key, chatId, cols, rows, out }) => {
-      const t = { key, chatId, cols, rows, out, prompt: '', pick: 1, mode: 0 };
+      const t = { key, chatId, cols, rows, out, prompt: '', pick: 1, mode: 0, dial: 70, pony: 'full', ponyOpen: false };
       terms.set(key, t);
       setTimeout(() => draw(t), 120);
     },
@@ -256,6 +307,27 @@
     pick_folder: () => 'C:\\Projects\\NewIdea',
     open_link: (args) => { fake.log.push(['open_link', args.target]); },
     save_image: () => 'C:\\Users\\demo\\AppData\\Local\\Temp\\pasted.png',
+    // The plan's limits as the usage widget's status line saves them: 5-hour at 60 % two hours in (full before it resets),
+    // weekly at 8 %. Unless a test says there are none.
+    usage: () => (fake.noUsage ? null : { updated_at: Math.floor(Date.now() / 1000) - 60, rate_limits: {
+      five_hour: { used_percentage: 60, resets_at: Math.floor(Date.now() / 1000) + 3 * 3600 },
+      seven_day: { used_percentage: 8, resets_at: Math.floor(Date.now() / 1000) + 3 * 86400 } } }),
+    // The project colors shared with the usage widget: kept in the log, not written.
+    share_colors: ({ colors }) => { fake.log.push(['share_colors', Object.keys(colors).length]); },
+    // A toast: kept in the log, not shown.
+    'plugin:notification|notify': ({ options }) => { fake.log.push(['toast', options.title, options.body, options.extra?.chat]); },
+    // The Changes tab: a demo diff (a changed file, a new one, a binary one); outside a repo for the Home project.
+    git_changes: ({ cwd }) => (/\\Users\\demo$/.test(cwd) ? { repo: false, root: '', diff: '', cut: false } : {
+      repo: true, root: cwd.replace(/\\/g, '/'), cut: false, diff: [
+        'diff --git a/src/cooldowns.rs b/src/cooldowns.rs', 'index 3f2a1c0..9b8e7d4 100644', '--- a/src/cooldowns.rs', '+++ b/src/cooldowns.rs',
+        '@@ -12,7 +12,8 @@ pub struct Cooldowns {', ' impl Cooldowns {', '-    pub fn reset_on_zone(&mut self, zone: ZoneId) {', '-        self.by_zone.remove(&zone);',
+        '+    /// Cooldowns belong to the character: a zone change keeps them.', '+    pub fn on_zone_change(&mut self, _zone: ZoneId) {', '+        // nothing to drop',
+        '     }', ' ', '     pub fn start(&mut self, spell: SpellId, now: Instant) {',
+        'diff --git a/tests/zone_change.rs b/tests/zone_change.rs', 'new file mode 100644', '--- /dev/null', '+++ b/tests/zone_change.rs', '@@ -0,0 +1,6 @@',
+        '+#[test]', '+fn frost_nova_survives_a_zone_change() {', '+    let mut c = Cooldowns::default();', '+    c.start(FROST_NOVA, t(0));', '+    c.on_zone_change(ZoneId(2));', '+    assert!(c.is_cooling(FROST_NOVA, t(5)));',
+        'diff --git a/art/frost_nova.png b/art/frost_nova.png', 'new file mode 100644', '--- /dev/null', '+++ b/art/frost_nova.png', 'Binary file', '',
+      ].join('\n'),
+    }),
   };
   const invoke = async (cmd, args = {}, options) => {
     if (!handlers[cmd]) return real(cmd, args, options);

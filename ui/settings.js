@@ -6,8 +6,13 @@ export const CHOICES = {
   motion: ['system', 'off'], // follow Windows' "Animation effects", or none
   enterKey: ['send', 'newline'], // what Enter does in the message box (Ctrl+Enter does the other)
   poll: [2, 4, 10, 30], // seconds between reads of the chat list
+  frame: ['window', 'widget'], // a normal window, or the floating widget (no title bar, on top, see-through edges)
+  avatar: [0, 32, 42, 56, 72], // px of the portraits beside the messages (WoW look); 0 hides them
+  portrait: ['troll', 'shaman', 'hooded-orc', 'forsaken', 'blood-elf', 'alliance'], // yours, ui/wow/avatar-<name>.webp
 };
-const DEFAULTS = { zoom: 100, motion: 'system', enterKey: 'send', poll: 4, volume: 70, slash: true };
+// What each portrait shows, for its button's name.
+export const PORTRAITS = { troll: 'Troll', shaman: 'Orc shaman', 'hooded-orc': 'Hooded orc', forsaken: 'Forsaken', 'blood-elf': 'Blood elf', alliance: 'Alliance knight' };
+const DEFAULTS = { zoom: 100, frame: 'window', shadow: true, avatar: 42, portrait: 'troll', motion: 'system', enterKey: 'send', poll: 4, volume: 70, slash: true, extras: true, toasts: true };
 
 function read() {
   try { return JSON.parse(localStorage.getItem('settings')) ?? {}; } catch { return {}; }
@@ -18,7 +23,7 @@ export function clean(raw) {
   const s = { ...DEFAULTS };
   for (const [key, options] of Object.entries(CHOICES)) if (options.includes(raw?.[key])) s[key] = raw[key];
   if (Number.isFinite(raw?.volume)) s.volume = Math.round(Math.min(100, Math.max(0, raw.volume)));
-  if (typeof raw?.slash === 'boolean') s.slash = raw.slash;
+  for (const key of ['slash', 'extras', 'toasts', 'shadow']) if (typeof raw?.[key] === 'boolean') s[key] = raw[key];
   return s;
 }
 
@@ -63,6 +68,16 @@ export function openSettings(ctx) {
       };
       box.append(b);
     }
+    return box;
+  };
+  // The portraits to pick yours from, as pictures (their names for screen readers and on hover).
+  const portraits = () => {
+    const box = seg(CHOICES.portrait.map((p) => [p, PORTRAITS[p]]), settings.portrait, 'Your avatar', (v) => { settings.portrait = v; changed(); });
+    box.classList.add('portraits');
+    box.querySelectorAll('button').forEach((b, i) => {
+      b.style.backgroundImage = `url(wow/avatar-${CHOICES.portrait[i]}.webp)`;
+      b.title = PORTRAITS[CHOICES.portrait[i]];
+    });
     return box;
   };
   const toggle = (on, label, flip) => {
@@ -126,6 +141,7 @@ export function openSettings(ctx) {
     ['Ctrl+F', 'search chats'],
     ['Ctrl+,', 'settings'],
     ['F5', 'refresh the list'],
+    ['Middle-click', 'a chat or project: open its folder'],
     ['Ctrl+wheel', 'zoom for now (Settings keeps one)'],
   ].flatMap(([k, what]) => [el('dt', '', k), el('dd', '', what)]));
   fillKeys();
@@ -139,21 +155,32 @@ export function openSettings(ctx) {
 
   const body = el('div', 'set-body');
   body.append(
-    section('Look',
+    section('Appearance',
       row('Look', seg([['wow', '⚔ WoW'], ['default', 'Default']], ctx.skin, 'Look', (v) => ctx.setSkin(v))),
+      row('Window', seg([['window', 'Normal'], ['widget', 'Floating widget']], settings.frame, 'Window', (v) => { settings.frame = v; changed(); }),
+        'Floating: no title bar, on top of other windows, see-through around the frames; drag it by its frames. Each keeps its own size and place'),
+      row('Widget shadow', toggle(settings.shadow, 'Widget shadow', (on) => { settings.shadow = on; changed(); }),
+        'WoW look: a soft shadow under the floating widget\'s iron, to stand out from the desktop'),
       row('Zoom', seg(CHOICES.zoom.map((z) => [z, `${z}%`]), settings.zoom, 'Zoom', (v) => { settings.zoom = v; changed(); })),
+      row('Avatar size', seg([[0, 'Off'], [32, 'S'], [42, 'M'], [56, 'L'], [72, 'XL']], settings.avatar, 'Avatar size', (v) => { settings.avatar = v; changed(); }),
+        'The portraits beside the messages, WoW look'),
+      row('Your avatar', portraits(), 'Horde, or the Alliance knight; Claude is the orc'),
       row('Animations', seg([['system', 'Like Windows'], ['off', 'Off']], settings.motion, 'Animations', (v) => { settings.motion = v; changed(); }),
         'Folding, the marks, the pickaxe')),
     section('Sounds',
       row('Game sounds', toggle(!ctx.muted, 'Game sounds', (on) => ctx.setMuted(!on)), 'WoW look only'),
       row('Volume', volumeBox),
-      row('Sounds folder', folder, ctx.sounds.count ? ctx.sounds.dir : 'Put .wav files here, or install with -Sounds <folder>')),
+      row('Sounds folder', folder, ctx.sounds.count ? ctx.sounds.dir : 'Put .wav files (and orc.cur) here, or install with -Sounds <folder> -Cursor')),
     section('Message box',
       row('Enter', seg([['send', 'Sends'], ['newline', 'New line']], settings.enterKey, 'Enter', (v) => { settings.enterKey = v; changed(); fillKeys(); }),
         'Ctrl+Enter does the other; Shift+Enter always sends now'),
       row('Slash suggestions', toggle(settings.slash, 'Slash suggestions', (on) => { settings.slash = on; changed(); }),
-        'Typing / lists Claude\'s commands (types into its prompt to read them)')),
+        'Typing / lists Claude\'s commands (types into its prompt to read them)'),
+      row('Claude\'s extras', toggle(settings.extras, 'Claude\'s extras', (on) => { settings.extras = on; changed(); }),
+        'Mods\' bands on the message box and Claude\'s status line under it; the working line always shows')),
     section('Chats list',
+      row('Notifications', toggle(settings.toasts, 'Notifications', (on) => { settings.toasts = on; changed(); }),
+        'A Windows notification when a chat needs you, finishes or fails while the app is in the background; a click opens it'),
       row('Refresh every', seg(CHOICES.poll.map((s) => [s, `${s} s`]), settings.poll, 'Refresh every', (v) => { settings.poll = v; changed(); })),
       row('Layout', reset, 'Order, folds, project colors and icons back to the start')),
     section('About',

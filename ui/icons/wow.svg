@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- The WoW look's icon: the same bubble and prompt in gold, on a dark leather tile in a riveted bronze frame -->
+  <defs>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f7d98f"/><stop offset=".35" stop-color="#a8701f"/><stop offset=".6" stop-color="#5c3a12"/><stop offset="1" stop-color="#d9a648"/>
+    </linearGradient>
+    <radialGradient id="tile" cx=".5" cy=".38" r=".75"><stop offset="0" stop-color="#5a3416"/><stop offset=".6" stop-color="#2a170a"/><stop offset="1" stop-color="#120904"/></radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3b8"/><stop offset=".45" stop-color="#ffd100"/><stop offset="1" stop-color="#b8740f"/></linearGradient>
+    <radialGradient id="glow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffb52e" stop-opacity=".45"/><stop offset="1" stop-color="#ffb52e" stop-opacity="0"/></radialGradient>
+    <radialGradient id="rivet" cx=".35" cy=".3" r=".7"><stop offset="0" stop-color="#fff2c4"/><stop offset=".5" stop-color="#b07a2a"/><stop offset="1" stop-color="#3d2509"/></radialGradient>
+  </defs>
+  <rect x="4" y="4" width="248" height="248" rx="30" fill="url(#rim)"/>
+  <rect x="4" y="4" width="248" height="248" rx="30" fill="none" stroke="#1a0e04" stroke-width="4"/>
+  <rect x="24" y="24" width="208" height="208" rx="14" fill="url(#tile)" stroke="#120904" stroke-width="5"/>
+  <circle cx="128" cy="128" r="104" fill="url(#glow)"/>
+  <path d="M68 62h120a26 26 0 0 1 26 26v70a26 26 0 0 1-26 26h-66l-38 32v-32h-16a26 26 0 0 1-26-26V88a26 26 0 0 1 26-26z" fill="url(#gold)" stroke="#3a2108" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M84 98l32 25-32 25" fill="none" stroke="#3a1d06" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="126" y="140" width="54" height="16" rx="8" fill="#3a1d06"/>
+  <g fill="url(#rivet)" stroke="#1a0e04" stroke-width="2"><circle cx="15" cy="15" r="7"/><circle cx="241" cy="15" r="7"/><circle cx="15" cy="241" r="7"/><circle cx="241" cy="241" r="7"/></g>
+</svg>
