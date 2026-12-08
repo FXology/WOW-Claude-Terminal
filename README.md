@@ -17,9 +17,13 @@ sound. Its game sounds are © Blizzard Entertainment, used under the
 
 ## Quick start
 
-1. **You need** Windows 10/11 with WebView2 (built into Windows 11), [Claude Code](https://claude.com/claude-code)
-   installed and signed in (`claude` works in a terminal), and [Rust](https://rustup.rs) (stable, MSVC) to build.
-2. **Build and install** (from the repo folder):
+1. **You need** Windows 10/11 with WebView2 (built into Windows 11), and [Claude Code](https://claude.com/claude-code)
+   installed and signed in (`claude` works in a terminal).
+2. **Download** `WOW-Claude-Terminal.zip` from [the latest release](https://github.com/FXology/WOW-Claude-Terminal/releases/latest),
+   unzip it and double-click `install.cmd`. The exe isn't code-signed: if Windows SmartScreen warns, More info → Run
+   anyway. (Or just run `wow-claude-terminal.exe` from the folder, without installing.)
+
+   **Or build it** with [Rust](https://rustup.rs) (stable, MSVC), from the repo folder:
 
    ```
    cd src-tauri
@@ -308,3 +312,7 @@ along the way mixed in where they play: `$env:WOW_SOUNDS = "<an installed copy>\
   portrait frames, made by `scripts/make-avatars.py`; the boards' frame, `card-frame.webp`, is its card made to repeat without a
   seam by `scripts/make-frame.py`, which also makes `wood.webp` from its textarea frame), and the [Cinzel](https://github.com/NDISCOVER/Cinzel) font (SIL Open Font License), each with its
   license file. The project icons, marks and pickaxe are drawn in this repo. No Blizzard assets ship with the app.
+
+## License
+
+[MIT](LICENSE) for this project's code; the third-party parts above keep their licenses.

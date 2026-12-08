@@ -8,7 +8,10 @@
 # -Exe <file> installs another build (the tests install the UI-test build, which keeps its own settings).
 param([string]$Sounds, [string]$Dir, [string]$Exe, [switch]$Cursor)
 $ErrorActionPreference = 'Stop'
-$built = if ($Exe) { $Exe } else { Join-Path $PSScriptRoot '..\src-tauri\target\release\wow-claude-terminal.exe' }
+# From a release zip the exe and its icon sit beside this script (install.cmd runs it); from the repo, the build's.
+$beside = Join-Path $PSScriptRoot 'wow-claude-terminal.exe'
+$built = if ($Exe) { $Exe } elseif (Test-Path $beside) { $beside } else { Join-Path $PSScriptRoot '..\src-tauri\target\release\wow-claude-terminal.exe' }
+$icon = if (Test-Path (Join-Path $PSScriptRoot 'icon.ico')) { Join-Path $PSScriptRoot 'icon.ico' } else { Join-Path $PSScriptRoot '..\src-tauri\icons\icon.ico' }
 if (-not (Test-Path $built)) { throw 'Build it first: cd src-tauri; cargo build --release' }
 
 $portable = [bool]$Dir
@@ -55,7 +58,7 @@ foreach ($folder in [Environment]::GetFolderPath('Programs'), [Environment]::Get
 }
 # Toasts: Windows shows an app's notifications only under a name it knows. The installed exe sends them as the app's
 # identifier (tauri.conf.json), so that gets a name and an icon here.
-Copy-Item (Join-Path $PSScriptRoot '..\src-tauri\icons\icon.ico') (Join-Path $dir 'icon.ico') -Force
+Copy-Item $icon (Join-Path $dir 'icon.ico') -Force
 $aumid = 'HKCU:\Software\Classes\AppUserModelId\com.fxology.wow-claude-terminal'
 New-Item -Force $aumid | Out-Null
 Set-ItemProperty $aumid DisplayName 'WOW Claude Terminal'
