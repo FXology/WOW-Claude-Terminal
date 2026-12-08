@@ -31,7 +31,7 @@ pub fn config_dir() -> Option<PathBuf> {
         .or_else(|| std::env::var_os("USERPROFILE").map(|home| PathBuf::from(home).join(".claude")))
 }
 
-fn session_id_ok(id: &str) -> bool {
+pub(crate) fn session_id_ok(id: &str) -> bool {
     !id.is_empty() && id.chars().all(|c| c.is_ascii_hexdigit() || c == '-')
 }
 

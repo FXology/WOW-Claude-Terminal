@@ -124,6 +124,8 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             chats::list_chats,
             chats::new_chat,
+            chats::past_chats,
+            chats::bring_chat,
             chats::startup_chat,
             chats::chat_action,
             chats::usage,

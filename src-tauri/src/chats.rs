@@ -177,6 +177,135 @@ pub async fn new_chat(cwd: String, prompt: String) -> Result<(), String> {
         .map(|_| ())
 }
 
+/// A chat on this PC that isn't a background chat: started in a terminal (`claude`), VS Code or the desktop app. Claude
+/// Code doesn't list those, so the app can't show them until one is brought in (`bring_chat`).
+#[derive(Serialize, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Past {
+    session_id: String,
+    cwd: String,
+    title: String,
+    /// Last written, in ms since 1970.
+    at: u64,
+    /// Where it was started: Claude Code's "entrypoint" (cli, claude-desktop, claude-vscode, …).
+    origin: String,
+}
+
+const PAST_MAX: usize = 40;
+/// Transcripts reach hundreds of MB: only this much of each end is read.
+const PAST_READ: u64 = 256 * 1024;
+
+/// The most recent such chats, newest first; `skip`: the sessions already in the chat list.
+#[tauri::command]
+pub async fn past_chats(skip: Vec<String>) -> Result<Vec<Past>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let config = crate::transcript::config_dir().ok_or("no Claude Code folder")?;
+        Ok(past_in(&config.join("projects"), &skip.into_iter().collect()))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+fn past_in(projects: &Path, skip: &std::collections::HashSet<String>) -> Vec<Past> {
+    let mut files: Vec<(std::path::PathBuf, u64)> = std::fs::read_dir(projects)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .flat_map(|project| std::fs::read_dir(project.path()).into_iter().flatten().flatten())
+        .filter(|f| f.path().extension().is_some_and(|e| e == "jsonl"))
+        .filter_map(|f| {
+            let at = f.metadata().ok()?.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_millis() as u64;
+            Some((f.path(), at))
+        })
+        .collect();
+    files.sort_by(|a, b| b.1.cmp(&a.1));
+    files
+        .into_iter()
+        .filter(|(path, _)| path.file_stem().and_then(|s| s.to_str()).is_some_and(|id| !skip.contains(id)))
+        .filter_map(|(path, at)| past_of(&path, at))
+        .take(PAST_MAX)
+        .collect()
+}
+
+/// One transcript's chat, if it's one to bring: not a background chat's (a removed one, or an earlier copy), not a
+/// scripted run (`claude -p` through the SDK), and its folder still there. Its title: your /rename, else Claude's own
+/// title, else its first prompt.
+fn past_of(path: &Path, at: u64) -> Option<Past> {
+    use std::io::{Read, Seek, SeekFrom};
+    let session_id = path.file_stem()?.to_str()?.to_string();
+    if !crate::transcript::session_id_ok(&session_id) {
+        return None;
+    }
+    let mut file = std::fs::File::open(path).ok()?;
+    let len = file.metadata().ok()?.len();
+    let mut head = Vec::new();
+    (&mut file).take(PAST_READ).read_to_end(&mut head).ok()?;
+    let mut tail = Vec::new();
+    if len > PAST_READ {
+        file.seek(SeekFrom::Start(len.saturating_sub(PAST_READ).max(PAST_READ))).ok()?;
+        file.read_to_end(&mut tail).ok()?;
+    }
+    let (mut cwd, mut origin, mut first) = (String::new(), None, None);
+    for e in String::from_utf8_lossy(&head).lines().filter_map(|l| serde_json::from_str::<Value>(l).ok()) {
+        if !matches!(e["type"].as_str(), Some("user" | "assistant")) {
+            continue;
+        }
+        if e["sessionKind"] == "bg" {
+            return None;
+        }
+        if cwd.is_empty() {
+            cwd = e["cwd"].as_str().unwrap_or_default().to_string();
+        }
+        origin = origin.or_else(|| e["entrypoint"].as_str().map(String::from));
+        if first.is_none() && e["type"] == "user" && e["isMeta"] != true {
+            first = prompt_text(&e["message"]["content"]);
+        }
+    }
+    if origin.as_deref() == Some("sdk-cli") || cwd.is_empty() || !Path::new(&cwd).is_dir() {
+        return None;
+    }
+    // The newest titles are nearest the end: Claude writes them again as the chat goes on.
+    let (mut custom, mut ai) = (None, None);
+    for text in [&head, &tail] {
+        for e in String::from_utf8_lossy(text).lines().filter_map(|l| serde_json::from_str::<Value>(l).ok()) {
+            match e["type"].as_str() {
+                Some("custom-title") => custom = e["customTitle"].as_str().map(String::from).or(custom),
+                Some("ai-title") => ai = e["aiTitle"].as_str().map(String::from).or(ai),
+                _ => {}
+            }
+        }
+    }
+    let title = short_name(&custom.or(ai).or(first).unwrap_or_default());
+    Some(Past { session_id, cwd, title, at, origin: origin.unwrap_or_default() })
+}
+
+/// What you typed, not what Claude Code wraps around it (commands, reminders, interrupted-request notes).
+fn prompt_text(content: &Value) -> Option<String> {
+    let text = match content {
+        Value::String(s) => s.as_str(),
+        Value::Array(parts) => parts.iter().find(|p| p["type"] == "text")?["text"].as_str()?,
+        _ => return None,
+    };
+    let text = text.trim();
+    (!text.is_empty() && !text.starts_with('<') && !text.starts_with('[')).then(|| text.to_string())
+}
+
+/// Brings a chat in: `claude --bg --resume <session>` from its own folder (its project settings and MCP servers load),
+/// which carries the conversation on as a background chat under the same session.
+#[tauri::command]
+pub async fn bring_chat(cwd: String, session_id: String) -> Result<(), String> {
+    if !crate::transcript::session_id_ok(&session_id) {
+        return Err("not a chat's session id".into()); // it goes on a command line
+    }
+    if !Path::new(&cwd).is_dir() {
+        return Err(format!("its folder isn't there any more: {cwd}"));
+    }
+    tauri::async_runtime::spawn_blocking(move || claude(Some(&cwd), &["--bg", "--resume", &session_id]))
+        .await
+        .map_err(|e| e.to_string())?
+        .map(|_| ())
+}
+
 /// Stops a background chat (its conversation is kept) or removes it from the list (`claude rm`, only if safe).
 #[tauri::command]
 pub async fn chat_action(id: String, action: String) -> Result<(), String> {
@@ -272,6 +401,36 @@ mod tests {
         );
         assert_eq!(chats[1].name, "");
         assert!(parse("not json").is_err());
+    }
+
+    #[test]
+    fn past_chats_ordinary_ones_newest_first_titled() {
+        let root = std::env::temp_dir().join(format!("wow-past-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let (projects, folder) = (root.join("projects").join("D--Game"), root.join("Game"));
+        std::fs::create_dir_all(&projects).unwrap();
+        std::fs::create_dir_all(&folder).unwrap();
+        let cwd = folder.to_str().unwrap().replace('\\', "\\\\");
+        let line = |kind: &str, entry: &str, content: &str| {
+            format!(r#"{{"type":"user","cwd":"{cwd}","entrypoint":"{entry}","sessionKind":{kind},"message":{{"content":{content}}}}}"#)
+        };
+        let write = |id: &str, lines: &[String]| {
+            std::fs::write(projects.join(format!("{id}.jsonl")), lines.join("\n")).unwrap();
+            std::thread::sleep(std::time::Duration::from_millis(20)); // newer each
+        };
+        write("aaaa-1", &[line("null", "cli", r#""<command-name>/clear</command-name>""#), line("null", "cli", r#""fix the rope jitter""#)]);
+        write("bbbb-2", &[line("null", "claude-desktop", r#"[{"type":"text","text":"bake the blood"}]"#),
+            r#"{"type":"ai-title","aiTitle":"Blood bake"}"#.into(), r#"{"type":"custom-title","customTitle":"HOUDINI BLOOD"}"#.into()]);
+        write("cccc-3", &[line(r#""bg""#, "cli", r#""a background one""#)]);
+        write("dddd-4", &[line("null", "sdk-cli", r#""a scripted run""#)]);
+        write("eeee-5", &[line("null", "cli", r#""already listed""#)]);
+        let past = past_in(&root.join("projects"), &["eeee-5".to_string()].into_iter().collect());
+        let got: Vec<(&str, &str, &str)> = past.iter().map(|p| (p.session_id.as_str(), p.title.as_str(), p.origin.as_str())).collect();
+        assert_eq!(got, [("bbbb-2", "HOUDINI BLOOD", "claude-desktop"), ("aaaa-1", "fix the rope jitter", "cli")]);
+        assert_eq!(past[0].cwd, folder.to_str().unwrap());
+        std::fs::remove_dir_all(folder).unwrap(); // its folder gone: nothing to bring it into
+        assert!(past_in(&root.join("projects"), &Default::default()).is_empty());
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]
