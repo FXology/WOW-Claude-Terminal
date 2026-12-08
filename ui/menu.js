@@ -42,6 +42,12 @@ export function readSlash(lines) {
 // shortcut: read off the screen like the menus; what it can't place is still in the Terminal tab.
 const SPIN = /^\s*[✻✶✳✢·*✽✱⏺]\s+([A-Z][\w'-]*…)\s*(?:\((.*)\))?\s*$/;
 const TIP = /^\s*[└⎿]\s+Tip:\s*(.+?)\s*$/;
+// Claude's task list, as Claude Code draws it: ✔ done, ◼ in progress, ◻ open (√ ■ □ where the font lacks them; ☐ ☒ the
+// older to-do list); the first under the working line after a "⎿"; "… +3 tasks (1 open, 2 done)" for those not shown.
+const TASK = /^\s*(?:⎿\s*)?([✓✔☑☒√■◼▪□◻☐])\s+(.+?)\s*$/;
+const MORE = /^\s*(?:⎿\s*)?(?:…|\.\.\.)\s*\+(\d+)\s+(?:more\s+)?(tasks?|pending|open|done|completed|in progress)\b\s*(?:\((.*)\))?\s*$/i;
+const HEAD = /^\s*(\d+)\/(\d+)\s+tasks?\s+done\b(?:\s*·\s*(\d+)\s+in progress)?/i;
+const isTask = (line) => TASK.test(line) || MORE.test(line) || HEAD.test(line);
 const words = (line, y) => [...line.matchAll(/\S+(?: \S+)*/g)].map((m) => ({ text: m[0], at: [m.index + 1, y + 1], w: m[0].length }));
 const center = (t) => [t.at[0] + Math.floor(t.w / 2), t.at[1]];
 // A row as words ("[ x ]" kept whole, as buttons are drawn), each with the cell to click it and whether a gap leads it.
@@ -62,8 +68,10 @@ export function readStatus(lines) {
     const line = lines[y];
     if (!line.trim()) { if (++blanks >= 2) break; continue; }
     blanks = 0;
-    if (!TIP.test(line)) {
+    if (!TIP.test(line) && !isTask(line)) {
       if (/^\s*(❯|⎿|└)/.test(line)) break;
+      // Claude's message goes on under its "● " indented two spaces: the conversation (its slash list, "  /clear …", isn't)
+      if (/^ {2}[^\s└⎿/]/.test(line)) break;
       if (/^\s*[●⏺]\s/.test(line) && !/^\s*●\s+(off|lite|full|ultra)\b/.test(line) && !/\S {3,}\S/.test(line)) break;
       if (/^\s*[✻✶✳✢·*✽✱]\s/.test(line) && !SPIN.test(line)) break;
     }
@@ -71,19 +79,52 @@ export function readStatus(lines) {
     if (SPIN.test(line)) break;
   }
   const used = new Set();
-  const out = { working: null, tip: null, caveman: null, ponytail: null, rows: [], status: [] };
+  const out = { working: null, tip: null, tasks: null, caveman: null, ponytail: null, rows: [], status: [] };
   for (const [y, line] of above) {
     const m = SPIN.exec(line);
     if (m && !out.working) { out.working = { verb: m[1], detail: (m[2] ?? '').trim() }; used.add(y); }
     const tip = TIP.exec(line);
     if (tip && !out.tip) { out.tip = tip[1]; used.add(y); }
   }
+  // Claude's task list, from its top: "2/4 tasks done · 1 in progress" when it's shown on its own (none while Claude
+  // works), a line per task, a long one going on indented underneath, then "… +3 tasks (1 open, 2 done)". The counts
+  // come from the head, or else from the lines and the "+3".
+  for (const [y, line] of [...above].reverse()) {
+    const head = HEAD.exec(line);
+    if (out.tasks || (!head && !TASK.test(line))) continue;
+    const items = [];
+    let more = null;
+    for (let ty = head ? y + 1 : y; ty < p - 1; ty++) {
+      const task = TASK.exec(lines[ty]), rest = MORE.exec(lines[ty]);
+      if (task) {
+        const blocked = /\s+›\s+blocked by\s+(.+)$/.exec(task[2]);
+        items.push({ state: /[✓✔☑☒√]/.test(task[1]) ? 'done' : /[■◼▪]/.test(task[1]) ? 'active' : 'todo', text: blocked ? task[2].slice(0, blocked.index) : task[2], blocked: blocked?.[1] ?? null });
+      } else if (rest) {
+        // "(1 in progress, 2 open)", or one kind alone: "(open)"; the older list's "+3 pending" says it on the line.
+        const kinds = rest[3] ?? rest[2];
+        const n = (kind) => Number(new RegExp(`(\\d+)\\s+${kind}`).exec(kinds)?.[1] ?? (new RegExp(`^\\s*${kind}\\s*$`).test(kinds) ? rest[1] : 0));
+        more = { count: Number(rest[1]), active: n('in progress'), open: n('open') + n('pending'), done: n('done') + n('completed') };
+        used.add(ty);
+        break;
+      } else if (items.length && /^\s{3,}\S/.test(lines[ty]) && !/^\s*(Caveman\b|●)/.test(lines[ty])) items.at(-1).text += ` ${lines[ty].trim()}`;
+      else break;
+      used.add(ty);
+    }
+    if (!items.length && !head) continue;
+    used.add(y);
+    const count = (state) => items.filter((t) => t.state === state).length;
+    out.tasks = head
+      ? { done: Number(head[1]), total: Number(head[2]), active: Number(head[3] ?? 0), items, more: more?.count ?? 0 }
+      : { done: count('done') + (more?.done ?? 0), total: items.length + (more?.count ?? 0), active: count('active') + (more?.active ?? 0), items, more: more?.count ?? 0 };
+  }
+  // The caveman dial: "Caveman [ - ] ▰▰▰▱▱ 30% brief [ + ]", or as it's drawn now, with [ sub ] and [ add ].
+  const middle = (m, y) => [m.index + 1 + Math.floor(m[0].length / 2), y + 1];
   for (const [y, line] of above) {
-    const less = line.search(/\[\s*[−-]\s*\]/);
-    const more = line.search(/\[\s*\+\s*\]/);
-    if (/^\s*Caveman\b/.test(line) && less >= 0 && more > less && !out.caveman) {
-      const pct = /(\d{1,3})%\s+(\S+)/.exec(line.slice(less, more));
-      out.caveman = { level: pct ? Number(pct[1]) : null, band: pct ? pct[2] : 'off', less: [less + 3, y + 1], more: [more + 3, y + 1] };
+    const less = /\[\s*(?:[−-]|sub)\s*\]/.exec(line);
+    const more = /\[\s*(?:\+|add)\s*\]/.exec(line);
+    if (/^\s*Caveman\b/.test(line) && less && more && more.index > less.index && !out.caveman) {
+      const pct = /(\d{1,3})%\s+(\S+)/.exec(line.slice(less.index, more.index));
+      out.caveman = { level: pct ? Number(pct[1]) : null, band: pct ? pct[2] : 'off', less: middle(less, y), more: middle(more, y) };
       used.add(y);
     }
   }
@@ -123,8 +164,9 @@ export function readStatus(lines) {
       out.ponytail = { level: levels.find((l) => l.current)?.label ?? '', levels, buttons, metrics, opened: true };
     }
   }
-  // Every other row there (anyone's mods), top to bottom; rules drawn inside a band are left out.
-  out.rows = above.filter(([y, l]) => !used.has(y) && !/^[\s─━═—-]+$/.test(l)).reverse().map(([y, l]) => rowOf(l, y));
+  // Every other row there (anyone's mods), top to bottom; rules drawn inside a band are left out, and so is Claude's own
+  // list of slash commands ("/clear   Start a new session…"), shown while "/…" is in its prompt.
+  out.rows = above.filter(([y, l]) => !used.has(y) && !/^[\s─━═—-]+$/.test(l) && !/^\s*\/[\w:.-]+(\s{2,}\S|\s*$)/.test(l)).reverse().map(([y, l]) => rowOf(l, y));
   // The status line under the prompt box (not the mode line, Claude's own).
   for (let y = p + 2; y < lines.length; y++) {
     const l = lines[y].trim();

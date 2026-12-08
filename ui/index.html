@@ -25,23 +25,36 @@
     </div>
   </div>
   <nav id="projects" aria-label="Chats by project"></nav>
+  <section id="usage" class="usage" aria-label="Plan usage limits" hidden></section>
   <footer class="sidebar-foot">
     <span id="status" role="status">Loading chats…</span>
     <button id="sound" hidden aria-pressed="true" title="Game sounds: on or off">♪</button>
+    <button id="frame-toggle" type="button" aria-pressed="false" title="Floating widget: on or off" aria-label="Floating widget">⧉</button>
     <button id="skin" aria-pressed="false" title="WoW look: on or off">⚔ WoW</button>
   </footer>
 </aside>
 <div id="sidebar-resize" role="separator" aria-orientation="vertical" aria-label="Resize the chats panel" tabindex="0"
   title="Drag to resize · double-click to reset"></div>
+<!-- The floating widget's own controls (Settings → Window): it has no title bar -->
+<div id="win-controls" hidden>
+  <button id="win-min" type="button" title="Minimize" aria-label="Minimize">–</button>
+  <button id="win-normal" type="button" title="Back to the normal window" aria-label="Back to the normal window">⧉</button>
+  <button id="win-close" type="button" title="Close" aria-label="Close">✕</button>
+</div>
+<div id="win-grip" hidden title="Drag to resize" aria-hidden="true"></div>
+<button id="chats-toggle" type="button" aria-controls="sidebar"></button>
 <main>
   <div id="chat-bar" hidden>
     <span class="dot" aria-hidden="true"></span>
-    <span class="name"></span>
+    <span class="name" title="Double-click to rename"></span>
+    <button id="chat-rename" type="button" title="Rename this chat" aria-label="Rename this chat">✎</button>
     <span class="pill"></span>
     <span class="folder"></span>
+    <span class="ctx-meter" hidden><span class="ctx-label">Context</span><span class="ctx-track"><span class="ctx-fill"></span></span><span class="ctx-pct"></span></span>
     <div class="modes" role="group" aria-label="View">
       <button id="mode-chat" aria-pressed="true" title="The chat, drawn from its transcript">Chat</button>
       <button id="mode-terminal" aria-pressed="false" title="Claude's own view: type, answer questions and permissions">Terminal</button>
+      <button id="mode-changes" aria-pressed="false" title="What changed in this chat's folder since the last commit (git); click a line to mention it to Claude">Changes</button>
     </div>
     <button id="close-view" title="Close this view. The chat keeps running." aria-label="Close view"><span class="label">Close view</span></button>
   </div>

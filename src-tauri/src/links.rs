@@ -89,15 +89,17 @@ pub async fn pick_folder(app: tauri::AppHandle) -> Option<String> {
         .map(|p| p.display().to_string())
 }
 
-/// The game sounds in the app's `sounds` folder, by name (the file name without .wav). None ship with the app (they're
-/// Blizzard's): `scripts\install.ps1 -Sounds <folder>` copies them in, e.g. from the Claude usage widget's.
+/// The game sounds in the app's `sounds` folder, by name (the file name without .wav), and the orc gauntlet cursor if
+/// it's there (orc.cur). None ship with the app (they're Blizzard's): `scripts\install.ps1 -Sounds <folder>` copies
+/// sounds in, e.g. from the Claude usage widget's, and `-Cursor` fetches the cursor the widget uses.
 #[tauri::command]
 pub fn sounds() -> Sounds {
     let dir = std::env::current_exe().ok().and_then(|exe| exe.parent().map(|d| d.join("sounds")));
     if let Some(d) = &dir {
         let _ = std::fs::create_dir_all(d); // there to open from Settings and drop sounds into
     }
-    Sounds { files: sounds_in(dir.as_deref()), dir: dir.map(|d| d.display().to_string()).unwrap_or_default() }
+    let cursor = dir.as_ref().map(|d| d.join("orc.cur")).filter(|p| p.is_file()).map(|p| p.display().to_string());
+    Sounds { files: sounds_in(dir.as_deref()), dir: dir.map(|d| d.display().to_string()).unwrap_or_default(), cursor: cursor.unwrap_or_default() }
 }
 
 /// The sounds folder (shown in Settings, even when it's empty or missing) and what's in it.
@@ -105,6 +107,7 @@ pub fn sounds() -> Sounds {
 pub struct Sounds {
     dir: String,
     files: std::collections::HashMap<String, String>,
+    cursor: String,
 }
 
 fn sounds_in(dir: Option<&Path>) -> std::collections::HashMap<String, String> {

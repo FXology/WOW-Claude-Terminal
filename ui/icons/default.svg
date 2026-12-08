@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- The default look's icon: a chat bubble holding a terminal prompt, on a dark tile -->
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#232937"/><stop offset="1" stop-color="#11141b"/></linearGradient>
+    <linearGradient id="bubble" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e88b6c"/><stop offset="1" stop-color="#cc6a4b"/></linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#tile)"/>
+  <path d="M64 58h128a28 28 0 0 1 28 28v74a28 28 0 0 1-28 28h-70l-40 34v-34h-18a28 28 0 0 1-28-28V86a28 28 0 0 1 28-28z" fill="url(#bubble)"/>
+  <path d="M82 96l34 27-34 27" fill="none" stroke="#11141b" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="128" y="141" width="56" height="17" rx="8.5" fill="#11141b"/>
+</svg>
