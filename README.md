@@ -17,9 +17,13 @@ sound. Its game sounds are © Blizzard Entertainment, used under the
 
 ## Quick start
 
-1. **You need** Windows 10/11 with WebView2 (built into Windows 11), [Claude Code](https://claude.com/claude-code)
-   installed and signed in (`claude` works in a terminal), and [Rust](https://rustup.rs) (stable, MSVC) to build.
-2. **Build and install** (from the repo folder):
+1. **You need** Windows 10/11 with WebView2 (built into Windows 11), and [Claude Code](https://claude.com/claude-code)
+   installed and signed in (`claude` works in a terminal).
+2. **Download** `WOW-Claude-Terminal.zip` from [the latest release](https://github.com/FXology/WOW-Claude-Terminal/releases/latest),
+   unzip it and double-click `install.cmd`. The exe isn't code-signed: if Windows SmartScreen warns, More info → Run
+   anyway. (Or just run `wow-claude-terminal.exe` from the folder, without installing.)
+
+   **Or build it** with [Rust](https://rustup.rs) (stable, MSVC), from the repo folder:
 
    ```
    cd src-tauri
