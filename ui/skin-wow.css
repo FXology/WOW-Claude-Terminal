@@ -1,4 +1,4 @@
-/* The WoW skin, after the warcraftcn/ui kit (MIT): its frames, tabs, badges, parchment and portrait frames, Cinzel
+/* The WoW skin, after the warcraftcn/ui kit (MIT): its frames, tabs, badges and parchment, Cinzel
    for the UI (OFL), WoW's gold and item-quality colors. Message text stays in the plain UI font, to read. All of it
    applies under [data-skin=wow] only; the default skin is style.css alone.
 
@@ -232,7 +232,7 @@
 }
 
 /* ---- Messages ---- */
-[data-skin=wow] .messages { padding: 0 calc(var(--avatar, 42px) + 30px); } /* room for the portraits, sized in Settings */
+[data-skin=wow] .messages { padding: 0 30px; }
 [data-skin=wow] .md h1, [data-skin=wow] .md h2, [data-skin=wow] .md h3, [data-skin=wow] .md h4 {
   font-family: var(--font-title); color: var(--gold); letter-spacing: .03em; text-shadow: 0 1px 2px #000;
 }
@@ -244,16 +244,6 @@
 [data-skin=wow] .msg.user {
   position: relative; background: linear-gradient(#18213a, #111829); border: 1px solid #3c4d7c;
   box-shadow: inset 0 0 0 1px rgb(255 209 0 / .08), 0 3px 10px rgb(0 0 0 / .45);
-}
-/* Portraits: yours beside your messages, Claude's (the orc, the widget's peon) where its reply starts */
-[data-skin=wow] .msg.user::after {
-  content: ""; position: absolute; right: calc(-12px - var(--avatar, 42px)); bottom: -4px; width: var(--avatar, 42px); height: var(--avatar, 42px);
-  background: var(--avatar-you, url(wow/avatar-troll.webp)) center / contain no-repeat;
-}
-[data-skin=wow] :is(.msg.user, .msg.event) + .msg.assistant, [data-skin=wow] .messages > .msg.assistant:first-child { position: relative; }
-[data-skin=wow] :is(.msg.user, .msg.event) + .msg.assistant::before, [data-skin=wow] .messages > .msg.assistant:first-child::before {
-  content: ""; position: absolute; left: calc(-14px - var(--avatar, 42px)); top: -6px; width: var(--avatar, 42px); height: var(--avatar, 42px);
-  background: url(wow/avatar-claude.webp) center / contain no-repeat;
 }
 [data-skin=wow] .tool-name { color: #e9c46a; }
 [data-skin=wow] .tool > summary:hover, [data-skin=wow] .thinking > summary:hover { background: rgb(180 83 9 / .14); }
@@ -430,11 +420,8 @@
 [data-skin=wow] .ctx-label { font: 700 10px var(--font-ui); letter-spacing: .06em; text-transform: uppercase; }
 [data-skin=wow] .ctx-track { border-radius: 1px; background: rgb(0 0 0 / .6); box-shadow: 0 0 0 1px rgb(138 106 58 / .6); }
 [data-skin=wow] .ctx-fill { border-radius: 0; background: rgb(254 243 199 / .55); }
-/* A narrow chat (small window, zoomed in): no room beside the messages for portraits */
-@container main (max-width: 440px) {
-  [data-skin=wow] .messages { padding: 0 10px; }
-  [data-skin=wow] .msg.user::after, [data-skin=wow] :is(.msg.user, .msg.event) + .msg.assistant::before, [data-skin=wow] .messages > .msg.assistant:first-child::before { display: none; }
-}
+/* A narrow chat (small window, zoomed in): the messages take the width */
+@container main (max-width: 440px) { [data-skin=wow] .messages { padding: 0 10px; } }
 /* The orc gauntlet cursor, as the widget has it: everywhere in the WoW look once `install.ps1 -Cursor` has fetched it
    (Blizzard's, so never shipped); an I-beam where you type; the resize and drag cursors stay */
 [data-skin=wow][data-cursor], [data-skin=wow][data-cursor] * { cursor: var(--cursor), auto; }

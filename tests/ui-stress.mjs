@@ -100,8 +100,6 @@ try {
       for (const label of ['Game sounds', 'Slash suggestions']) {
         for (let i = 0; i < 2; i++) { await app.click(`document.querySelector('dialog.settings [aria-label="${label}"]')`); await sleep(100); }
       }
-      await app.click(`document.querySelector('dialog.settings [aria-label="Avatar size: M"]')`);
-      await app.click(`document.querySelector('dialog.settings [aria-label="Your avatar: Troll"]')`);
       await app.click(`document.querySelector('dialog.settings [aria-label="Window: Normal"]')`);
       await sleep(600);
       await app.click(`document.querySelector('dialog.settings [aria-label="Zoom: 100%"]')`);
@@ -723,51 +721,6 @@ try {
     await app.click("[...document.querySelectorAll('#projects .chat')].find((c) => c.textContent.includes('Weekend trip'))");
     await sleep(800);
     if ((await meter()) !== null) bad.push('a meter for a chat without numbers: ' + (await meter()));
-    return bad;
-  });
-
-  await test('avatar size: the portraits beside the messages follow Settings, stay clear of the text, Off hides them', async () => {
-    const bad = [];
-    await setLook('wow');
-    await app.click("[...document.querySelectorAll('#projects .chat')].find((c) => c.textContent.includes('Spell cooldown'))");
-    await sleep(800);
-    // The portrait of your last message: its size, and whether it overlaps the message or leaves the chat.
-    const portrait = () => app.eval(`(() => {
-      const m = [...document.querySelectorAll('.view:not([hidden]) .msg.user')].at(-1); if (!m) return null;
-      const a = getComputedStyle(m, '::after'); const r = m.getBoundingClientRect(); const box = m.closest('.messages').parentElement.getBoundingClientRect();
-      const w = parseFloat(a.width) || 0; const left = r.right - parseFloat(a.right) - w;
-      return { w, clear: w === 0 || left >= r.right, inside: left + w <= box.right };
-    })()`);
-    for (const [label, px] of [['S', 32], ['L', 56], ['XL', 72], ['Off', 0], ['M', 42]]) {
-      await openSettings();
-      await app.click(`document.querySelector('dialog.settings [aria-label="Avatar size: ${label}"]')`);
-      await sleep(200);
-      await closeSettings();
-      const p = await portrait();
-      if (!p) { bad.push('no message of yours to check'); break; }
-      if (Math.round(p.w) !== px) bad.push(`${label}: ${p.w}px, not ${px}`);
-      if (!p.clear) bad.push(`${label}: the portrait overlaps the message`);
-      if (!p.inside) bad.push(`${label}: the portrait leaves the chat`);
-      bad.push(...(await fits()).map((x) => `${label}: ${x}`));
-    }
-    // Yours: a Horde troll at first; a pick shows at once and stays after a restart.
-    const mine = () => app.eval("getComputedStyle([...document.querySelectorAll('.view:not([hidden]) .msg.user')].at(-1), '::after').backgroundImage");
-    if (!(await mine()).includes('avatar-troll.webp')) bad.push('yours is not the troll at first: ' + (await mine()));
-    await openSettings();
-    await app.click(`document.querySelector('dialog.settings [aria-label="Your avatar: Blood elf"]')`);
-    await sleep(200);
-    await closeSettings();
-    if (!(await mine()).includes('avatar-blood-elf.webp')) bad.push('the pick does not show: ' + (await mine()));
-    await app.reload();
-    await sleep(1500);
-    await app.click("[...document.querySelectorAll('#projects .chat')].find((c) => c.textContent.includes('Spell cooldown'))");
-    await sleep(800);
-    if (!(await mine()).includes('avatar-blood-elf.webp')) bad.push('the pick is not kept: ' + (await mine()));
-    await openSettings();
-    const broken = await app.eval("Promise.all([...document.querySelectorAll('dialog.settings .portraits button')].map((b) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(null); i.onerror = () => ok(b.title); i.src = getComputedStyle(b).backgroundImage.slice(5, -2); }))).then((r) => r.filter(Boolean))");
-    if (broken.length) bad.push('portraits that do not load: ' + broken.join(', '));
-    await app.click(`document.querySelector('dialog.settings [aria-label="Your avatar: Troll"]')`);
-    await closeSettings();
     return bad;
   });
 

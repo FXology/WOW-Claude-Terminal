@@ -7,12 +7,8 @@ export const CHOICES = {
   enterKey: ['send', 'newline'], // what Enter does in the message box (Ctrl+Enter does the other)
   poll: [2, 4, 10, 30], // seconds between reads of the chat list
   frame: ['window', 'widget'], // a normal window, or the floating widget (no title bar, on top, see-through edges)
-  avatar: [0, 32, 42, 56, 72], // px of the portraits beside the messages (WoW look); 0 hides them
-  portrait: ['troll', 'shaman', 'hooded-orc', 'forsaken', 'blood-elf', 'alliance'], // yours, ui/wow/avatar-<name>.webp
 };
-// What each portrait shows, for its button's name.
-export const PORTRAITS = { troll: 'Troll', shaman: 'Orc shaman', 'hooded-orc': 'Hooded orc', forsaken: 'Forsaken', 'blood-elf': 'Blood elf', alliance: 'Alliance knight' };
-const DEFAULTS = { zoom: 100, frame: 'window', shadow: true, avatar: 42, portrait: 'troll', motion: 'system', enterKey: 'send', poll: 4, volume: 70, slash: true, extras: true, toasts: true };
+const DEFAULTS = { zoom: 100, frame: 'window', shadow: true, motion: 'system', enterKey: 'send', poll: 4, volume: 70, slash: true, extras: true, toasts: true };
 
 function read() {
   try { return JSON.parse(localStorage.getItem('settings')) ?? {}; } catch { return {}; }
@@ -68,16 +64,6 @@ export function openSettings(ctx) {
       };
       box.append(b);
     }
-    return box;
-  };
-  // The portraits to pick yours from, as pictures (their names for screen readers and on hover).
-  const portraits = () => {
-    const box = seg(CHOICES.portrait.map((p) => [p, PORTRAITS[p]]), settings.portrait, 'Your avatar', (v) => { settings.portrait = v; changed(); });
-    box.classList.add('portraits');
-    box.querySelectorAll('button').forEach((b, i) => {
-      b.style.backgroundImage = `url(wow/avatar-${CHOICES.portrait[i]}.webp)`;
-      b.title = PORTRAITS[CHOICES.portrait[i]];
-    });
     return box;
   };
   const toggle = (on, label, flip) => {
@@ -156,19 +142,16 @@ export function openSettings(ctx) {
   const body = el('div', 'set-body');
   body.append(
     section('Appearance',
-      row('Look', seg([['wow', '⚔ WoW'], ['default', 'Default']], ctx.skin, 'Look', (v) => ctx.setSkin(v))),
+      row('Look', seg([['wow', '⚔ Fantasy'], ['default', 'Default']], ctx.skin, 'Look', (v) => ctx.setSkin(v))),
       row('Window', seg([['window', 'Normal'], ['widget', 'Floating widget']], settings.frame, 'Window', (v) => { settings.frame = v; changed(); }),
         'Floating: no title bar, on top of other windows, see-through around the frames; drag it by its frames. Each keeps its own size and place'),
       row('Widget shadow', toggle(settings.shadow, 'Widget shadow', (on) => { settings.shadow = on; changed(); }),
-        'WoW look: a soft shadow under the floating widget\'s iron, to stand out from the desktop'),
+        'Fantasy look: a soft shadow under the floating widget\'s iron, to stand out from the desktop'),
       row('Zoom', seg(CHOICES.zoom.map((z) => [z, `${z}%`]), settings.zoom, 'Zoom', (v) => { settings.zoom = v; changed(); })),
-      row('Avatar size', seg([[0, 'Off'], [32, 'S'], [42, 'M'], [56, 'L'], [72, 'XL']], settings.avatar, 'Avatar size', (v) => { settings.avatar = v; changed(); }),
-        'The portraits beside the messages, WoW look'),
-      row('Your avatar', portraits(), 'Horde, or the Alliance knight; Claude is the orc'),
       row('Animations', seg([['system', 'Like Windows'], ['off', 'Off']], settings.motion, 'Animations', (v) => { settings.motion = v; changed(); }),
         'Folding, the marks, the pickaxe')),
     section('Sounds',
-      row('Game sounds', toggle(!ctx.muted, 'Game sounds', (on) => ctx.setMuted(!on)), 'WoW look only'),
+      row('Game sounds', toggle(!ctx.muted, 'Game sounds', (on) => ctx.setMuted(!on)), 'Fantasy look only'),
       row('Volume', volumeBox),
       row('Sounds folder', folder, ctx.sounds.count ? ctx.sounds.dir : 'Put .wav files (and orc.cur) here, or install with -Sounds <folder> -Cursor')),
     section('Message box',
@@ -184,7 +167,7 @@ export function openSettings(ctx) {
       row('Refresh every', seg(CHOICES.poll.map((s) => [s, `${s} s`]), settings.poll, 'Refresh every', (v) => { settings.poll = v; changed(); })),
       row('Layout', reset, 'Order, folds, project colors and icons back to the start')),
     section('About',
-      row(`WOW Claude Terminal ${ctx.version ?? ''}`.trim(), repo),
+      row(`Fantasy Terminal for Claude Code ${ctx.version ?? ''}`.trim(), repo),
       keys),
   );
   dialog.append(head, body);

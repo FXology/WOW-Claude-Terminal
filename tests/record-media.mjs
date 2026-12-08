@@ -128,7 +128,7 @@ const LOOK = { tutorial: 'wow', folding: 'wow', slash: 'default', sendnow: 'wow'
 const CLIPS = {
   // A guided tour of everything, chapter by chapter, with the game sounds: the README's video.
   async tutorial() {
-    await title('WOW Claude Terminal', 'Your Claude Code chats, by project, as real chats. A quick tour.');
+    await title('Fantasy Terminal for Claude Code', 'Your Claude Code chats, by project, as real chats. A quick tour.');
     await sleep(3600);
     await title('');
     await sleep(700);
@@ -257,7 +257,7 @@ const CLIPS = {
     await sleep(1400);
 
     await chapter('9 · Limits and names');
-    await say("Your plan's limits, as the usage widget shows them: when each resets, or fills first at this pace");
+    await say("Your plan's limits, as Fantasy Widget shows them: when each resets, or fills first at this pace");
     await glide(`document.querySelector('#usage .usage-row')`);
     await sleep(2800);
     await say('Right-click a chat to rename it: type, Enter');
@@ -276,13 +276,13 @@ const CLIPS = {
     await sleep(1600);
     await glide(`document.querySelector('dialog.settings [aria-label="Look: Default"]')`, { click: true });
     await sleep(2200);
-    await glide(`document.querySelector('dialog.settings [aria-label="Look: ⚔ WoW"]')`, { click: true });
+    await glide(`document.querySelector('dialog.settings [aria-label="Look: ⚔ Fantasy"]')`, { click: true });
     await sleep(1800);
     await app.key('Escape');
     await sleep(800);
     await chapter('');
     await say('');
-    await title('WOW Claude Terminal', 'Free and open source · github.com/FXology/WOW-Claude-Terminal');
+    await title('Fantasy Terminal for Claude Code', 'Free and open source · github.com/FXology/fantasy-terminal-for-claude-code');
     await sleep(4200);
   },
   // Projects fold like a heavy sheet; right-click a project for its color and icon.
@@ -412,10 +412,10 @@ const CLIPS = {
     await sleep(800);
     await app.eval(`document.querySelector('dialog.settings .set-body').scrollBy({ top: 600, behavior: 'smooth' })`);
     await sleep(1500);
-    await glide(`document.querySelector('dialog.settings [aria-label="Look: ⚔ WoW"]')`, { click: true }).catch(async () => {
+    await glide(`document.querySelector('dialog.settings [aria-label="Look: ⚔ Fantasy"]')`, { click: true }).catch(async () => {
       await app.eval(`document.querySelector('dialog.settings .set-body').scrollTo({ top: 0, behavior: 'smooth' })`);
       await sleep(700);
-      await glide(`document.querySelector('dialog.settings [aria-label="Look: ⚔ WoW"]')`, { click: true });
+      await glide(`document.querySelector('dialog.settings [aria-label="Look: ⚔ Fantasy"]')`, { click: true });
     });
     await sleep(1500);
     await say('');
