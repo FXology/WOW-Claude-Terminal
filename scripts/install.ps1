@@ -1,7 +1,7 @@
-# Installs WOW Claude Terminal for this user: the exe in %LOCALAPPDATA%\Programs\WOW Claude Terminal, plus a Start
+# Installs Fantasy Terminal for Claude Code for this user: the exe in %LOCALAPPDATA%\Programs\Fantasy Terminal, plus a Start
 # menu and a desktop shortcut. Build first (cd src-tauri; cargo build --release), then:
 #   powershell -ExecutionPolicy Bypass -File scripts\install.ps1
-# -Sounds <folder> also copies game sounds (.wav, named like the Claude usage widget's) into the app's sounds folder;
+# -Sounds <folder> also copies game sounds (.wav, named like Fantasy Widget's) into the app's sounds folder;
 # none ship with the app (they're Blizzard's), e.g. -Sounds D:\path\to\ClaudeUsageWidget\sounds
 # -Cursor fetches the orc gauntlet cursor (Blizzard's too) the widget uses, from warcraftcn/ui at a fixed commit, checked.
 # -Dir <folder> installs there instead, as a portable copy: no shortcuts, no notification name (the tests use it).
@@ -9,14 +9,14 @@
 param([string]$Sounds, [string]$Dir, [string]$Exe, [switch]$Cursor)
 $ErrorActionPreference = 'Stop'
 # From a release zip the exe and its icon sit beside this script (install.cmd runs it); from the repo, the build's.
-$beside = Join-Path $PSScriptRoot 'wow-claude-terminal.exe'
-$built = if ($Exe) { $Exe } elseif (Test-Path $beside) { $beside } else { Join-Path $PSScriptRoot '..\src-tauri\target\release\wow-claude-terminal.exe' }
+$beside = Join-Path $PSScriptRoot 'fantasy-terminal.exe'
+$built = if ($Exe) { $Exe } elseif (Test-Path $beside) { $beside } else { Join-Path $PSScriptRoot '..\src-tauri\target\release\fantasy-terminal.exe' }
 $icon = if (Test-Path (Join-Path $PSScriptRoot 'icon.ico')) { Join-Path $PSScriptRoot 'icon.ico' } else { Join-Path $PSScriptRoot '..\src-tauri\icons\icon.ico' }
 if (-not (Test-Path $built)) { throw 'Build it first: cd src-tauri; cargo build --release' }
 
 $portable = [bool]$Dir
-$dir = if ($Dir) { $Dir } else { Join-Path $env:LOCALAPPDATA 'Programs\WOW Claude Terminal' }
-$exe = Join-Path $dir 'wow-claude-terminal.exe'
+$dir = if ($Dir) { $Dir } else { Join-Path $env:LOCALAPPDATA 'Programs\Fantasy Terminal' }
+$exe = Join-Path $dir 'fantasy-terminal.exe'
 New-Item -ItemType Directory -Force $dir | Out-Null
 # A running copy keeps its file locked but can be renamed: it runs on, and the next start is the new version.
 # Old copies still running (installed over twice before a restart) stay locked: this one gets a name of its own.
@@ -49,8 +49,16 @@ if ($Cursor) {
 if ($portable) { "Installed $exe (portable: no shortcuts)."; return }
 
 $shell = New-Object -ComObject WScript.Shell
+# Before its rename it was WOW Claude Terminal: its shortcuts go, its game sounds and cursor move here, and its folder
+# goes (a copy still running keeps its exe until the next install).
+$was = Join-Path $env:LOCALAPPDATA 'Programs\WOW Claude Terminal'
+if (Test-Path $was) {
+  if ((Test-Path "$was\sounds") -and -not (Test-Path "$dir\sounds")) { Copy-Item "$was\sounds" $dir -Recurse }
+  Remove-Item $was -Recurse -Force -ErrorAction SilentlyContinue
+}
 foreach ($folder in [Environment]::GetFolderPath('Programs'), [Environment]::GetFolderPath('Desktop')) {
-  $link = $shell.CreateShortcut((Join-Path $folder 'WOW Claude Terminal.lnk'))
+  Remove-Item (Join-Path $folder 'WOW Claude Terminal.lnk') -ErrorAction SilentlyContinue
+  $link = $shell.CreateShortcut((Join-Path $folder 'Fantasy Terminal for Claude Code.lnk'))
   $link.TargetPath = $exe
   $link.WorkingDirectory = $dir
   $link.Description = 'Claude Code chats by project'
@@ -61,6 +69,6 @@ foreach ($folder in [Environment]::GetFolderPath('Programs'), [Environment]::Get
 Copy-Item $icon (Join-Path $dir 'icon.ico') -Force
 $aumid = 'HKCU:\Software\Classes\AppUserModelId\com.fxology.wow-claude-terminal'
 New-Item -Force $aumid | Out-Null
-Set-ItemProperty $aumid DisplayName 'WOW Claude Terminal'
+Set-ItemProperty $aumid DisplayName 'Fantasy Terminal'
 Set-ItemProperty $aumid IconUri (Join-Path $dir 'icon.ico')
 "Installed $exe, with Start menu and desktop shortcuts."

@@ -225,7 +225,7 @@ fn write_colors(dir: &Path, colors: std::collections::BTreeMap<String, String>) 
     std::fs::rename(&tmp, dir.join("project-colors.json")).map_err(|e| e.to_string())
 }
 
-/// The chat id in `wow-claude-terminal --chat <id>`.
+/// The chat id in `fantasy-terminal --chat <id>`.
 /// Or a link to one, wow-claude-terminal://chat/<id> (how the usage widget, or anything else, opens a chat here).
 pub fn chat_arg(args: &[String]) -> Option<String> {
     let id = match args.iter().position(|a| a == "--chat") {
@@ -237,7 +237,7 @@ pub fn chat_arg(args: &[String]) -> Option<String> {
 
 pub const LINK: &str = "wow-claude-terminal://chat/";
 
-/// `wow-claude-terminal --chat <id>` opens that chat on start.
+/// `fantasy-terminal --chat <id>` opens that chat on start.
 #[tauri::command]
 pub fn startup_chat() -> Option<String> {
     chat_arg(&std::env::args().collect::<Vec<_>>())

@@ -4,7 +4,7 @@
 $ErrorActionPreference = 'Stop'
 Push-Location (Join-Path $PSScriptRoot '..\src-tauri')
 try {
-  $env:TAURI_CONFIG = '{"identifier":"com.fxology.wow-claude-terminal.uitest","productName":"WOW Claude Terminal (UI test)"}'
+  $env:TAURI_CONFIG = '{"identifier":"com.fxology.wow-claude-terminal.uitest","productName":"Fantasy Terminal (UI test)"}'
   $env:CARGO_TARGET_DIR = (Join-Path (Get-Location) 'target-uitest')
   cargo build --release
   if ($LASTEXITCODE) { throw 'cargo build failed' }

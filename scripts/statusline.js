@@ -1,4 +1,4 @@
-// Claude Code status line for WOW Claude Terminal (the same as the Claude usage widget's): saves the plan's usage limits
+// Claude Code status line for Fantasy Terminal for Claude Code (the same as Fantasy Widget's): saves the plan's usage limits
 // and each chat's context use where the app (and the widget) read them, and prints a short status line. Set it up once,
 // in ~/.claude/settings.json:  "statusLine": { "type": "command", "command": "node C:/path/to/scripts/statusline.js" }
 //

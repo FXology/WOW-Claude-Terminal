@@ -21,7 +21,7 @@ const PARENT_SESSION_VARS: [&str; 11] = [
     "CLAUDE_CODE_EXECPATH",
 ];
 
-/// Lets other apps open a chat here (the usage widget's "Open chats in WOW Claude Terminal"): the wow-claude-terminal: link
+/// Lets other apps open a chat here (Fantasy Widget's "Open chats in Fantasy Terminal"): the wow-claude-terminal: link
 /// scheme for this user, pointed at this exe, set at every start, so a moved or portable copy keeps working. Only the real
 /// app's: a test build would point the links at itself.
 fn register_link(app: &tauri::AppHandle) {
@@ -33,7 +33,7 @@ fn register_link(app: &tauri::AppHandle) {
     let key = r"HKCU\Software\Classes\wow-claude-terminal";
     let open = format!("\"{}\" \"%1\"", exe.display());
     for args in [
-        vec!["add", key, "/ve", "/d", "URL:WOW Claude Terminal", "/f"],
+        vec!["add", key, "/ve", "/d", "URL:Fantasy Terminal for Claude Code", "/f"],
         vec!["add", key, "/v", "URL Protocol", "/d", "", "/f"],
         vec!["add", &format!(r"{key}\shell\open\command"), "/ve", "/d", &open, "/f"],
     ] {

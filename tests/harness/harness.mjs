@@ -9,14 +9,14 @@ import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const REPO = join(here, '..', '..');
-export const TEST_EXE = process.env.WOW_TEST_EXE ?? join(REPO, 'src-tauri', 'target-uitest', 'release', 'wow-claude-terminal.exe');
+export const TEST_EXE = process.env.WOW_TEST_EXE ?? join(REPO, 'src-tauri', 'target-uitest', 'release', 'fantasy-terminal.exe');
 const FAKE = readFileSync(join(here, 'fake-backend.js'), 'utf8');
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // browserArgs: more WebView2 switches (e.g. --lang=fi for a computer in another language); env: changes to its environment.
 export async function launch({ exe = TEST_EXE, port = 9340, fake = true, browserArgs = '', env: extra = {} } = {}) {
   // A copy already running would take the launch over (one window per app): close it first.
-  try { execFileSync('powershell', ['-NoProfile', '-Command', `Get-Process wow-claude-terminal -ErrorAction SilentlyContinue | Where-Object Path -eq '${exe}' | Stop-Process -Force`]); } catch { /* none */ }
+  try { execFileSync('powershell', ['-NoProfile', '-Command', `Get-Process fantasy-terminal -ErrorAction SilentlyContinue | Where-Object Path -eq '${exe}' | Stop-Process -Force`]); } catch { /* none */ }
   const env = { ...process.env, ...extra, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port} ${browserArgs}`.trim() };
   delete env.NO_COLOR;
   const proc = spawn(exe, [], { env, detached: false, stdio: 'ignore' });

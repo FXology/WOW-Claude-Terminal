@@ -1,27 +1,27 @@
-# WOW Claude Terminal
+# Fantasy Terminal for Claude Code
 
 A Windows app for Claude Code background chats: every chat in one window, grouped by project, each one shown as a
 readable chat you can talk to, with Claude's own terminal view one click away. Two looks: a clean default one, and
-the WoW look.
+the fantasy look.
 
-[![The video tutorial: click for it in HD with sound](docs/media/tutorial.gif)](https://cdn.jsdelivr.net/gh/FXology/WOW-Claude-Terminal@main/docs/media/tutorial.mp4)
+[![The video tutorial: click for it in HD with sound](docs/media/tutorial.gif)](https://cdn.jsdelivr.net/gh/FXology/fantasy-terminal-for-claude-code@main/docs/media/tutorial.mp4)
 
-*A two-minute tutorial, chapter by chapter. Click it for [the video in HD with sound](https://cdn.jsdelivr.net/gh/FXology/WOW-Claude-Terminal@main/docs/media/tutorial.mp4).
+*A two-minute tutorial, chapter by chapter. Click it for [the video in HD with sound](https://cdn.jsdelivr.net/gh/FXology/fantasy-terminal-for-claude-code@main/docs/media/tutorial.mp4).
 The chats in it are made up (see [Development](#development-and-tests)); the shorter clips further down have no
 sound. Its game sounds are © Blizzard Entertainment, used under the
 [Blizzard Video Policy](https://www.blizzard.com/en-us/legal/dd76b654-f2c4-4aaa-ba49-ca3122de2376/blizzard-video-policy).*
 
-| The WoW look | The default look |
+| The fantasy look | The default look |
 |---|---|
-| ![The WoW look](docs/media/wow.png) | ![The default look](docs/media/default.png) |
+| ![The fantasy look](docs/media/wow.png) | ![The default look](docs/media/default.png) |
 
 ## Quick start
 
 1. **You need** Windows 10/11 with WebView2 (built into Windows 11), and [Claude Code](https://claude.com/claude-code)
    installed and signed in (`claude` works in a terminal).
-2. **Download** `WOW-Claude-Terminal.zip` from [the latest release](https://github.com/FXology/WOW-Claude-Terminal/releases/latest),
+2. **Download** `Fantasy-Terminal.zip` from [the latest release](https://github.com/FXology/fantasy-terminal-for-claude-code/releases/latest),
    unzip it and double-click `install.cmd`. The exe isn't code-signed: if Windows SmartScreen warns, More info → Run
-   anyway. (Or just run `wow-claude-terminal.exe` from the folder, without installing.)
+   anyway. (Or just run `fantasy-terminal.exe` from the folder, without installing.)
 
    **Or build it** with [Rust](https://rustup.rs) (stable, MSVC), from the repo folder:
 
@@ -32,20 +32,20 @@ sound. Its game sounds are © Blizzard Entertainment, used under the
    powershell -ExecutionPolicy Bypass -File scripts\install.ps1
    ```
 
-   It installs to `%LOCALAPPDATA%\Programs\WOW Claude Terminal`, with a Start menu and a desktop shortcut.
-3. **Open WOW Claude Terminal.** It lists your Claude Code background chats (the ones `claude --bg "…"` or the
+   It installs to `%LOCALAPPDATA%\Programs\Fantasy Terminal`, with a Start menu and a desktop shortcut.
+3. **Open Fantasy Terminal.** It lists your Claude Code background chats (the ones `claude --bg "…"` or the
    agent view starts), grouped by their folder. No chats yet? **+ New chat**, pick a folder, say what the chat should
    do, Enter.
-4. **Click a chat** to read it and talk to it. ⚔ WoW at the bottom switches the look; ⚙ (or Ctrl+,) opens Settings.
-5. **Optional:** game sounds and the orc cursor for the WoW look (`install.ps1 -Sounds <folder> -Cursor`, see
-   [Sounds](#sounds)), and the Claude
-   usage widget opens its chats here (`wow-claude-terminal.exe --chat <id>` reuses the open window).
+4. **Click a chat** to read it and talk to it. ⚔ Fantasy at the bottom switches the look; ⚙ (or Ctrl+,) opens Settings.
+5. **Optional:** game sounds and the orc cursor for the fantasy look (`install.ps1 -Sounds <folder> -Cursor`, see
+   [Sounds](#sounds)), and Fantasy Widget
+   opens its chats here (`fantasy-terminal.exe --chat <id>` reuses the open window).
 
 ## A tour
 
 ### Your chats, by project
 
-Projects are folders; click a project's name to fold it (in the WoW look it rolls up like a heavy sheet; folded, it
+Projects are folders; click a project's name to fold it (in the fantasy look it rolls up like a heavy sheet; folded, it
 still shows its chats' marks). Right-click a project for its color and an icon (24, in four sets: shapes, arms,
 elements, lore). Drag chats within a project, and projects by their header, into the order you like. Drag the panel's
 edge to resize it. All of it is remembered.
@@ -81,7 +81,7 @@ with the message.
 ### Usage limits and context
 
 The bottom of the chats panel shows your plan's limits, as the
-[Claude usage widget](https://github.com/FXology/claude-warcraft-widget) does: 5-hour and weekly, each with how much is
+[Fantasy Widget for Claude Code](https://github.com/FXology/fantasy-widget-for-claude-code) does: 5-hour and weekly, each with how much is
 used, a bar (green, orange past 60 %, red past 85 %) and when it resets, or, in orange, when it fills first at the pace
 so far.
 
@@ -93,18 +93,18 @@ Claude Code gives these numbers only to a status line, so they show once one sav
 (the widget's does the same); set it up once in `~/.claude/settings.json`:
 
 ```json
-"statusLine": { "type": "command", "command": "node C:/path/to/WOW-Claude-Terminal/scripts/statusline.js" }
+"statusLine": { "type": "command", "command": "node C:/path/to/fantasy-terminal-for-claude-code/scripts/statusline.js" }
 ```
 
 Without it, the limits panel and the context meters stay hidden; everything else works.
 
-### With the Claude usage widget, or without
+### With Fantasy Widget, or without
 
 Each works alone; together they act as one:
 
 - **Chats open here from the widget.** The app registers `wow-claude-terminal://chat/<id>` links each time it runs (so
   a moved or portable copy keeps working); the widget finds them and opens its chats here. Its menu has **Open chats in
-  WOW Claude Terminal**: ticked when the app is installed, greyed "(not installed)" when it isn't, and unticked chats
+  Fantasy Terminal**: ticked when the app is installed, greyed "(not installed)" when it isn't, and unticked chats
   open in a console window as before.
 - **The same numbers:** both read the usage and context the status line saves (`%LOCALAPPDATA%\ClaudeUsageWidget\`).
 - **The same look:** the same project colors (the ones you pick here are saved there too, and the widget uses them),
@@ -124,9 +124,9 @@ richer look: the caveman dial (a slider: −, +, or click a segment) and ponytai
 and its metrics as cards when opened). **Hide extras** under the box (or Settings → Message box) keeps only the working
 line.
 
-| The WoW look | The default look, ponytail opened |
+| The fantasy look | The default look, ponytail opened |
 |---|---|
-| ![The status strip in the WoW look](docs/media/status-wow.png) | ![The status strip in the default look](docs/media/status-default.png) |
+| ![The status strip in the fantasy look](docs/media/status-wow.png) | ![The status strip in the default look](docs/media/status-default.png) |
 
 <sub>"Pomodoro" here stands for anyone's mod: nothing in the app knows it, and its buttons still work.</sub>
 
@@ -157,9 +157,9 @@ click on it opens that chat) and flashes the taskbar button. Settings → Notifi
 new files included), file by file. Click a line to put `path:line` in the message box and tell Claude about it; click a
 file name to open it.
 
-| The WoW look | The default look |
+| The fantasy look | The default look |
 |---|---|
-| ![The Changes tab in the WoW look](docs/media/changes-wow.png) | ![The Changes tab in the default look](docs/media/changes-default.png) |
+| ![The Changes tab in the fantasy look](docs/media/changes-wow.png) | ![The Changes tab in the default look](docs/media/changes-default.png) |
 
 ### Search
 
@@ -178,12 +178,10 @@ Esc clears it.
 
 | Setting | What it does |
 |---|---|
-| Look | WoW or default; the window and taskbar icon follow it |
+| Look | Fantasy or default; the window and taskbar icon follow it |
 | Zoom | 80–150 % of normal size (Ctrl+wheel zooms for now; this one is kept) |
-| Avatar size | The portraits beside the messages (WoW look): off, S, M, L, XL |
-| Your avatar | Horde (troll, orc shaman, hooded orc, Forsaken, blood elf) or the Alliance knight; Claude is the orc |
 | Animations | Like Windows (its *Animation effects*), or off: folding, the marks, the pickaxe |
-| Game sounds, Volume | The WoW look's sounds on or off, and how loud |
+| Game sounds, Volume | The fantasy look's sounds on or off, and how loud |
 | Sounds folder | Where the app looks for them, how many it found, and a button to open it |
 | Enter | Sends (Ctrl+Enter: new line), or new line (Ctrl+Enter sends). Shift+Enter always sends now |
 | Slash suggestions | On or off (to read them the app types the `/…` into Claude's prompt) |
@@ -232,23 +230,23 @@ selection or pastes.
   it, or remove it from the list (two clicks; the conversation is kept).
 - **New chats.** **+ New chat** picks any folder; `+` on a project starts one there. (Claude only starts chats in
   folders you've trusted once in Claude Code.)
-- **One window.** `wow-claude-terminal.exe --chat <id>` shows that chat in the window already open.
-- **⚔ The WoW look**, styled after the [warcraftcn/ui](https://warcraftcn.com) kit: hinged iron boards for the panels
+- **One window.** `fantasy-terminal.exe --chat <id>` shows that chat in the window already open.
+- **⚔ The fantasy look**, styled after the [warcraftcn/ui](https://warcraftcn.com) kit: hinged iron boards for the panels
   and each project, chats on wooden planks, a gold-filigree title bar per project with its emblem in an iron socket,
-  gilded tabs, Claude's questions in a quest panel, Warcraft III buttons, portraits (Claude's orc, yours from the Horde, picked and sized in Settings), the
+  gilded tabs, Claude's questions in a quest panel, Warcraft III buttons, the
   quest-giver "!" and "?", item-quality colors for status and class colors for projects. Message text stays in a plain
   font, to read.
 
 ### Sounds
 
-In the WoW look the app plays game sounds the way the Claude usage widget does: the quest log when a chat opens, the
+In the fantasy look the app plays game sounds the way Fantasy Widget does: the quest log when a chat opens, the
 character sheet when a project unrolls or rolls up, menu sounds, your bags for Open folder, the peon for a new chat
 and a removed one. None ship with the app (they're Blizzard's): it plays the `.wav` files in its `sounds` folder,
 named like the widget's. `install.ps1 -Sounds <folder>` copies them in (for example from the widget's `sounds` folder);
 Settings shows the folder and opens it. ♪ in the footer, or Settings, turns them off.
 
 The widget's orc gauntlet cursor too: `install.ps1 -Cursor` fetches it (from warcraftcn/ui at a fixed commit, checked)
-into the same folder, and the WoW look uses it everywhere but where you type.
+into the same folder, and the fantasy look uses it everywhere but where you type.
 
 ## How it works
 
@@ -273,11 +271,11 @@ node tests/menu.test.mjs
 node tests/paths.test.mjs
 node tests/changes.test.mjs
 node tests/usage.test.mjs
-node tests/colors.test.mjs   # the same colors as the usage widget (reads its source beside this repo)
+node tests/colors.test.mjs   # the same colors as Fantasy Widget (reads its source beside this repo)
 ```
 
 **Icons.** `ui/icons/wow.svg` and `default.svg` are the two looks' icons; the window and taskbar show the current
-look's. The exe's own icon (`src-tauri/icons/icon.ico`, the WoW one) is made from the SVG with
+look's. The exe's own icon (`src-tauri/icons/icon.ico`, the fantasy one) is made from the SVG with
 `node scripts/make-icon.mjs` (after `scripts\build-test.ps1`).
 
 **A new user's first start.** `node tests/new-user.mjs` installs the app with `install.ps1` into a fresh folder (with
@@ -307,9 +305,8 @@ along the way mixed in where they play: `$env:WOW_SOUNDS = "<an installed copy>\
 
 - In `ui/vendor`: [xterm.js](https://github.com/xtermjs/xterm.js) and its fit, unicode11 and webgl addons (MIT),
   [marked](https://github.com/markedjs/marked) (MIT) and [DOMPurify](https://github.com/cure53/DOMPurify) (Apache-2.0).
-- In `ui/wow`: frames, buttons, tabs, panels, parchment, portrait frames and hero portraits from
-  [warcraftcn/ui](https://github.com/TheOrcDev/warcraftcn-ui) (MIT; the avatars put its hero portraits in its
-  portrait frames, made by `scripts/make-avatars.py`; the boards' frame, `card-frame.webp`, is its card made to repeat without a
+- In `ui/wow`: frames, buttons, tabs, panels and parchment from
+  [warcraftcn/ui](https://github.com/TheOrcDev/warcraftcn-ui) (MIT; the boards' frame, `card-frame.webp`, is its card made to repeat without a
   seam by `scripts/make-frame.py`, which also makes `wood.webp` from its textarea frame), and the [Cinzel](https://github.com/NDISCOVER/Cinzel) font (SIL Open Font License), each with its
   license file. The project icons, marks and pickaxe are drawn in this repo. No Blizzard assets ship with the app.
 

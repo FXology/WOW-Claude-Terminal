@@ -30,12 +30,12 @@ async function check(name, fn) {
   for (const b of bad) console.log(`      - ${b}`);
 }
 const stopAll = () => { // a test copy left running would take the launch over (one window per app)
-  try { execFileSync('powershell', ['-NoProfile', '-Command', "Get-Process wow-claude-terminal -ErrorAction SilentlyContinue | Where-Object { $_.Path -notlike '*Programs\\WOW Claude Terminal*' } | Stop-Process -Force"]); } catch { /* none */ }
+  try { execFileSync('powershell', ['-NoProfile', '-Command', "Get-Process fantasy-terminal -ErrorAction SilentlyContinue | Where-Object { $_.Path -notlike '*Programs\\Fantasy Terminal*' } | Stop-Process -Force"]); } catch { /* none */ }
 };
 
 const tmp = mkdtempSync(join(tmpdir(), 'wow-new-user-'));
 const appDir = join(tmp, 'app');
-const exe = join(appDir, 'wow-claude-terminal.exe');
+const exe = join(appDir, 'fantasy-terminal.exe');
 let app;
 try {
   // ---- The install, as the README says, with sounds ----
