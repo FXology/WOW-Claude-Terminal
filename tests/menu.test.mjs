@@ -54,12 +54,12 @@ assert.equal(readMenu(['1. We built it', '2. It passed', '', '❯ ', '']), null)
 assert.equal(readMenu(['❯ 1. only one option']), null);
 // The folder-trust question: options without numbers, the highlight on "No, exit", above "Enter to confirm"
 const trust = [
-  'Waking session fbfd0fa8…',
+  'Waking session 1a2b3c4d…',
   '',
   '──────────────────────────────────────────',
   ' Accessing workspace:',
   '',
-  ' C:\\Users\\aaida',
+  ' C:\\Users\\me',
   '',
   ' Quick safety check: Is this a project you created or one you',
   ' trust?',
@@ -74,7 +74,7 @@ const trust = [
 const tq = readMenu(trust);
 assert.equal(tq.selected, 1);
 assert.deepEqual(tq.options.map((o) => [o.n, o.label]), [[1, 'No, exit'], [2, 'Yes, I trust this folder']]);
-assert.equal(tq.question, 'Accessing workspace:\nC:\\Users\\aaida\nQuick safety check: Is this a project you created or one you trust?\nSecurity guide');
+assert.equal(tq.question, 'Accessing workspace:\nC:\\Users\\me\nQuick safety check: Is this a project you created or one you trust?\nSecurity guide');
 // The prompt's own ❯ with text under it is no menu
 assert.equal(readMenu(['────', '❯ fix the bug', '  next line', '────', '  ? for shortcuts']), null);
 console.log('menu: ok');
