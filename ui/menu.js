@@ -190,7 +190,7 @@ export function readMenu(lines) {
     else if (run.length && o.n === run.at(-1).n + 1) run.push(o);
   }
   const marked = run.find((o) => o.marked);
-  if (run.length < 2 || !marked) return null; // a numbered list in Claude's text has no ❯
+  if (run.length < 2 || !marked) return readPlain(lines); // a numbered list in Claude's text has no ❯
   const question = [];
   for (let i = run[0].i - 1; i >= 0 && question.length < 8; i--) {
     const text = lines[i].replace(/[│┃╭╮╰╯]/g, ' ').trim();
@@ -216,5 +216,35 @@ export function readMenu(lines) {
     question: question.join('\n'),
     selected: marked.n,
     options: run.map((o, k) => ({ n: o.n, label: o.label, detail: detail(o, k) })),
+  };
+}
+
+// Options without numbers, as the folder-trust question shows them ("❯ No, exit" over "  Yes, I trust this folder"):
+// only right above its "Enter to confirm" line, so the prompt's own ❯ is never taken for one. They get numbers here,
+// in screen order, which is what choose() counts arrow presses by. The question: everything up to the dialog's top edge.
+function readPlain(lines) {
+  const foot = lines.findLastIndex((l) => /Enter to (confirm|select)/.test(l));
+  let end = foot - 1;
+  while (end >= 0 && !lines[end].trim()) end--;
+  const options = [];
+  for (let i = end; i >= 0 && lines[i].trim(); i--) {
+    const text = unbox(lines[i]);
+    const m = /^\s*([❯›>])?\s*(\S.*?)\s*$/.exec(text);
+    options.unshift({ i, label: m[2], marked: !!m[1], col: text.indexOf(m[2]) });
+  }
+  const marked = options.findIndex((o) => o.marked);
+  if (foot < 0 || options.length < 2 || marked < 0 || options.filter((o) => o.marked).length > 1
+    || options.some((o) => o.col !== options[0].col)) return null;
+  const paragraphs = [[]];
+  for (let i = options[0].i - 1; i >= 0; i--) {
+    const text = unbox(lines[i]).trim();
+    if (/^[─━═\-]+$/.test(text)) break; // the dialog's top edge
+    if (text) paragraphs[0].unshift(text);
+    else if (paragraphs[0].length) paragraphs.unshift([]);
+  }
+  return {
+    question: paragraphs.filter((p) => p.length).map((p) => p.join(' ')).join('\n'),
+    selected: marked + 1,
+    options: options.map((o, k) => ({ n: k + 1, label: o.label, detail: '' })),
   };
 }
